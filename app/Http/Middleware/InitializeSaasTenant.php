@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Cache\RateLimiter;
 
 class InitializeSaasTenant
 {
@@ -42,26 +43,26 @@ class InitializeSaasTenant
             $tenant = $token ? ApiKey::where('token_hash', hash('sha256', $token))->first()?->tenant : null;
             if (!$tenant || !$tenant->hasAccess()) { return response()->json(['status' => false, 'message' => 'Invalid key or unavailable subscription.'], 401); }
         } else {
-            // Resolve the registered company before controllers read tenant-specific settings.
-            if ($request->is('login') && $request->isMethod('POST') && is_string($request->input('email'))) {
-                $email = strtolower(trim($request->input('email')));
-                $request->merge(['email' => $email]);
-                $selectedWorkspace = $request->input('workspace');
-                // Older unscoped sign-in forms submit main as their default workspace.
-                if (!$request->filled('workspace') || $selectedWorkspace === 'main') {
-                    $matches = Tenant::whereRaw('LOWER(owner_email) = ?', [$email])->whereNotIn('status', ['provisioning', 'failed'])->limit(2)->get();
-                    if ($matches->count() === 1) {
-                        $request->merge(['workspace' => $matches->first()->slug]);
-                    } elseif ($matches->count() > 1 && !$matches->contains('slug', $selectedWorkspace)) {
-                        throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'Please use your company sign-in link to access this account.']);
-                    }
-                }
+            $login = $request->is('login') && $request->isMethod('POST');
+            if ($login && is_string($request->input('email'))) {
+                $request->merge(['email' => strtolower(trim($request->input('email')))]);
             }
             $slug = $request->is('saas-files/*') ? $request->segment(2) : $request->input('workspace');
+            if ($login && $slug === '') $slug = null;
             if ($slug !== null && (!is_string($slug) || !preg_match('/\A[a-z0-9][a-z0-9-]{1,49}\z/', $slug))) { if ($request->is('login') && $request->isMethod('POST')) { return $this->failedLogin($request); } abort(404); }
-            $tenant = $slug !== null ? Tenant::where('slug', $slug)->first() : Tenant::find($request->session()->get('saas_tenant_id'));
-            $tenant ??= $slug === null ? Tenant::where('slug', 'main')->first() : null;
-            if (!$tenant || in_array($tenant->status, ['provisioning', 'failed'], true)) {
+            if ($login && $slug === null) {
+                $email = $request->input('email');
+                if (!is_string($email) || strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    return $this->failedLogin($request);
+                }
+                $limiter = new RateLimiter(app('cache')->store());
+                $tenant = $limiter->attempt('saas-public-login:'.$request->ip(), 15,
+                    fn () => $this->findLoginWorkspace($context, $email), 60);
+            } else {
+                $tenant = $slug !== null ? Tenant::where('slug', $slug)->first() : Tenant::find($request->session()->get('saas_tenant_id'));
+                $tenant ??= $slug === null ? Tenant::where('slug', 'main')->first() : null;
+            }
+            if (!($tenant instanceof Tenant) || in_array($tenant->status, ['provisioning', 'failed'], true)) {
                 if ($request->is('login') && $request->isMethod('POST')) { return $this->failedLogin($request); }
                 abort(404);
             }
@@ -135,6 +136,39 @@ class InitializeSaasTenant
         } finally { $context->reset(); }
     }
 
+    private function findLoginWorkspace(TenantContext $context, string $email): ?Tenant
+    {
+        $connection = 'saas_login_lookup';
+        $configuration = 'database.connections.'.$connection;
+        $previous = config($configuration);
+        $match = null;
+
+        try {
+            foreach (Tenant::whereNotIn('status', ['provisioning', 'failed'])->lazyById() as $tenant) {
+                config([$configuration => $context->connectionConfig($tenant)]);
+                try {
+                    $exists = DB::connection($connection)->table('users')
+                        ->whereRaw('LOWER(email) = ?', [$email])->exists();
+                } finally {
+                    DB::purge($connection);
+                }
+                if ($exists) {
+                    if ($match !== null) {
+                        return null;
+                    }
+                    $match = $tenant;
+                }
+            }
+        } catch (\Illuminate\Database\QueryException $exception) {
+            Log::warning('Public login workspace lookup failed.', ['code' => $exception->getCode()]);
+            return null;
+        } finally {
+            config([$configuration => $previous]);
+        }
+
+        return $match;
+    }
+
     private function smsWebhookTenant(Request $request): Tenant|\Symfony\Component\HttpFoundation\Response
     {
         // Telnyx has no browser session. Authenticate the raw payload before
@@ -175,7 +209,7 @@ class InitializeSaasTenant
         $message = 'The email address or password is incorrect.';
         $response = $request->expectsJson()
             ? response()->json(['message' => $message, 'errors' => ['email' => [$message]]], 422)
-            : redirect()->route('login')->withErrors(['email' => $message])->withInput($request->only('email'));
+            : redirect()->route('login')->withErrors(['email' => $message])->withInput($request->only('email', 'workspace'));
         return $this->privateResponse($response);
     }
     private function privateResponse($response)

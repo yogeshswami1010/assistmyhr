@@ -155,7 +155,7 @@ class LoginController extends Controller
         }
         $loginUrl = $request->filled('workspace') ? tenant_route('login') : route('login');
 
-        return redirect($loginUrl)->withErrors(['email' => $message])->withInput($request->only('email'));
+        return redirect($loginUrl)->withErrors(['email' => $message])->withInput($request->only('email', 'workspace'));
     }
     protected function redirectTo()
     {

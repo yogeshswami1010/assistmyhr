@@ -6,17 +6,12 @@
     $authFieldEye = ' pr-11';
     $authBtn = 'flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-bold tracking-wide text-white transition-all hover:-translate-y-px hover:bg-blue-700 hover:shadow-[0_6px_22px_rgba(37,99,235,0.4)] active:translate-y-0';
     $authSecondary = 'flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#E2DED8] bg-white py-[13px] text-[13.5px] font-semibold text-[#1A1E2E] no-underline transition-[border-color,box-shadow] hover:border-blue-600 hover:shadow-[0_4px_14px_rgba(37,99,235,0.12)]';
-    $workspace = config('saas.enabled') ? app(\App\Saas\TenantContext::class)->current()?->slug : null;
     $rememberDevice = (bool) old('remember', config('saas.enabled'));
 @endphp
 
 @section('content')
     <form action="{{ route('login') }}" id="loginform" method="post" class="flex flex-col gap-4">
         @csrf
-        @if($workspace && ($workspace !== 'main' || request()->filled('workspace')))
-        <input type="hidden" name="workspace" value="{{ $workspace }}">
-        @endif
-
         <div class="mb-2 animate-auth-fade-up opacity-0 [animation-delay:50ms]">
             <h1 class="text-[28px] font-extrabold leading-tight tracking-tight text-[#1A1E2E]">
                 {{ __('Welcome back') }}
@@ -29,6 +24,21 @@
                 <svg class="h-4 w-4 shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <p class="text-[13px] font-semibold text-red-600">{{ $errors->first() }}</p>
             </div>
+        @endif
+
+        @if(config('saas.enabled'))
+            @php
+                $loginWorkspace = old('workspace', request()->query('workspace'));
+                $loginWorkspace = is_string($loginWorkspace) ? $loginWorkspace : '';
+            @endphp
+            <details class="text-sm text-slate-600" @if($loginWorkspace !== '') open @endif>
+                <summary class="cursor-pointer font-semibold">{{ __('Choose a workspace') }}</summary>
+                <label for="login_workspace" class="mt-2 block">{{ __('Workspace slug') }}</label>
+                <input type="text" name="workspace" id="login_workspace" value="{{ $loginWorkspace }}"
+                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+                    maxlength="50" autocapitalize="none" spellcheck="false">
+                <p class="mt-1 text-xs">{{ __('Use this if you have accounts in multiple workspaces.') }}</p>
+            </details>
         @endif
 
         <div class="animate-auth-fade-up opacity-0 [animation-delay:120ms]">

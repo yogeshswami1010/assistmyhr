@@ -330,16 +330,24 @@ $session->put('saas_tenant_id', $alpha->id);
 $session->regenerateToken();
 $loginToken=$session->token();
 $previousLoginSessionId=$session->getId();
-$loginRequest=Request::create('https://ats.example.test/login','POST',['email'=>'GAMMA@example.test','password'=>$data['password'],'workspace'=>'main']);
+$loginRequest=Request::create('https://ats.example.test/login','POST',['email'=>'GAMMA@example.test','password'=>$data['password']]);
 $loginRequest->setLaravelSession($session);$app->instance('request',$loginRequest);
 $response=$middleware->handle($loginRequest,function($request)use($gamma,$loginToken,$previousLoginSessionId){
     check($request->session()->token()===$loginToken,'Changing workspace preserves CSRF token until validation');
     check($request->session()->getId()!==$previousLoginSessionId,'Changing workspace still rotates session identifier');
-    check(app(TenantContext::class)->current()->id===$gamma->id,'Email selects owner workspace even with stale hidden workspace');
+    check(app(TenantContext::class)->current()->id===$gamma->id,'Email selects the owner workspace from the public sign-in page');
     check(Auth::guard('web')->attempt(['email'=>$request->input('email'),'password'=>$request->input('password')]),'Owner can authenticate with email and password');
     return response('Signed in');
 });
 check($response->isOk(),'Email-only workspace login succeeds');
+$teamLogin=Request::create('https://ats.example.test/login','POST',['email'=>'second@example.test','password'=>'password']);
+$teamLogin->setLaravelSession($session);$app->instance('request',$teamLogin);
+$response=$middleware->handle($teamLogin,function($request)use($alpha){
+    check(app(TenantContext::class)->current()->id===$alpha->id,'Public sign-in discovers a team member workspace');
+    check(Auth::guard('web')->attempt($request->only('email','password')),'Team member can authenticate using the public login');
+    return response('Signed in');
+});
+check($response->isOk(),'Team member public login succeeds');
 foreach(['missing-workspace','INVALID WORKSPACE'] as $badWorkspace){
     $badLogin=Request::create('https://ats.example.test/login','POST',['email'=>'unknown@example.test','password'=>'wrong-password','workspace'=>$badWorkspace]);
     $badLogin->setLaravelSession($session);$app->instance('request',$badLogin);$app['url']->setRequest($badLogin);
