@@ -22,8 +22,16 @@ class AccountController extends Controller
             return app(SubscriptionController::class)->index();
         }
 
-        $canRenew = $request->user()->cans('manage_settings');
-        $plans = $canRenew && $request->boolean('renew')
+        return $this->showLockedSubscription($request);
+    }
+
+    public function showLockedSubscription(Request $request, bool $showRenewalForm = true)
+    {
+        $context = app(TenantContext::class);
+        $tenant = $context->current();
+        $user = $request->user();
+        $canRenew = $user->cans('manage_settings');
+        $plans = $canRenew && $showRenewalForm && $request->boolean('renew')
             ? Plan::where('enabled', true)->where('public', true)->orderBy('price')->get()
             : null;
         $subscription = $tenant->subscription;
@@ -33,6 +41,11 @@ class AccountController extends Controller
             'canRenew' => $canRenew,
             'plans' => $plans,
             'minimumSeats' => $plans?->isNotEmpty() ? max(1, DB::table('users')->count()) : null,
+            'user' => $user,
+            'userPermissions' => $user->roles->first()?->permissions
+                ->map(fn ($permission) => $permission->permission->name ?? $permission->name)->all() ?? [],
+            'tenantFeatures' => ['document_sign' => $context->featureEnabled('document_sign')],
+            'companyName' => $tenant->name,
         ]);
     }
 

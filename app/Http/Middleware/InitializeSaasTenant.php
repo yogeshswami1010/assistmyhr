@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Saas\ApiKey;
+use App\Http\Controllers\Saas\AccountController;
 use App\Saas\PlatformSetting;
 use App\Saas\Tenant;
 use App\Saas\TenantContext;
@@ -37,6 +38,7 @@ class InitializeSaasTenant
         }
         $api = $request->is('api/jobs', 'api/jobs/*');
         $supportAccess = false;
+        $lockedTab = false;
         if ($request->is('telnyx-webhook')) {
             $tenant = $this->smsWebhookTenant($request);
             if (!($tenant instanceof Tenant)) return $this->privateResponse($tenant);
@@ -97,7 +99,9 @@ class InitializeSaasTenant
             }
             if (!$supportAccess && !$tenant->hasAccess()
                 && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
-                if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
+                if ($request->is('admin', 'admin/*') && $request->isMethod('GET') && !$request->ajax() && !$request->expectsJson()) {
+                    $lockedTab = true;
+                } elseif ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
                     $response = $request->expectsJson()
                         ? response()->json(['message' => 'Renew your plan to regain access to AssistMyHR.', 'renewal_url' => '/account/subscription'], 403)
                         : redirect('/account/subscription');
@@ -105,7 +109,9 @@ class InitializeSaasTenant
                     $response = response('This workspace subscription is unavailable.', 410);
                 }
 
-                return $this->privateResponse($response);
+                if (!$lockedTab) {
+                    return $this->privateResponse($response);
+                }
             }
         }
         $context->activate($tenant);
@@ -119,6 +125,12 @@ class InitializeSaasTenant
                 return $this->privateResponse($request->expectsJson()
                     ? response()->json(['message' => 'Verify your email address before accessing the ATS.', 'verification_url' => $verificationUrl], 403)
                     : redirect($verificationUrl));
+            }
+            if ($lockedTab) {
+                if (!Auth::guard('web')->check()) {
+                    return $this->privateResponse(redirect('/account/subscription'));
+                }
+                return $this->privateResponse(response(app(AccountController::class)->showLockedSubscription($request, false), 403));
             }
             if ($request->is('admin/settings/language-settings*', 'admin/settings/update-application*') && !$request->isMethod('GET')) { abort(403, 'Shared application files are managed by the platform administrator.'); }
             if (!$request->isMethodSafe()) {
