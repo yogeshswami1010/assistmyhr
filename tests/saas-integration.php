@@ -340,6 +340,16 @@ $response=$middleware->handle($loginRequest,function($request)use($gamma,$loginT
     return response('Signed in');
 });
 check($response->isOk(),'Email-only workspace login succeeds');
+touch($temp.'/unavailable-login.sqlite');
+$unavailableLoginWorkspace=Tenant::create([
+    'uuid'=>(string) Illuminate\Support\Str::uuid(),
+    'slug'=>'unavailable-login',
+    'name'=>'Unavailable login workspace',
+    'owner_email'=>'unavailable@example.test',
+    'database_name'=>$temp.'/unavailable-login.sqlite',
+    'database_driver'=>'sqlite',
+    'status'=>'active',
+]);
 $teamLogin=Request::create('https://ats.example.test/login','POST',['email'=>'second@example.test','password'=>'password']);
 $teamLogin->setLaravelSession($session);$app->instance('request',$teamLogin);
 $response=$middleware->handle($teamLogin,function($request)use($alpha){
@@ -347,7 +357,8 @@ $response=$middleware->handle($teamLogin,function($request)use($alpha){
     check(Auth::guard('web')->attempt($request->only('email','password')),'Team member can authenticate using the public login');
     return response('Signed in');
 });
-check($response->isOk(),'Team member public login succeeds');
+check($response->isOk(),'Team member public login succeeds when another workspace database is unavailable');
+$unavailableLoginWorkspace->delete();
 foreach(['missing-workspace','INVALID WORKSPACE'] as $badWorkspace){
     $badLogin=Request::create('https://ats.example.test/login','POST',['email'=>'unknown@example.test','password'=>'wrong-password','workspace'=>$badWorkspace]);
     $badLogin->setLaravelSession($session);$app->instance('request',$badLogin);$app['url']->setRequest($badLogin);

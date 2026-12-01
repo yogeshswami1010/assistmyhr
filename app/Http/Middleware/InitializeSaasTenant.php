@@ -9,6 +9,7 @@ use App\Saas\TenantContext;
 use App\Services\TelnyxSmsService;
 use App\Services\TelnyxWebhookSignature;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
@@ -145,10 +146,16 @@ class InitializeSaasTenant
 
         try {
             foreach (Tenant::whereNotIn('status', ['provisioning', 'failed'])->lazyById() as $tenant) {
-                config([$configuration => $context->connectionConfig($tenant)]);
                 try {
+                    config([$configuration => $context->connectionConfig($tenant)]);
                     $exists = DB::connection($connection)->table('users')
                         ->whereRaw('LOWER(email) = ?', [$email])->exists();
+                } catch (QueryException|\PDOException $exception) {
+                    Log::warning('Workspace database unavailable during public login lookup.', [
+                        'tenant_id' => $tenant->id,
+                        'code' => $exception->getCode(),
+                    ]);
+                    continue;
                 } finally {
                     DB::purge($connection);
                 }
@@ -159,9 +166,6 @@ class InitializeSaasTenant
                     $match = $tenant;
                 }
             }
-        } catch (\Illuminate\Database\QueryException $exception) {
-            Log::warning('Public login workspace lookup failed.', ['code' => $exception->getCode()]);
-            return null;
         } finally {
             config([$configuration => $previous]);
         }
