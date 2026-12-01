@@ -359,6 +359,18 @@ $response=$middleware->handle($teamLogin,function($request)use($alpha){
 });
 check($response->isOk(),'Team member public login succeeds when another workspace database is unavailable');
 $unavailableLoginWorkspace->delete();
+$sharedLogin=Request::create('https://ats.example.test/login','POST',['email'=>'same@example.test','password'=>'old-password']);
+$sharedLogin->setLaravelSession($session);$app->instance('request',$sharedLogin);
+$response=$middleware->handle($sharedLogin,function($request)use($main){
+    check(app(TenantContext::class)->current()->id===$main->id,'Password identifies the workspace when email addresses overlap');
+    check(Auth::guard('web')->attempt($request->only('email','password')),'The normal guard still authenticates the selected workspace account');
+    return response('Signed in');
+});
+check($response->isOk(),'Public login succeeds when exactly one workspace password matches');
+$ambiguousLogin=Request::create('https://ats.example.test/login','POST',['email'=>'same@example.test','password'=>$data['password']]);
+$ambiguousLogin->setLaravelSession($session);$app->instance('request',$ambiguousLogin);
+$response=$middleware->handle($ambiguousLogin,fn()=>throw new RuntimeException('Ambiguous login selected a workspace'));
+check($response->isRedirect(),'Public login does not choose between identical credentials');
 foreach(['missing-workspace','INVALID WORKSPACE'] as $badWorkspace){
     $badLogin=Request::create('https://ats.example.test/login','POST',['email'=>'unknown@example.test','password'=>'wrong-password','workspace'=>$badWorkspace]);
     $badLogin->setLaravelSession($session);$app->instance('request',$badLogin);$app['url']->setRequest($badLogin);

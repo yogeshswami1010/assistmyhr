@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Cache\RateLimiter;
 
@@ -53,12 +54,15 @@ class InitializeSaasTenant
             if ($slug !== null && (!is_string($slug) || !preg_match('/\A[a-z0-9][a-z0-9-]{1,49}\z/', $slug))) { if ($request->is('login') && $request->isMethod('POST')) { return $this->failedLogin($request); } abort(404); }
             if ($login && $slug === null) {
                 $email = $request->input('email');
-                if (!is_string($email) || strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $password = $request->input('password');
+                if (!is_string($email) || strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)
+                    || !is_string($password) || $password === '') {
                     return $this->failedLogin($request);
                 }
                 $limiter = new RateLimiter(app('cache')->store());
                 $tenant = $limiter->attempt('saas-public-login:'.$request->ip(), 15,
-                    fn () => $this->findLoginWorkspace($context, $email), 60);
+                    fn () => $limiter->attempt('saas-public-login-email:'.hash('sha256', $email), 5,
+                        fn () => $this->findLoginWorkspace($context, $email, $password), 60), 60);
             } else {
                 $tenant = $slug !== null ? Tenant::where('slug', $slug)->first() : Tenant::find($request->session()->get('saas_tenant_id'));
                 $tenant ??= $slug === null ? Tenant::where('slug', 'main')->first() : null;
@@ -137,19 +141,19 @@ class InitializeSaasTenant
         } finally { $context->reset(); }
     }
 
-    private function findLoginWorkspace(TenantContext $context, string $email): ?Tenant
+    private function findLoginWorkspace(TenantContext $context, string $email, string $password): ?Tenant
     {
         $connection = 'saas_login_lookup';
         $configuration = 'database.connections.'.$connection;
         $previous = config($configuration);
-        $match = null;
+        $accounts = [];
 
         try {
             foreach (Tenant::whereNotIn('status', ['provisioning', 'failed'])->lazyById() as $tenant) {
                 try {
                     config([$configuration => $context->connectionConfig($tenant)]);
-                    $exists = DB::connection($connection)->table('users')
-                        ->whereRaw('LOWER(email) = ?', [$email])->exists();
+                    $hash = DB::connection($connection)->table('users')
+                        ->whereRaw('LOWER(email) = ?', [$email])->value('password');
                 } catch (QueryException|\PDOException $exception) {
                     Log::warning('Workspace database unavailable during public login lookup.', [
                         'tenant_id' => $tenant->id,
@@ -159,18 +163,21 @@ class InitializeSaasTenant
                 } finally {
                     DB::purge($connection);
                 }
-                if ($exists) {
-                    if ($match !== null) {
-                        return null;
-                    }
-                    $match = $tenant;
+                if (is_string($hash) && $hash !== '') {
+                    $accounts[] = [$tenant, $hash];
                 }
             }
         } finally {
             config([$configuration => $previous]);
         }
 
-        return $match;
+        if (count($accounts) < 2) {
+            return $accounts[0][0] ?? null;
+        }
+
+        $matches = array_values(array_filter($accounts, fn ($account) => Hash::check($password, $account[1])));
+
+        return count($matches) === 1 ? $matches[0][0] : null;
     }
 
     private function smsWebhookTenant(Request $request): Tenant|\Symfony\Component\HttpFoundation\Response
