@@ -162,6 +162,10 @@ class LoginController extends Controller
         if (config('saas.enabled') && !$this->guard()->user()->hasVerifiedEmail()) {
             return tenant_route('verification.notice');
         }
+        $tenant = app(TenantContext::class)->current();
+        if ($tenant && !$tenant->hasAccess()) {
+            return tenant_route('saas.subscription');
+        }
         return tenant_route('admin.dashboard');
     }
 

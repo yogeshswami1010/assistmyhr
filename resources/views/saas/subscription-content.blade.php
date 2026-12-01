@@ -51,14 +51,25 @@
  
 </header>
 
+@php
+    $expired = $subscription?->status === 'expired' || ($subscription?->expires_at && !$subscription->expires_at->isFuture());
+    $planStatus = $expired ? 'Expired' : ($hasAccess ? ucfirst($subscription->status) : 'Paused');
+@endphp
 <section class="subscription-summary" aria-label="Current plan">
     <span class="summary-chip">{{ $subscription?->status === 'trialing' ? 'TRIAL PERIOD' : 'CURRENT PLAN' }}</span>
     <strong>{{ $subscription?->status === 'trialing' ? '30-day free trial · Up to 3 users' : ($plan?->name ?? 'No plan') }}</strong>
-    <span class="summary-chip {{ $hasAccess ? 'summary-active' : 'summary-paused' }}">{{ ucfirst($subscription?->status ?? 'Unavailable') }}</span>
-    <span>{{ $subscription?->expires_at ? 'Expires '.$subscription->expires_at->format('d M Y') : 'No expiry' }}</span>
+    <span class="summary-chip {{ $hasAccess ? 'summary-active' : 'summary-paused' }}">{{ $subscription ? $planStatus : 'Unavailable' }}</span>
+    <span>{{ $subscription?->expires_at ? ($expired ? 'Expired ' : 'Expires ').$subscription->expires_at->format('d M Y') : 'No expiry' }}</span>
 </section>
 @if(!$hasAccess)
-    <div class="notice error" role="status">Your subscription has expired or access is paused. Select a plan below and send a renewal request to restore access after administrator approval.</div>
+    <div class="notice error" role="status">
+        <strong>{{ $expired ? 'Your plan has expired.' : 'Workspace access is paused.' }}</strong>
+        @if($canRequest)
+            Select a plan below and request renewal to restore ATS access after approval.
+        @else
+            Ask your workspace administrator to request renewal so your team can regain ATS access.
+        @endif
+    </div>
 @endif
 
 <div class="subscription-grid">
