@@ -91,7 +91,7 @@
             </span>
             <span class="ra-nl">Internal Messages</span>
             @php
-                $sidebarInternalUnread = empty($subscriptionLocked) && \Illuminate\Support\Facades\Schema::hasTable('internal_messages')
+                $sidebarInternalUnread = \Illuminate\Support\Facades\Schema::hasTable('internal_messages')
                     ? \App\InternalMessage::where('recipient_id', $user->id)->whereNull('read_at')->count()
                     : 0;
             @endphp
