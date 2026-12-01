@@ -11,6 +11,8 @@
         h1 { margin: 0 0 12px; font-size: 28px; }
         p { margin: 0 0 22px; line-height: 1.5; }
         a { display: inline-block; padding: 10px 16px; border-radius: 8px; background: #2563eb; color: white; text-decoration: none; }
+        .exit-client { margin-top: 16px; }
+        .exit-client button { padding: 4px; border: 0; background: transparent; color: #1d4ed8; font: inherit; text-decoration: underline; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -18,6 +20,12 @@
         <h1 id="expired-heading">Plan expired</h1>
         <p>Renew your plan to regain access to AssistMyHR.</p>
         <a href="{{ $subscriptionUrl }}">View subscription</a>
+        @if($exitClientUrl)
+            <form class="exit-client" method="post" action="{{ $exitClientUrl }}">
+                @csrf
+                <button type="submit">Return to Super Admin</button>
+            </form>
+        @endif
     </main>
 </body>
 </html>

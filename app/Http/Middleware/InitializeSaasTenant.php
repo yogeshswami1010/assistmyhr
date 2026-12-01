@@ -95,17 +95,19 @@ class InitializeSaasTenant
                 $request->session()->migrate(true);
                 $request->session()->put('saas_tenant_id', $tenant->id);
             }
-            if (!$supportAccess && !$tenant->hasAccess()
+            $planExpired = $tenant->subscription?->isExpired() === true;
+            if (($planExpired || (!$supportAccess && !$tenant->hasAccess()))
                 && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
                 if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
                     if ($request->is('admin', 'admin/*') && $request->isMethod('GET')
-                        && !$request->expectsJson() && !$request->ajax() && $tenant->subscription?->isExpired()) {
+                        && !$request->expectsJson() && !$request->ajax() && $planExpired) {
                         $context->activate($tenant);
                         try {
                             $user = Auth::guard('web')->user();
-                            if ($user?->hasVerifiedEmail()) {
+                            if ($user && ($supportAccess || $user->hasVerifiedEmail())) {
                                 return $this->privateResponse(response()->view('saas.plan-expired', [
                                     'subscriptionUrl' => tenant_route('saas.subscription'),
+                                    'exitClientUrl' => $supportAccess ? route('superadmin.exit-client') : null,
                                 ], 403));
                             }
                             if ($user) {
@@ -117,7 +119,7 @@ class InitializeSaasTenant
                     }
                     $response = ($request->expectsJson() || $request->ajax())
                         ? response()->json([
-                            'code' => $tenant->subscription?->isExpired() ? 'plan_expired' : 'workspace_unavailable',
+                            'code' => $planExpired ? 'plan_expired' : 'workspace_unavailable',
                             'message' => 'Renew your plan to regain access to AssistMyHR.',
                             'renewal_url' => '/account/subscription',
                         ], 403)
@@ -146,8 +148,9 @@ class InitializeSaasTenant
                 // Serialize tenant writes so concurrent signups/imports cannot bypass model quotas.
                 return DB::connection('saas_landlord')->transaction(function () use ($tenant, $request, $next, $supportAccess) {
                     $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-                    if (!$supportAccess && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
-                        abort_unless($locked->hasAccess(), 403, 'This subscription is unavailable.');
+                    if (!$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
+                        $hasAccess = $supportAccess ? $locked->subscription?->isExpired() !== true : $locked->hasAccess();
+                        abort_unless($hasAccess, 403, 'This subscription is unavailable.');
                     }
                     return $this->privateResponse($next($request));
                 });

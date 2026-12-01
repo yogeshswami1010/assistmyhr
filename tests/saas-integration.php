@@ -283,6 +283,19 @@ $platform->loginAsClient($supportRequest,$alpha->fresh());
 check((int)$session->get('support_access.tenant_id')===(int)$alpha->id,'Support session is bound to selected client');
 $supportResponse=$middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha',$session),function()use($alpha){check(Auth::guard('web')->user()->email===$alpha->owner_email,'Support logs in as correct client owner');return response('Support dashboard');});
 check($supportResponse->getStatusCode()===200,'Super admin support reaches client dashboard');
+$supportPlan = Subscription::where('tenant_id', $alpha->id)->firstOrFail();
+$supportPlanExpiry = $supportPlan->expires_at;
+$supportPlan->update(['expires_at' => now()->subSecond()]);
+$supportResponse = $middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha', $session), $blocked);
+check($supportResponse->getStatusCode() === 403
+    && str_contains($supportResponse->getContent(), 'Plan expired')
+    && str_contains($supportResponse->getContent(), 'Return to Super Admin'), 'Expired support sessions see the centered lock screen');
+$supportAjax = middlewareRequest('/admin/job-applications/1?workspace=alpha', $session);
+$supportAjax->headers->set('X-Requested-With', 'XMLHttpRequest');
+$supportResponse = $middleware->handle($supportAjax, $blocked);
+check($supportResponse->getStatusCode() === 403 && $supportResponse->getData(true)['code'] === 'plan_expired',
+    'Expired support sessions cannot open profiles behind the lock screen');
+$supportPlan->update(['expires_at' => $supportPlanExpiry]);
 $platform->exitClient($supportRequest);
 check(!$session->has('support_access')&&!$session->has(Auth::guard('web')->getName()),'Exiting clears client authentication');
 check(Auth::guard('platform')->check(),'Exit preserves super admin authentication');
