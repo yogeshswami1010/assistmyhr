@@ -5,7 +5,7 @@
 @section('body-class', 'marketing-pricing')
 @push('styles')
 <link rel="canonical" href="https://assistmyhr.com/pricing">
-<link rel="stylesheet" href="/marketing/pricing.css?v=868cfbcb9a76">
+<link rel="stylesheet" href="/marketing/pricing.css?v=a02d9808dced">
 @endpush
 @section('content')
 <section class="pricing-page" id="pricing" aria-labelledby="pricing-hero-title">
@@ -15,14 +15,14 @@
         <span class="pricing-eyebrow"><span aria-hidden="true"></span> SIMPLE, TRANSPARENT PRICING</span>
         <h1 id="pricing-hero-title">All features.<br><span>Plans for your team.</span></h1>
         <p>Give your team the complete AssistMyHR workspace. Compare our published plans and choose the subscription duration that fits your team.</p>
-        <div class="pricing-hero-actions"><a class="button" href="/register">Start your {{ $pricing['trial_days'] }}-day free trial <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><a class="pricing-demo-link" href="/#request-demo">Book a live demo <span aria-hidden="true">↗</span></a></div>
+        <div class="pricing-hero-actions"><a class="button" href="/register">Start your {{ $pricing['trial_days'] }}-day free trial <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><a class="pricing-demo-link" href="/request-demo">Book a live demo <span aria-hidden="true">↗</span></a></div>
         <ul class="pricing-hero-points"><li>All features included</li><li>No credit card required</li><li>Monthly or annual</li></ul>
       </div>
       <div class="pricing-hero-visual">
         <div class="pricing-orbit" aria-hidden="true"></div>
         <figure class="pricing-product">
           <div class="pricing-product-bar"><span><i></i><i></i><i></i></span><span>YOUR CONNECTED WORKSPACE</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/></svg></div>
-          <a href="/marketing/assets/dashboard-screenshot.png?v=868cfbcb9a76" target="_blank" rel="noopener" aria-label="View the AssistMyHR dashboard at full size (opens in a new tab)"><img src="/marketing/assets/dashboard-screenshot.png?v=868cfbcb9a76" width="1921" height="866" loading="lazy" decoding="async" alt="AssistMyHR dashboard with hiring statistics, candidate totals, team members and a task list."></a>
+          <a href="/marketing/assets/dashboard-screenshot.png?v=a02d9808dced" target="_blank" rel="noopener" aria-label="View the AssistMyHR dashboard at full size (opens in a new tab)"><img src="/marketing/assets/dashboard-screenshot.png?v=a02d9808dced" width="1921" height="866" loading="lazy" decoding="async" alt="AssistMyHR dashboard with hiring statistics, candidate totals, team members and a task list."></a>
           <figcaption>Your jobs, candidates and team. All together.</figcaption>
         </figure>
         <div class="pricing-visual-note"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></svg></span><div><strong>More room for great hires.</strong><small>Your team. Every hiring tool.</small></div></div>
@@ -207,5 +207,5 @@
 </section>
 @endsection
 @push('scripts')
-<script defer src="/marketing/pricing.js?v=868cfbcb9a76"></script>
+<script defer src="/marketing/pricing.js?v=a02d9808dced"></script>
 @endpush

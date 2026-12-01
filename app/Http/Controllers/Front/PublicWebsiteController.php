@@ -15,7 +15,22 @@ class PublicWebsiteController extends Controller
 
     public function index()
     {
-        $html = file_get_contents(resource_path('frontend/index.html'));
+        return $this->marketingPage('index');
+    }
+
+    public function whyChooseUs()
+    {
+        return $this->marketingPage('why-choose-us');
+    }
+
+    public function requestDemo()
+    {
+        return $this->marketingPage('request-demo');
+    }
+
+    private function marketingPage(string $page)
+    {
+        $html = file_get_contents(resource_path('frontend/'.$page.'.html'));
         if (config('saas.enabled')) {
             $html = str_replace('href="#contact">Let&#8217;s talk', 'href="/register">Create account', $html);
         }

@@ -36,6 +36,17 @@ navigation = navigation.replace(
   const pageTitles = { home: 'Applicant Tracking System', 'why-choose-us': 'Why choose us?', pricing: 'Pricing', 'request-demo': 'Request a demo', contact: 'Contact us' };
   document.title = 'AssistMyHR – ' + pageTitles[selected];`,
 );
+navigation = navigation
+  .replace("location.hash.slice(1) || 'home'", "location.hash.slice(1) || document.body.dataset.marketingPage || 'home'")
+  .replace("  const selected = views.some(view => view.id === page) ? page : 'home';", `  const pagePath = { home: '/', 'why-choose-us': '/why-choose-us', 'request-demo': '/request-demo', pricing: '/pricing' };
+  const legacyPage = target.startsWith('why-') || target === 'modules' ? 'why-choose-us'
+    : target.startsWith('pricing-') ? 'pricing' : target;
+  if (!scrollTarget && Object.hasOwn(pagePath, legacyPage) && legacyPage !== document.body.dataset.marketingPage) {
+    location.replace(pagePath[legacyPage] + (legacyPage === target ? '' : '#' + (target === 'modules' ? 'why-features' : target)));
+    return;
+  }
+  const selected = views.some(view => view.id === page) ? page : (document.body.dataset.marketingPage || 'home');`)
+  .replace("link.hash === '#' + target", "(link.getAttribute('href') === pagePath[selected]) || link.hash === '#' + target");
 const enquiry = fs.readFileSync(path.join(root, 'resources/frontend/enquiry.js'), 'utf8');
 const siteScript = navigation + '\n' + enquiry + '\n' + previewScript.slice(footerStart);
 const chromeScript = previewScript.slice(0, previewScript.indexOf('function navigate()'))
@@ -77,6 +88,10 @@ html = html.replace(/<section class="auth view" id="signin">[\s\S]*?<\/section>\
 html = html.replace(/<section class="signup light view" id="signup">[\s\S]*?<\/section>\s*/, '');
 html = html.replaceAll('href="#signin"', 'href="/login"').replaceAll('href="#signup"', 'href="/register"');
 html = html.replaceAll('href="#pricing"', 'href="/pricing"');
+const pageLinks = markup => markup.replaceAll('href="#home"', 'href="/"')
+  .replaceAll('href="#why-choose-us"', 'href="/why-choose-us"')
+  .replaceAll('href="#request-demo"', 'href="/request-demo"');
+html = pageLinks(html);
 html = html.replaceAll('href="privacy-policy.html"', 'href="/privacy-policy"');
 html = html.replace(/<!-- Local preview section\.[\s\S]*?-->/g, '<!-- Hiring platform -->');
 html = html.replace(/<!-- Dedicated local page\.[\s\S]*?-->/g, '<!-- Why choose AssistMyHR -->');
@@ -121,7 +136,30 @@ fs.writeFileSync(path.join(destination, 'platform-section.js'), tabScript);
 fs.writeFileSync(path.join(destination, 'pricing.js'), pricingScript);
 fs.writeFileSync(path.join(destination, 'forms.css'), formStyles);
 fs.writeFileSync(path.join(destination, 'privacy-policy.css'), policyStyles);
-fs.writeFileSync(path.join(root, 'resources/frontend/index.html'), html);
+// Each public route serves its own content and metadata before JavaScript runs.
+const main = html.match(/<main>([\s\S]*?)<\/main>/)?.[0];
+const sections = [...main.matchAll(/^<section\b[^>]*class="[^"]*\bview" id="([^"]+)"[^>]*>/gm)];
+const viewMarkup = new Map(sections.map((match, index) => [
+  match[1], main.slice(match.index, sections[index + 1]?.index ?? main.lastIndexOf('</main>')).trim(),
+]));
+for (const [id, file, title, description] of [
+  ['home', 'index', 'Applicant Tracking System', 'Connect your jobs, candidates and hiring team with AssistMyHR. Explore AI candidate search, recruitment reporting and applicant tracking in one workspace.'],
+  ['why-choose-us', 'why-choose-us', 'Why choose us?', 'See how AssistMyHR helps teams find candidates, manage hiring workflows and collaborate across recruitment.'],
+  ['request-demo', 'request-demo', 'Request a demo', 'Request a guided AssistMyHR demo for your hiring team.'],
+]) {
+  const section = viewMarkup.get(id)?.replace(/(<section[^>]+) hidden>/, '$1>');
+  if (!section || !viewMarkup.has('contact')) throw new Error(`Marketing page content missing: ${id}`);
+  const content = id === 'home' ? section + '\n' + viewMarkup.get('contact').replace(/(<section[^>]+)>/, '$1 hidden>') : section;
+  const page = html.replace(main, () => '<main>\n' + content + '\n</main>')
+    .replace('<title>AssistMyHR – Applicant Tracking System</title>', `<title>AssistMyHR – ${title}</title>`)
+    .replace(/<meta name="description" content="[^"]+">/, `<meta name="description" content="${description}">`)
+    .replace('href="https://assistmyhr.com/"', `href="https://assistmyhr.com/${id === 'home' ? '' : id}"`)
+    .replace('<body class="is-home">', `<body class="${id === 'home' ? 'is-home' : 'is-light'}" data-marketing-page="${id}">`);
+  const linkedPage = (id === 'why-choose-us' ? page : page.replace(/href="#(why-[^"]+)"/g, 'href="/why-choose-us#$1"'))
+    .replace(/href="#(ai|hiring-steps|contact)"/g, (link, anchor) => id === 'home' ? link : `href="/#${anchor}"`)
+    .replace(`<script defer src="${publicUrl('pricing.js')}"></script>`, '');
+  fs.writeFileSync(path.join(root, `resources/frontend/${file}.html`), linkedPage);
+}
 // Reuse the same navigation and footer on Laravel's real login and registration pages.
 const partials = path.join(root, 'resources/views/marketing');
 fs.mkdirSync(partials, { recursive: true });
@@ -148,7 +186,6 @@ const pricingView = pricingSection.replace('class="pricing-page view"', 'class="
   .replaceAll('One plan. Every hiring tool.', 'Your team. Every hiring tool.')
   .replaceAll('Every user gets access to all features. Choose monthly or annual billing.', 'Choose from our available plans. Prices and durations are set by our team.')
   .replaceAll('One plan for every user.', 'Hiring tools in one workspace.')
-  .replaceAll('Clear per-user pricing.', 'Pay for the user seats you need.')
   .replaceAll('Choose monthly or annual.', 'Choose your subscription duration.')
   .replace(/href="#([^"]+)"/g, (_match, id) => `href="${pricingIds.has(id) ? '#' : '/#'}${id}"`);
 fs.writeFileSync(path.join(root, 'resources/views/saas/pricing.blade.php'), `{{-- Generated by scripts/build-marketing-site.mjs. Edit the standalone pricing preview. --}}

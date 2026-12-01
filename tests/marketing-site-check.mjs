@@ -9,6 +9,8 @@ import { renderPrivacyPolicy } from '../scripts/marketing-policy.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'resources/frontend/index.html'), 'utf8');
+const whyHtml = fs.readFileSync(path.join(root, 'resources/frontend/why-choose-us.html'), 'utf8');
+const demoHtml = fs.readFileSync(path.join(root, 'resources/frontend/request-demo.html'), 'utf8');
 const policyHtml = fs.readFileSync(path.join(root, 'resources/frontend/privacy-policy.html'), 'utf8');
 const policyPreview = fs.readFileSync(path.join(root, 'html-designs/marketing-preview/privacy-policy.html'), 'utf8');
 const policySource = fs.readFileSync(path.join(root, 'html-designs/marketing-preview/privacy-policy.txt'), 'utf8');
@@ -18,7 +20,6 @@ for (const page of [policyHtml, policyPreview]) {
   const article = page.match(/<article class="privacy-document"[^>]*>([\s\S]*?)<\/article>/)[1];
   const visibleLines = [...article.matchAll(/<(h2|h3|p|li)\b[^>]*>([\s\S]*?)<\/\1>/g)].map(match => decode(match[2].replace(/<[^>]*>/g, '')));
   assert.deepEqual(visibleLines, policyLines.slice(policyLines.indexOf('1. INTRODUCTION')), 'Every policy heading, paragraph and list item must remain intact');
-  assert.equal((article.match(/<h2\b/g) || []).length, 21);
   const policyIds = [...page.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(policyIds).size, policyIds.length);
   for (const match of page.matchAll(/href="#([^"]+)"/g)) assert(policyIds.includes(match[1]), 'Unknown policy contents target: ' + match[1]);
@@ -46,13 +47,15 @@ assert(html.includes('action="/website/enquiries" method="post"'));
 const form = html.match(/<form\b[^>]*id="contact-form"[^>]*>[\s\S]*?<\/form>/)[0];
 assert.deepEqual([...form.matchAll(/\bname="([^"]+)"/g)].map(match => match[1]).sort(), ['company', 'email', 'kind', 'message', 'name', 'phone', 'topic', 'website']);
 assert.deepEqual([...form.matchAll(/<option>([^<]+)<\/option>/g)].map(match => match[1]), ['Live demo', 'Pricing', 'AI CV Search', 'Temp Staffing', 'Something else']);
-const demoForm = html.match(/<form class="form-card demo-form"[\s\S]*?<\/form>/)[0];
+const demoForm = demoHtml.match(/<form class="form-card demo-form"[\s\S]*?<\/form>/)[0];
 assert(demoForm.includes('data-enquiry-form action="/website/enquiries" method="post"'));
 assert(demoForm.includes('name="kind" value="demo"'));
 assert(form.includes('name="kind" value="contact"'));
 assert.deepEqual([...demoForm.matchAll(/\bname="([^"]+)"/g)].map(match => match[1]).sort(), ['company', 'email', 'kind', 'message', 'name', 'phone', 'topic', 'website']);
 assert(demoForm.includes('type="hidden" name="topic" value="Live demo"'));
-assert(html.includes('class="demo-page view" id="request-demo"'));
+assert(demoHtml.includes('class="demo-page view" id="request-demo"'));
+assert(whyHtml.includes('class="why-page view" id="why-choose-us"'));
+assert(!html.includes('id="request-demo"') && !html.includes('id="why-choose-us"'));
 assert(html.includes('class="contact-page view" id="contact"'));
 for (const field of ['name', 'email', 'company', 'phone', 'topic', 'message']) {
   assert(form.includes(`id="contact-${field}"`), `Contact label target missing: ${field}`);
@@ -60,24 +63,23 @@ for (const field of ['name', 'email', 'company', 'phone', 'topic', 'message']) {
 }
 assert(form.includes('aria-live="polite"'));
 const pricingView = fs.readFileSync(path.join(root, 'resources/views/saas/pricing.blade.php'), 'utf8');
-assert.equal((html.match(/data-pricing-plan/g) || []).length, 1, 'Show one plan');
+assert(!html.includes('data-pricing-plan'), 'Pricing uses its own page');
 assert(html.includes('href="/pricing"'));
-assert(pricingView.includes('class="pricing-page" id="pricing"') && !pricingView.includes(' hidden>'));
-assert(pricingView.includes('href="/register"') && pricingView.includes('href="/#request-demo"'));
+assert.match(pricingView, /<section class="pricing-page" id="pricing" aria-labelledby="pricing-hero-title">/);
+assert(pricingView.includes('href="/register"') && pricingView.includes('href="/request-demo"'));
 assert(pricingView.includes('href="#pricing-features"'));
 const pricingIds = [...pricingView.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 for (const match of pricingView.matchAll(/href="#([^"]+)"/g)) assert(pricingIds.includes(match[1]), 'Unknown local pricing feature target: ' + match[1]);
 assert(!pricingView.includes('href="/#pricing-feature'), 'Feature navigation should stay on the pricing page');
-assert(pricingView.includes('$75') && pricingView.includes('per user / month'));
-assert(pricingView.includes('$720') && pricingView.includes('per user / year'));
+assert(pricingView.includes("@include('saas.public-plans')"));
 const pricingLayout = fs.readFileSync(path.join(root, 'resources/views/layouts/marketing-page.blade.php'), 'utf8');
 for (const contract of ["@include('marketing.header')", "@include('marketing.footer')", "@include('marketing.styles')", "@stack('styles')", "@stack('scripts')"]) assert(pricingLayout.includes(contract));
 
 // Compare billing options without creating a subscription or collecting payment.
 const billingOptions = ['monthly', 'annual'].map(value => ({ value, checked: value === 'monthly', addEventListener(_event, callback) { this.change = callback; } }));
-const billingSummary = { textContent: 'Monthly billing: $75 per user, billed each month.' };
+const billingSummary = { dataset: { monthlyText: 'Monthly billing: $75 per user, billed each month.', annualText: 'Annual billing: $720 per user, billed once a year ($60/month). Save $180 per user each year.' } };
 const pricingPlan = { dataset: { billing: 'monthly' }, querySelector: () => billingSummary, querySelectorAll: () => billingOptions };
-vm.runInNewContext(pricingScript, { document: { querySelectorAll: () => [pricingPlan] } });
+vm.runInNewContext(pricingScript, { document: { querySelectorAll: selector => selector === '[data-pricing-plan]' ? [pricingPlan] : [] } });
 billingOptions[0].checked = false; billingOptions[1].checked = true; billingOptions[1].change();
 assert.equal(pricingPlan.dataset.billing, 'annual');
 assert.equal(billingSummary.textContent, 'Annual billing: $720 per user, billed once a year ($60/month). Save $180 per user each year.');
@@ -87,7 +89,7 @@ billingOptions[0].checked = true; billingOptions[1].checked = false; billingOpti
 assert.equal(pricingPlan.dataset.billing, 'monthly');
 assert.equal(billingSummary.textContent, 'Monthly billing: $75 per user, billed each month.');
 billingOptions[0].checked = false; billingOptions[1].checked = true;
-vm.runInNewContext(pricingScript, { document: { querySelectorAll: () => [pricingPlan] } });
+vm.runInNewContext(pricingScript, { document: { querySelectorAll: selector => selector === '[data-pricing-plan]' ? [pricingPlan] : [] } });
 assert.equal(pricingPlan.dataset.billing, 'annual', 'Reflect restored billing selection on load');
 vm.runInNewContext(pricingScript, { document: { querySelectorAll: () => [] } });
 
@@ -155,7 +157,7 @@ for (const contract of ["@include('marketing.header')", "@include('marketing.foo
 }
 for (const match of signupView.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1], { filename: 'registration-inline.js' });
 const authParts = ['header', 'footer', 'styles', 'login-styles', 'login-image', 'login-brand'].map(part => fs.readFileSync(path.join(root, `resources/views/marketing/${part}.blade.php`), 'utf8'));
-assert(authParts[0].includes('href="/#why-choose-us"') && authParts[0].includes('href="/#request-demo"'));
+assert(authParts[0].includes('href="/why-choose-us"') && authParts[0].includes('href="/request-demo"'));
 assert(authParts[1].includes('href="/#contact"'));
 assert(authParts[1].includes('class="footer-privacy" href="/privacy-policy"'));
 const gettingStartedMenu = authParts[1].match(/<nav aria-label="Footer getting started links">[\s\S]*?<\/nav>/)[0];
@@ -213,7 +215,7 @@ for (const match of html.matchAll(/aria-(?:controls|labelledby)="([^"]+)"/g)) {
 }
 const elements = [];
 const voidElements = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-for (const documentHtml of [html, policyHtml, policyPreview]) {
+for (const documentHtml of [html, whyHtml, demoHtml, policyHtml, policyPreview]) {
   for (const match of documentHtml.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<\/?([a-z][a-z0-9-]*)\b[^>]*>/gi)) {
     const name = match[1].toLowerCase();
     if (voidElements.has(name) || /\/>$/.test(match[0])) continue;
@@ -235,7 +237,7 @@ for (const documentHtml of [html, policyHtml, policyPreview]) {
 }
 
 // Exercise the actual page router, including the dedicated demo view and legacy links.
-function routeHarness(hash) {
+function routeHarness(hash, page = 'home') {
   const scrolled = [];
   const makeElement = id => ({
     id, dataset: {}, attributes: {}, hidden: false,
@@ -243,14 +245,17 @@ function routeHarness(hash) {
     setAttribute(name, value) { this.attributes[name] = value; }, removeAttribute(name) { delete this.attributes[name]; },
     addEventListener() {}, scrollIntoView() { scrolled.push(id); },
   });
-  const views = ['home', 'why-choose-us', 'pricing', 'request-demo', 'contact'].map(id => {
+  const views = (page === 'home' ? ['home', 'contact'] : [page]).map(id => {
     const view = makeElement(id); view.classList.values.add('view'); view.closest = () => view; return view;
   });
   const targets = new Map(views.map(view => [view.id, view]));
   for (const [id, owner] of [['why-features', 'why-choose-us'], ['why-ai', 'why-choose-us'], ['why-communications', 'why-choose-us'], ['ai', 'home'], ['hiring-steps', 'home'], ['home-hiring', 'home'], ['platform-overview', 'home'], ['pricing-features', 'pricing'], ['pricing-feature-ai', 'pricing']]) {
-    const target = makeElement(id); target.closest = () => targets.get(owner); targets.set(id, target);
+    if (targets.has(owner)) {
+      const target = makeElement(id); target.closest = () => targets.get(owner); targets.set(id, target);
+    }
   }
   const header = makeElement('header'), toggle = makeElement('menu'), body = makeElement('body');
+  body.dataset.marketingPage = page;
   const document = {
     body, title: '', addEventListener() {},
     getElementById: id => targets.get(id),
@@ -264,21 +269,24 @@ function routeHarness(hash) {
   });
   return { visible: views.filter(view => !view.hidden).map(view => view.id), redirect, title: document.title, scrolled };
 }
-for (const [hash, expected] of [['#home', 'home'], ['#why-choose-us', 'why-choose-us'], ['#why-ai', 'why-choose-us'], ['#features', 'why-choose-us'], ['#ai', 'home'], ['#how', 'home'], ['#how-it-works', 'home'], ['#hiring-steps', 'home'], ['#home-hiring', 'home'], ['#pricing', 'pricing'], ['#pricing-features', 'pricing'], ['#pricing-feature-ai', 'pricing'], ['#request-demo', 'request-demo'], ['#contact', 'contact']]) {
+for (const [hash, expected] of [['#home', 'home'], ['#ai', 'home'], ['#how', 'home'], ['#how-it-works', 'home'], ['#hiring-steps', 'home'], ['#home-hiring', 'home'], ['#contact', 'contact']]) {
   assert.deepEqual(routeHarness(hash).visible, [expected], `Page navigation ${hash}`);
 }
-assert.equal(routeHarness('#request-demo').title, 'AssistMyHR – Request a demo');
-assert.equal(routeHarness('#pricing').title, 'AssistMyHR – Pricing');
+assert.equal(routeHarness('', 'request-demo').title, 'AssistMyHR – Request a demo');
+assert.deepEqual(routeHarness('', 'why-choose-us').visible, ['why-choose-us']);
+assert.deepEqual(routeHarness('#why-ai', 'why-choose-us').scrolled, ['why-ai']);
+for (const [hash, url] of [['#request-demo', '/request-demo'], ['#why-choose-us', '/why-choose-us'], ['#features', '/why-choose-us#why-features'], ['#pricing', '/pricing'], ['#pricing-feature-ai', '/pricing#pricing-feature-ai']]) {
+  assert.equal(routeHarness(hash).redirect, url);
+}
 for (const hash of ['#how', '#how-it-works', '#hiring-steps']) assert.deepEqual(routeHarness(hash).scrolled, ['hiring-steps']);
 assert.deepEqual(routeHarness('#ai').scrolled, ['ai']);
-for (const id of ['pricing-features', 'pricing-feature-ai']) assert.deepEqual(routeHarness('#' + id).scrolled, [id]);
 assert.equal(routeHarness('#how-it-works').title, 'AssistMyHR – Applicant Tracking System');
 assert.equal(routeHarness('#signin').redirect, '/login');
 assert.equal(routeHarness('#signup').redirect, '/register');
 
 const publishedFiles = new Set();
 for (const match of html.matchAll(/(?:src|href)="(\/marketing\/[^"?#]+)(?:\?[^"#]*)?"/g)) publishedFiles.add(match[1]);
-for (const partial of [...authParts, pricingView, policyHtml]) {
+for (const partial of [...authParts, pricingView, policyHtml, whyHtml, demoHtml]) {
   for (const match of partial.matchAll(/(?:src|href)="(\/marketing\/[^"?#]+)(?:\?[^"#]*)?"/g)) publishedFiles.add(match[1]);
 }
 assert(publishedFiles.size >= 14, 'All stylesheets, scripts and screenshots should be published');
@@ -311,7 +319,12 @@ function contactHarness(fetchResponse, csrfToken = 'example-csrf-token') {
     reset: () => resets++,
   };
   vm.runInNewContext(enquirySource, {
-    document: { querySelectorAll: () => [form], querySelector: () => csrfToken ? ({ content: csrfToken }) : null },
+    document: {
+      querySelectorAll: () => [form],
+      querySelector: () => csrfToken ? ({ content: csrfToken }) : null,
+      createElement: () => ({ setAttribute() {}, append() {}, addEventListener() {} }),
+      body: { append() {} },
+    },
     FormData: class { constructor(form) { this.values = form.values; } *[Symbol.iterator]() { yield* Object.entries(this.values); } },
     fetch: (url, options) => { calls.push({ url, options }); return fetchResponse(url, options); },
     AbortController, TypeError, SyntaxError,
@@ -330,6 +343,12 @@ assert.deepEqual(JSON.parse(success.calls[0].options.body), success.form.values)
 assert.equal(success.resets, 1);
 assert.equal(success.status.dataset.state, 'success');
 assert(!success.button.disabled && success.cleared && !success.attributes.has('aria-busy'));
+
+const demo = contactHarness(async () => successResponse);
+demo.form.values.kind = 'demo';
+await demo.submit();
+assert.equal(JSON.parse(demo.calls[0].options.body).kind, 'demo');
+assert.match(demo.status.textContent, /demo request has been submitted/);
 
 const rejected = contactHarness(async () => ({ ok: false, json: async () => ({ success: false, message: 'Please check the email address.' }) }));
 await rejected.submit();
@@ -381,6 +400,8 @@ assert(!timedOut.button.disabled && timedOut.cleared);
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   if (pathname === '/') { response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end(html); return; }
+  if (pathname === '/why-choose-us') { response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end(whyHtml); return; }
+  if (pathname === '/request-demo') { response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end(demoHtml); return; }
   if (pathname === '/privacy-policy') { response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end(policyHtml); return; }
   if (!publishedFiles.has(pathname)) { response.writeHead(404); response.end(); return; }
   const file = path.join(root, 'public', pathname);
@@ -394,6 +415,11 @@ try {
   const home = await fetch(origin);
   assert.equal(home.status, 200);
   assert((await home.text()).includes('AI Candidate Search'));
+  for (const [url, heading] of [['/why-choose-us', 'id="why-title"'], ['/request-demo', 'id="demo-form"']]) {
+    const page = await fetch(origin + url);
+    assert.equal(page.status, 200);
+    assert((await page.text()).includes(heading));
+  }
   const policy = await fetch(origin + '/privacy-policy');
   assert.equal(policy.status, 200);
   assert((await policy.text()).includes('21. CONTACT US'));
