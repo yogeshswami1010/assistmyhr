@@ -113,7 +113,7 @@ class AdminJobApplicationController extends AdminBaseController
 
             // Filter  by Location
             if ($request->location != 'all' && $request->location != '') {
-                $q->where('job_applications.location_id', '=', $request->location);
+                $q->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
             }
 
             // Filter  by question
@@ -179,7 +179,7 @@ class AdminJobApplicationController extends AdminBaseController
 
                 // Filter  by Location
                 if ($request->location != 'all' && $request->location != '') {
-                    $r->where('job_applications.location_id', '=', $request->location);
+                    $r->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
                 }
 
                 if ($request->questions != 'all' && $request->questions != '') {
@@ -452,7 +452,7 @@ class AdminJobApplicationController extends AdminBaseController
         // Filter by location
        
         if ($request->location != 'all' && $request->location != '') {
-            $jobApplications = $jobApplications->where('job_applications.location_id', $request->location);
+            $jobApplications = $jobApplications->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
         }
 
         if ($request->questions != 'all' && $request->questions != '' && ($request->question_value == '' || is_null($request->question_value))) {
@@ -696,7 +696,7 @@ class AdminJobApplicationController extends AdminBaseController
             $countQuery->where('job_applications.job_id', $jobs);
         }
         if ($location !== 'all' && $location !== '') {
-            $countQuery->where('job_applications.location_id', $location);
+            $countQuery->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $location));
         }
         if ($questions !== 'all' && $questions !== '') {
             $countQuery->whereHas('job.questions', function ($q) use ($questions) {
@@ -750,7 +750,7 @@ class AdminJobApplicationController extends AdminBaseController
             $koQuery->where('job_applications.job_id', $jobs);
         }
         if ($location !== 'all' && $location !== '') {
-            $koQuery->where('job_applications.location_id', $location);
+            $koQuery->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $location));
         }
 
         $koCount = $koQuery->count('job_applications.id');
@@ -1668,7 +1668,7 @@ class AdminJobApplicationController extends AdminBaseController
         // The unfiltered view uses the global labels only. Selecting a job
         // replaces these with that job's fully dynamic pipeline via AJAX.
         $this->boardColumns = ApplicationStatus::whereNull('job_id')->orderBy('position')->get();
-        $this->locations = JobLocation::all();
+        $this->locations = $this->jobFilterLocations();
         $this->jobs = Job::all();
         $this->skills = Skill::all();
         $this->questions = Question::all();
@@ -2579,8 +2579,7 @@ class AdminJobApplicationController extends AdminBaseController
 
         // Filter  by Location
         if ($request->location != 'all' && $request->location != '') {
-            $applications->leftJoin('jobs', 'jobs.id', 'job_applications.job_id')
-                ->where('jobs.location_id', '=', $request->location);
+            $applications->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
         }
 
         if ($request->questions != 'all' && $request->questions != '') {
@@ -2635,18 +2634,7 @@ class AdminJobApplicationController extends AdminBaseController
         }
 
         if ($locationId && $locationId != 'all' && $locationId != '') {
-            $query->where(function ($locationQuery) use ($locationId) {
-                $locationQuery->whereIn('id', function ($sub) use ($locationId) {
-                    $sub->select('job_id')
-                        ->from('job_job_locations')
-                        ->where('location_id', $locationId);
-                })->orWhereIn('id', function ($sub) use ($locationId) {
-                    $sub->select('job_id')
-                        ->from('job_applications')
-                        ->where('is_candidate', 0)
-                        ->where('location_id', $locationId);
-                });
-            });
+            $this->filterJobsByLocation($query, $locationId);
         }
 
         $jobs = $query->get();
@@ -2659,43 +2647,34 @@ class AdminJobApplicationController extends AdminBaseController
         return Reply::dataOnly(['jobs' => $html]);
     }
 
-        public function getLocations(Request $request)
+    private function filterJobsByLocation($jobs, $locationId): void
+    {
+        $jobs->where(function ($query) use ($locationId) {
+            $query->whereHas('jobLocation', fn ($locations) => $locations->whereKey($locationId))
+                ->orWhere(fn ($legacy) => $legacy->whereDoesntHave('jobLocation')->where('jobs.location_id', $locationId));
+        });
+    }
+
+    private function jobFilterLocations($companyId = null)
+    {
+        $jobs = Job::query()->when(filled($companyId) && $companyId !== 'all',
+            fn ($query) => $query->where('jobs.company_id', $companyId));
+
+        return JobLocation::query()->where(function ($locations) use ($jobs) {
+            $locations->whereIn('id', JobJobLocation::select('location_id')->whereIn('job_id', (clone $jobs)->select('jobs.id')))
+                ->orWhereIn('id', (clone $jobs)->whereDoesntHave('jobLocation')->select('jobs.location_id'));
+        })->orderBy('location')->get();
+    }
+
+    public function getLocations(Request $request)
     {
         $companyId = $request->input('companyId');
 
-        // If specific company selected, only get locations linked to that company's jobs
-        if ($companyId && $companyId !== 'all' && $companyId !== '') {
-            $mappedLocationIds = DB::table('job_job_locations')
-                ->join('jobs', 'jobs.id', '=', 'job_job_locations.job_id')
-                ->where('jobs.company_id', $companyId)
-                ->distinct()
-                ->pluck('job_job_locations.location_id');
-
-            $applicationLocationIds = DB::table('job_applications')
-                ->join('jobs', 'jobs.id', '=', 'job_applications.job_id')
-                ->where('jobs.company_id', $companyId)
-                ->where('job_applications.is_candidate', 0)
-                ->whereNotNull('job_applications.location_id')
-                ->distinct()
-                ->pluck('job_applications.location_id');
-
-            $locationIds = $mappedLocationIds
-                ->merge($applicationLocationIds)
-                ->filter()
-                ->unique()
-                ->values();
-
-            $locations = JobLocation::whereIn('id', $locationIds)
-                ->orderBy('location')
-                ->get();
-        } else {
-            // No company filter - show all locations
-            $locations = JobLocation::orderBy('location')->get();
-        }
+        $locations = $this->jobFilterLocations($companyId);
 
         $html = '<option value="all">' . __('modules.jobApplication.allLocation') . '</option>';
         foreach ($locations as $location) {
-            $html .= '<option value="' . $location->id . '">' . ucfirst($location->location) . '</option>';
+            $html .= '<option value="' . $location->id . '">' . e(ucfirst($location->location)) . '</option>';
         }
 
         return response()->json(['locations' => $html]);
