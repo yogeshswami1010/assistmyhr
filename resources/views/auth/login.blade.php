@@ -26,19 +26,8 @@
             </div>
         @endif
 
-        @if(config('saas.enabled'))
-            @php
-                $loginWorkspace = old('workspace', request()->query('workspace'));
-                $loginWorkspace = is_string($loginWorkspace) ? $loginWorkspace : '';
-            @endphp
-            <details class="text-sm text-slate-600" @if($loginWorkspace !== '') open @endif>
-                <summary class="cursor-pointer font-semibold">{{ __('Choose a workspace') }}</summary>
-                <label for="login_workspace" class="mt-2 block">{{ __('Workspace slug') }}</label>
-                <input type="text" name="workspace" id="login_workspace" value="{{ $loginWorkspace }}"
-                    class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-                    maxlength="50" autocapitalize="none" spellcheck="false">
-                <p class="mt-1 text-xs">{{ __('Use this if you have accounts in multiple workspaces.') }}</p>
-            </details>
+        @if(config('saas.enabled') && is_string(request()->query('workspace')))
+            <input type="hidden" name="workspace" value="{{ request()->query('workspace') }}">
         @endif
 
         <div class="animate-auth-fade-up opacity-0 [animation-delay:120ms]">
