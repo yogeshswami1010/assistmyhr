@@ -230,6 +230,15 @@ check($response->isRedirect()&&str_ends_with($response->headers->get('Location')
 $beta->status='active';$beta->save();Subscription::where('tenant_id',$beta->id)->update(['expires_at'=>now()->subDay()]);
 $response=$middleware->handle(middlewareRequest('/jobs?workspace=beta',$session),fn()=>throw new RuntimeException('Expired public jobs reached ATS'));
 check($response->getStatusCode()===410,'Expired public jobs blocked');
+$blocked=fn()=>throw new RuntimeException('Expired workspace request reached an ATS controller');
+foreach (['/admin/dashboard', '/admin/job-applications/1', '/admin/jobs'] as $page) {
+    $response=$middleware->handle(middlewareRequest($page.'?workspace=beta',$session),$blocked);
+    check($response->isRedirect('/account/subscription'),'Expired workspace pages redirect to renewal');
+}
+$ajax=middlewareRequest('/admin/job-applications/1?workspace=beta',$session);
+$ajax->headers->set('Accept','application/json');
+$response=$middleware->handle($ajax,$blocked);
+check($response->getStatusCode()===403 && $response->getData(true)['renewal_url']==='/account/subscription','Expired workspace AJAX cannot read applicant profiles');
 App\Saas\ApiKey::create(['tenant_id'=>$alpha->id,'integration_id'=>1,'token_hash'=>hash('sha256','ALPHA-KEY')]);
 $r=middlewareRequest('/api/jobs',$session);$r->headers->set('Authorization','Bearer ALPHA-KEY');
 $response=$middleware->handle($r,function(){check(app(TenantContext::class)->current()->slug==='alpha','API key selects correct client');check(DB::table('jobs')->count()===2,'API database isolated');return response()->json([]);});

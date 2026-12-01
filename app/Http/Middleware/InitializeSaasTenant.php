@@ -95,24 +95,18 @@ class InitializeSaasTenant
                 $request->session()->migrate(true);
                 $request->session()->put('saas_tenant_id', $tenant->id);
             }
-            if (!$supportAccess && $tenant->status === 'suspended' && !$request->is('login', 'logout', 'account/subscription*', 'email/*', 'password/*')) {
-                return $request->expectsJson() ? response()->json(['message' => 'This workspace is suspended.'], 403) : redirect('/account/subscription');
+            if (!$supportAccess && !$tenant->hasAccess()
+                && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
+                if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
+                    $response = $request->expectsJson()
+                        ? response()->json(['message' => 'Renew your plan to regain access to AssistMyHR.', 'renewal_url' => '/account/subscription'], 403)
+                        : redirect('/account/subscription');
+                } else {
+                    $response = response('This workspace subscription is unavailable.', 410);
+                }
+
+                return $this->privateResponse($response);
             }
-         if (
-    !$supportAccess &&
-    !$tenant->hasAccess() &&
-    !$request->is(
-        'login',
-        'logout',
-        'account/subscription*',
-        'email/*',
-        'password/*'
-    )
-) {
-    return $request->is('admin*')
-        ? redirect('/account/subscription')
-        : response('This workspace subscription is unavailable.', 410);
-}
         }
         $context->activate($tenant);
         try {
@@ -131,7 +125,7 @@ class InitializeSaasTenant
                 // Serialize tenant writes so concurrent signups/imports cannot bypass model quotas.
                 return DB::connection('saas_landlord')->transaction(function () use ($tenant, $request, $next, $supportAccess) {
                     $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-                    if (!$supportAccess && !$request->is('login', 'logout', 'account/subscription*', 'email/*', 'password/*')) {
+                    if (!$supportAccess && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
                         abort_unless($locked->hasAccess(), 403, 'This subscription is unavailable.');
                     }
                     return $this->privateResponse($next($request));
