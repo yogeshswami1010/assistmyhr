@@ -115,8 +115,12 @@ class InitializeSaasTenant
                             $context->reset();
                         }
                     }
-                    $response = $request->expectsJson()
-                        ? response()->json(['message' => 'Renew your plan to regain access to AssistMyHR.', 'renewal_url' => '/account/subscription'], 403)
+                    $response = ($request->expectsJson() || $request->ajax())
+                        ? response()->json([
+                            'code' => $tenant->subscription?->isExpired() ? 'plan_expired' : 'workspace_unavailable',
+                            'message' => 'Renew your plan to regain access to AssistMyHR.',
+                            'renewal_url' => '/account/subscription',
+                        ], 403)
                         : redirect('/account/subscription');
                 } else {
                     $response = response('This workspace subscription is unavailable.', 410);

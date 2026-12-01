@@ -762,6 +762,7 @@
     var syncUrl = @json(route('admin.ats-sync-state'));
     var presenceHeartbeatUrl = @json(route('admin.ats-presence-heartbeat'));
     var internalMessageReplyUrl = @json(route('admin.internal-messages.store'));
+    var planLockUrl = @json(config('saas.enabled') && request()->is('admin', 'admin/*') ? tenant_route('admin.dashboard') : null);
     // Automatic record refresh is intentionally disabled: it can overwrite another user's unsaved work.
     // Presence, notifications, and internal-message polling remain active below.
     var contentAutoRefreshEnabled = false;
@@ -773,6 +774,7 @@
     var alertBaseline = null;
     var alertAudio = null;
     var presenceHeartbeatRunning = false;
+    var planLockRedirecting = false;
 
     function unlockAlertAudio() {
         var Audio = window.AudioContext || window.webkitAudioContext;
@@ -896,12 +898,13 @@
         });
     });
     function sendPresenceHeartbeat() {
-        if (presenceHeartbeatRunning) return;
+        if (presenceHeartbeatRunning || planLockRedirecting) return;
         presenceHeartbeatRunning = true;
         $.ajax({
             url: presenceHeartbeatUrl,
             type: 'POST',
             data: { _token: @json(csrf_token()) },
+            dataType: 'json',
             global: false,
             timeout: 5000
         }).done(function (response) {
@@ -941,6 +944,11 @@
                     + '<span style="width:7px;height:7px;border-radius:50%;background:#2563EB;flex-shrink:0;margin-top:4px;"></span></div></a>';
                 $('#top-notification-dropdown .max-h-96').prepend(item);
             }
+        }).fail(function (xhr) {
+            if (!planLockUrl || xhr.status !== 403 || xhr.responseJSON?.code !== 'plan_expired') return;
+            planLockRedirecting = true;
+            document.getElementById('ra-app')?.setAttribute('inert', '');
+            window.location.replace(planLockUrl);
         }).always(function () {
             presenceHeartbeatRunning = false;
         });
