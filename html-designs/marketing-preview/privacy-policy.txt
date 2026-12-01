@@ -267,6 +267,7 @@ Performance measurement.
 Analytics, where implemented and authorized.
 Where required, users will be provided with appropriate information and choices concerning non-essential tracking technologies.
 Users may be able to manage cookies through browser settings, although disabling essential cookies may affect the operation of certain Platform features.
+Implementation note: The final Policy must identify the actual cookie categories and relevant analytics or advertising technologies used by Assist My HR.
 15. THIRD-PARTY LINKS AND INTEGRATIONS
 The Assist My HR Platform may contain links to external websites or support integrations with third-party services.
 These services may have independent privacy policies, security practices, and terms of use.
