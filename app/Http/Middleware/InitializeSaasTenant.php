@@ -98,6 +98,23 @@ class InitializeSaasTenant
             if (!$supportAccess && !$tenant->hasAccess()
                 && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
                 if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
+                    if ($request->is('admin', 'admin/*') && $request->isMethod('GET')
+                        && !$request->expectsJson() && !$request->ajax() && $tenant->subscription?->isExpired()) {
+                        $context->activate($tenant);
+                        try {
+                            $user = Auth::guard('web')->user();
+                            if ($user?->hasVerifiedEmail()) {
+                                return $this->privateResponse(response()->view('saas.plan-expired', [
+                                    'subscriptionUrl' => tenant_route('saas.subscription'),
+                                ], 403));
+                            }
+                            if ($user) {
+                                return $this->privateResponse(redirect(tenant_route('verification.notice')));
+                            }
+                        } finally {
+                            $context->reset();
+                        }
+                    }
                     $response = $request->expectsJson()
                         ? response()->json(['message' => 'Renew your plan to regain access to AssistMyHR.', 'renewal_url' => '/account/subscription'], 403)
                         : redirect('/account/subscription');

@@ -22,4 +22,9 @@ class Subscription extends LandlordModel
         return in_array($this->status, ['trialing', 'active'], true)
             && ($this->expires_at === null || $this->expires_at->isFuture());
     }
+
+    public function isExpired(): bool
+    {
+        return $this->status === 'expired' || ($this->expires_at !== null && !$this->expires_at->isFuture());
+    }
 }

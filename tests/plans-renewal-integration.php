@@ -271,7 +271,7 @@ check(str_ends_with($loginWithGoogle()->getTargetUrl(), '/login'),'Different Goo
 $google->subject = $tenant->fresh()->google_subject;
 check(str_ends_with($loginWithGoogle('another-workspace')->getTargetUrl(), '/login'),'A company sign-in link cannot select another workspace');
 $subscription->update(['expires_at'=>now()->subDay()]);
-check(str_contains($loginWithGoogle()->getTargetUrl(), '/account/subscription'),'Expired workspace goes to subscription after Google sign-in');
+check(str_contains($loginWithGoogle()->getTargetUrl(), '/admin/dashboard'),'Expired workspace reaches the ATS lock screen after Google sign-in');
 $tenant->update(['google_subject'=>null,'owner_email'=>'owner@example.test']);
 $google->email = $tenant->owner_email;
 \Illuminate\Support\Facades\DB::table('users')->where('id',1)->update(['email'=>$google->email]);

@@ -163,7 +163,7 @@ class LoginController extends Controller
             return tenant_route('verification.notice');
         }
         $tenant = app(TenantContext::class)->current();
-        if ($tenant && !$tenant->hasAccess()) {
+        if ($tenant && !$tenant->hasAccess() && !$tenant->subscription?->isExpired()) {
             return tenant_route('saas.subscription');
         }
         return tenant_route('admin.dashboard');
