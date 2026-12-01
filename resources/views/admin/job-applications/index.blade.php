@@ -1119,7 +1119,9 @@
         });
     }
 
-    function jaRefreshJobs(companyId, locationId, callback) {
+    var jaJobsRequestId = 0;
+    function jaRefreshJobs(companyId, locationId, callback, autofillFromLocation = false) {
+        var requestId = ++jaJobsRequestId;
         var saved = jaReadSavedFilters();
         var sameCompany = String(saved.company || 'all') === String(companyId || 'all');
         var sameLocation = String(saved.location || 'all') === String(locationId || 'all');
@@ -1130,6 +1132,7 @@
             data: { companyId: companyId, locationId: locationId },
             dataType: 'json',
             success: function(data) {
+                if (requestId !== jaJobsRequestId) return;
                 try {
                     if ($('#jobs').data('select2')) {
                         $('#jobs').select2('destroy');
@@ -1144,6 +1147,16 @@
                 if (!$('#jobs option').filter(function () { return String(this.value) === desiredJob; }).length) {
                     desiredJob = 'all';
                 }
+                if (autofillFromLocation && locationId && locationId !== 'all') {
+                    var matchingJobs = Array.from(document.querySelectorAll('#jobs option[data-company-id]'));
+                    var companyIds = new Set(matchingJobs.map(option => option.dataset.companyId));
+                    if (companyIds.size === 1 && !companyIds.has('')) {
+                        jaRestoreSelect('#company', matchingJobs[0].dataset.companyId);
+                    }
+                    if (matchingJobs.length === 1) {
+                        desiredJob = matchingJobs[0].value;
+                    }
+                }
                 $('#jobs').val(desiredJob).trigger(typeof callback === 'function' ? 'change.select2' : 'change');
 
                 if (typeof callback === 'function') {
@@ -1151,6 +1164,7 @@
                 }
             },
             error: function(xhr) {
+                if (requestId !== jaJobsRequestId) return;
                 console.error('jaRefreshJobs failed:', xhr.status, xhr.responseText);
                 if (typeof callback === 'function') callback();
             }
@@ -1169,7 +1183,7 @@
     $('#location').on('change', function() {
         var company_id  = $('#company').val();
         var location_id = $(this).val();
-        jaRefreshJobs(company_id, location_id);
+        jaRefreshJobs(company_id, location_id, null, true);
     });
     // ── Select2 init ─────────────────────────────────────────────
     $('#filter-form select.select2').not('#skill').select2({ width: '100%' });
