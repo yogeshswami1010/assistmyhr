@@ -284,7 +284,11 @@
                     <select class="select2 w-full" name="jobs" id="jobs" aria-label="{{ __('Job') }}">
                         <option value="all">{{ __('Job') }}</option>
                         @forelse($jobs as $job)
-                            <option title="{{ ucfirst($job->title) }}" value="{{ $job->id }}">{{ ucfirst($job->title) }}</option>
+                            <option title="{{ ucfirst($job->title) }}" value="{{ $job->id }}"
+                                data-company-id="{{ $job->company_id }}"
+                                data-location-ids="{{ $job->jobLocation->pluck('id')->sort()->implode(',') ?: $job->location_id }}">
+                                {{ ucfirst($job->title) }}
+                            </option>
                         @empty
                         @endforelse
                     </select>
@@ -924,6 +928,13 @@
 
     $('#filter-form').on('change', 'select', function() {
         if (this.id === 'status') jaStatusNameFilter = '';
+        if (this.id === 'jobs' && this.value && this.value !== 'all') {
+            var selectedJob = this.selectedOptions[0];
+            var locationIds = (selectedJob.dataset.locationIds || '').split(',').filter(Boolean);
+            var location = $('#location').val();
+            jaRestoreSelect('#company', selectedJob.dataset.companyId || 'all');
+            jaRestoreSelect('#location', locationIds.includes(location) ? location : (locationIds[0] || 'all'));
+        }
         jaApplyFilters();
     });
 

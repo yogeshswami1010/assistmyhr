@@ -1669,7 +1669,7 @@ class AdminJobApplicationController extends AdminBaseController
         // replaces these with that job's fully dynamic pipeline via AJAX.
         $this->boardColumns = ApplicationStatus::whereNull('job_id')->orderBy('position')->get();
         $this->locations = $this->jobFilterLocations();
-        $this->jobs = Job::all();
+        $this->jobs = Job::with('jobLocation')->get();
         $this->skills = Skill::all();
         $this->questions = Question::all();
         $this->companies = Company::all();
@@ -2637,11 +2637,14 @@ class AdminJobApplicationController extends AdminBaseController
             $this->filterJobsByLocation($query, $locationId);
         }
 
-        $jobs = $query->get();
+        $jobs = $query->with('jobLocation')->get();
 
         $html = '<option value="all">'.__('modules.jobApplication.allJobs').'</option>';
         foreach ($jobs as $job) {
-            $html .= '<option title="'.ucfirst($job->title).'" value="'.$job->id.'">'.ucfirst($job->title).'</option>';
+            $title = e(ucfirst($job->title));
+            $locationIds = $job->jobLocation->pluck('id')->sort()->implode(',') ?: $job->location_id;
+            $html .= '<option title="'.$title.'" value="'.$job->id.'" data-company-id="'.$job->company_id
+                .'" data-location-ids="'.$locationIds.'">'.$title.'</option>';
         }
 
         return Reply::dataOnly(['jobs' => $html]);
