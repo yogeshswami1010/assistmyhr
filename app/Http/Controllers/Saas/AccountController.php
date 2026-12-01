@@ -13,29 +13,6 @@ use Illuminate\Support\Facades\DB;
 
 class AccountController extends Controller
 {
-    public function showSubscription(Request $request)
-    {
-        $tenant = app(TenantContext::class)->current();
-        abort_unless($tenant, 404);
-
-        if ($tenant->hasAccess()) {
-            return app(SubscriptionController::class)->index();
-        }
-
-        $canRenew = $request->user()->cans('manage_settings');
-        $plans = $canRenew && $request->boolean('renew')
-            ? Plan::where('enabled', true)->where('public', true)->orderBy('price')->get()
-            : null;
-        $subscription = $tenant->subscription;
-
-        return view('saas.subscription-locked', [
-            'expired' => $subscription?->status === 'expired' || ($subscription?->expires_at && !$subscription->expires_at->isFuture()),
-            'canRenew' => $canRenew,
-            'plans' => $plans,
-            'minimumSeats' => $plans?->isNotEmpty() ? max(1, DB::table('users')->count()) : null,
-        ]);
-    }
-
     public function subscription()
 {
     $tenant = app(TenantContext::class)->current();

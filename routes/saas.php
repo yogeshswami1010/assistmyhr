@@ -18,7 +18,7 @@ Route::get('/saas-files/{workspace}/{path}', [FileController::class, 'show'])->w
 // Keep the registered Microsoft callback URL; only platform administrators may complete it.
 Route::get('/account/integrations/microsoft/callback', [\App\Http\Controllers\Saas\MicrosoftReplyInboxController::class, 'callback'])->middleware('auth:platform')->name('saas.microsoft.callback');
 Route::middleware('auth')->group(function () {
-    Route::get('/account/subscription', [AccountController::class, 'showSubscription'])->name('saas.subscription');
+    Route::get('/account/subscription', [\App\Http\Controllers\Saas\SubscriptionController::class, 'index'])->name('saas.subscription');
     Route::post('/account/subscription/request-plan', [AccountController::class, 'requestPlan'])->middleware('throttle:5,60')->name('saas.request-plan');
     Route::get('/email/verify', [VerificationController::class, 'show'])->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])->middleware(['signed', 'throttle:6,1,verification-link:'])->name('verification.verify');
