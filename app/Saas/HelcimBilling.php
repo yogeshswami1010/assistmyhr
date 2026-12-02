@@ -11,13 +11,23 @@ class HelcimBilling
 {
     public function initialize(SubscriptionPayment $payment): string
     {
+        $amount = $payment->amount_cents / 100;
         $response = $this->request('POST', '/helcim-pay/initialize', [
             'paymentType' => 'purchase',
             'paymentMethod' => 'cc',
-            'amount' => $payment->amount_cents / 100,
+            'amount' => $amount,
             'currency' => $payment->currency,
             'confirmationScreen' => false,
-            'invoiceRequest' => ['invoiceNumber' => $payment->invoice_number],
+            'invoiceRequest' => [
+                'invoiceNumber' => $payment->invoice_number,
+                'lineItems' => [[
+                    'sku' => 'AMH-SUBSCRIPTION',
+                    'description' => 'AssistMyHR subscription ('.$payment->duration_days.' days)',
+                    'quantity' => $payment->seat_count,
+                    'price' => intdiv($payment->amount_cents, $payment->seat_count) / 100,
+                    'total' => $amount,
+                ]],
+            ],
         ]);
 
         $token = $response['checkoutToken'] ?? null;
