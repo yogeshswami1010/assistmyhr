@@ -72,7 +72,7 @@ Mail::assertSent(WebsiteEnquiryReceived::class, fn($mail) => $mail->enquiry->id 
 $invalidPayloads = [
     ['email' => "demo@example.test\r\nBcc: attacker@example.test"], ['email' => 'invalid'], ['kind' => 'admin'], ['kind' => null],
     ['topic' => 'Unsupported'], ['kind' => 'demo', 'topic' => 'Pricing'], ['website' => 'spam.example'],
-    ['name' => str_repeat('a', 151)], ['name' => []], ['message' => ''], ['message' => str_repeat('a', 10001)],
+    ['name' => str_repeat('a', 151)], ['name' => []], ['company' => ''], ['kind' => 'contact', 'message' => ''], ['message' => str_repeat('a', 10001)],
 ];
 foreach ($invalidPayloads as $index => $override) {
     check($enquiryHttp(array_replace($enquiryPayload, $override), true, '192.0.2.'.($index + 10))->getStatusCode() === 422, 'Malformed enquiry is rejected #'.$index);
@@ -88,7 +88,8 @@ Auth::guard('web')->login(App\User::findOrFail(1));
 $session->put('saas_tenant_id', $gamma->id);
 App\Saas\Tenant::whereKey($gamma->id)->update(['status' => 'suspended']);
 $context->reset();
-check($enquiryHttp(array_replace($enquiryPayload, ['email' => 'locked@example.test']), true, '192.0.2.60')->isOk(), 'Public enquiry works for an unverified suspended workspace');
+check($enquiryHttp(array_replace($enquiryPayload, ['email' => 'locked@example.test', 'message' => null]), true, '192.0.2.60')->isOk(), 'Demo without a message works for an unverified suspended workspace');
+check(WebsiteEnquiry::where('email', 'locked@example.test')->firstOrFail()->message === '', 'Optional demo message is stored without requiring a schema change');
 check($context->current() === null, 'Public submission never activates a tenant');
 $context->activate($gamma);
 check(!Schema::hasTable('saas_website_enquiries'), 'Enquiries are not copied into a tenant database');

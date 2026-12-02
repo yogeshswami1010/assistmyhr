@@ -8,7 +8,7 @@ import { renderPrivacyPolicy } from './marketing-policy.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const preview = path.join(root, 'html-designs/marketing-preview');
 const destination = path.join(root, 'public/marketing');
-const read = file => fs.readFileSync(path.join(preview, file), 'utf8');
+const read = file => fs.readFileSync(path.join(preview, file), 'utf8').replaceAll('\r\n', '\n');
 let html = read('index.html');
 if (!html.includes(read('pricing.html').trim())) throw new Error('Pricing preview must match pricing.html before building.');
 const policySource = read('privacy-policy.txt');
@@ -34,7 +34,7 @@ navigation = navigation.replace(
   "  views.forEach(view => view.hidden = view.id !== selected);",
   `  views.forEach(view => view.hidden = view.id !== selected);
   const pageTitles = { home: 'Applicant Tracking System', 'why-choose-us': 'Why choose us?', pricing: 'Pricing', 'request-demo': 'Request a demo', contact: 'Contact us' };
-  document.title = 'AssistMyHR – ' + pageTitles[selected];`,
+  document.title = selected === 'home' ? 'Applicant Tracking Software Canada | AssistMyHR' : 'AssistMyHR – ' + pageTitles[selected];`,
 );
 navigation = navigation
   .replace("location.hash.slice(1) || 'home'", "location.hash.slice(1) || document.body.dataset.marketingPage || 'home'")
@@ -143,7 +143,7 @@ const viewMarkup = new Map(sections.map((match, index) => [
   match[1], main.slice(match.index, sections[index + 1]?.index ?? main.lastIndexOf('</main>')).trim(),
 ]));
 for (const [id, file, title, description] of [
-  ['home', 'index', 'Applicant Tracking System', 'Connect your jobs, candidates and hiring team with AssistMyHR. Explore AI candidate search, recruitment reporting and applicant tracking in one workspace.'],
+  ['home', 'index', 'Applicant Tracking Software Canada | AssistMyHR', 'Manage jobs, candidates and hiring in one workspace. Applicant tracking software for company HR teams in Canada. Book an AssistMyHR demo.'],
   ['why-choose-us', 'why-choose-us', 'Why choose us?', 'See how AssistMyHR helps teams find candidates, manage hiring workflows and collaborate across recruitment.'],
   ['request-demo', 'request-demo', 'Request a demo', 'Request a guided AssistMyHR demo for your hiring team.'],
 ]) {
@@ -151,7 +151,7 @@ for (const [id, file, title, description] of [
   if (!section || !viewMarkup.has('contact')) throw new Error(`Marketing page content missing: ${id}`);
   const content = id === 'home' ? section + '\n' + viewMarkup.get('contact').replace(/(<section[^>]+)>/, '$1 hidden>') : section;
   const page = html.replace(main, () => '<main>\n' + content + '\n</main>')
-    .replace('<title>AssistMyHR – Applicant Tracking System</title>', `<title>AssistMyHR – ${title}</title>`)
+    .replace('<title>AssistMyHR – Applicant Tracking System</title>', `<title>${id === 'home' ? title : 'AssistMyHR – ' + title}</title>`)
     .replace(/<meta name="description" content="[^"]+">/, `<meta name="description" content="${description}">`)
     .replace('href="https://assistmyhr.com/"', `href="https://assistmyhr.com/${id === 'home' ? '' : id}"`)
     .replace('<body class="is-home">', `<body class="${id === 'home' ? 'is-home' : 'is-light'}" data-marketing-page="${id}">`);

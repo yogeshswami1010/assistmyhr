@@ -53,6 +53,9 @@ assert(demoForm.includes('name="kind" value="demo"'));
 assert(form.includes('name="kind" value="contact"'));
 assert.deepEqual([...demoForm.matchAll(/\bname="([^"]+)"/g)].map(match => match[1]).sort(), ['company', 'email', 'kind', 'message', 'name', 'phone', 'topic', 'website']);
 assert(demoForm.includes('type="hidden" name="topic" value="Live demo"'));
+assert.match(demoForm, /<input[^>]*name="company"[^>]*\brequired\b/);
+assert.doesNotMatch(demoForm.match(/<textarea[^>]*name="message"[^>]*>/)[0], /\brequired\b/);
+assert(demoForm.includes('href="/privacy-policy"'));
 assert(demoHtml.includes('class="demo-page view" id="request-demo"'));
 assert(whyHtml.includes('class="why-page view" id="why-choose-us"'));
 assert(!html.includes('id="request-demo"') && !html.includes('id="why-choose-us"'));
@@ -280,7 +283,7 @@ for (const [hash, url] of [['#request-demo', '/request-demo'], ['#why-choose-us'
 }
 for (const hash of ['#how', '#how-it-works', '#hiring-steps']) assert.deepEqual(routeHarness(hash).scrolled, ['hiring-steps']);
 assert.deepEqual(routeHarness('#ai').scrolled, ['ai']);
-assert.equal(routeHarness('#how-it-works').title, 'AssistMyHR – Applicant Tracking System');
+assert.equal(routeHarness('#how-it-works').title, 'Applicant Tracking Software Canada | AssistMyHR');
 assert.equal(routeHarness('#signin').redirect, '/login');
 assert.equal(routeHarness('#signup').redirect, '/register');
 
@@ -307,6 +310,7 @@ function contactHarness(fetchResponse, csrfToken = 'example-csrf-token') {
   const status = { textContent: '', dataset: {} };
   const attributes = new Map();
   const calls = [];
+  const dataLayer = [];
   let submit, timeoutCallback, cleared = false, resets = 0, valid = true;
   const form = {
     action: 'https://example.test/website/enquiries',
@@ -319,6 +323,7 @@ function contactHarness(fetchResponse, csrfToken = 'example-csrf-token') {
     reset: () => resets++,
   };
   vm.runInNewContext(enquirySource, {
+    window: { dataLayer },
     document: {
       querySelectorAll: () => [form],
       querySelector: () => csrfToken ? ({ content: csrfToken }) : null,
@@ -331,7 +336,7 @@ function contactHarness(fetchResponse, csrfToken = 'example-csrf-token') {
     setTimeout: callback => { timeoutCallback = callback; return 1; },
     clearTimeout: () => cleared = true,
   });
-  return { button, status, form, calls, attributes, submit: () => submit({ preventDefault() {} }), timeout: () => timeoutCallback(), invalid: () => valid = false, get resets() { return resets; }, get cleared() { return cleared; } };
+  return { button, status, form, calls, attributes, dataLayer, submit: () => submit({ preventDefault() {} }), timeout: () => timeoutCallback(), invalid: () => valid = false, get resets() { return resets; }, get cleared() { return cleared; } };
 }
 const successResponse = { ok: true, json: async () => ({ success: true, message: 'Accepted for delivery' }) };
 const success = contactHarness(async () => successResponse);
@@ -349,6 +354,9 @@ demo.form.values.kind = 'demo';
 await demo.submit();
 assert.equal(JSON.parse(demo.calls[0].options.body).kind, 'demo');
 assert.match(demo.status.textContent, /demo request has been submitted/);
+assert.equal(demo.dataLayer.length, 1);
+assert.equal(demo.dataLayer[0].event, 'demo_request_success');
+assert.equal(success.dataLayer.length, 0);
 
 const rejected = contactHarness(async () => ({ ok: false, json: async () => ({ success: false, message: 'Please check the email address.' }) }));
 await rejected.submit();

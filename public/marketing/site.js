@@ -50,7 +50,7 @@ function navigate() {
   const selected = views.some(view => view.id === page) ? page : (document.body.dataset.marketingPage || 'home');
   views.forEach(view => view.hidden = view.id !== selected);
   const pageTitles = { home: 'Applicant Tracking System', 'why-choose-us': 'Why choose us?', pricing: 'Pricing', 'request-demo': 'Request a demo', contact: 'Contact us' };
-  document.title = 'AssistMyHR – ' + pageTitles[selected];
+  document.title = selected === 'home' ? 'Applicant Tracking Software Canada | AssistMyHR' : 'AssistMyHR – ' + pageTitles[selected];
   document.body.classList.toggle('is-home', selected === 'home');
   document.body.classList.toggle('is-light', selected !== 'home');
   document.querySelectorAll('nav a, .header-login, .header-trial').forEach(link => {
@@ -126,6 +126,9 @@ contactForm.addEventListener('submit', async event => {
     const result = await response.json();
     if (!response.ok || result.success !== true) {
       throw new Error(result.message || 'Unable to send your enquiry. Please try again.');
+    }
+    if (payload.kind === 'demo') {
+      (window.dataLayer ||= []).push({ event: 'demo_request_success' });
     }
     const successMessage = payload.kind === 'demo'
       ? 'Thank you! Your demo request has been submitted successfully. Our team will contact you shortly.'

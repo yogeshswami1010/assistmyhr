@@ -7,8 +7,8 @@
 .contact-copy { padding-top: 12px; min-width: 0; }
 .contact-kicker { display: inline-flex; align-items: center; gap: 10px; color: #4173b9; font-size: var(--text-eyebrow); font-weight: 700; letter-spacing: .1em; line-height: 1.6; }
 .contact-kicker > span { width: 6px; height: 6px; border-radius: 50%; background: #347af2; box-shadow: 0 0 0 4px #347af212; }
-.contact-copy h1 { font-size: clamp(36px, 3.7vw, 52px); font-weight: 650; line-height: 1.15; letter-spacing: -1.9px; margin: 21px 0; color: #15365f; }
-.contact-copy h1 > span { color: #2869df; }
+.contact-copy #contact-heading { font-size: clamp(36px, 3.7vw, 52px); font-weight: 650; line-height: 1.15; letter-spacing: -1.9px; margin: 21px 0; color: #15365f; }
+.contact-copy #contact-heading > span { color: #2869df; }
 .contact-copy > p { max-width: 475px; margin: 0; color: #5e7898; font-size: var(--text-body); line-height: 1.85; }
 .contact-channels { display: grid; gap: 12px; max-width: 470px; margin-top: 30px; }
 .contact-channel { display: flex; align-items: center; gap: 15px; padding: 17px 18px; border: 1px solid #dce7f7; border-radius: 12px; background: #ffffffb3; transition: border-color .2s, background .2s; }
@@ -50,7 +50,7 @@
   .contact-grid { gap: 35px; }
   .contact-page .contact-form { padding: 27px; }
   .contact-form .form-grid { grid-template-columns: 1fr; gap: 0; }
-  .contact-copy h1 { font-size: 40px; }
+  .contact-copy #contact-heading { font-size: 40px; }
   .contact-help { gap: 24px; }
 }
 @media (max-width: 720px) {
@@ -58,7 +58,7 @@
   .contact-breadcrumb { margin-bottom: 27px; }
   .contact-grid { grid-template-columns: 1fr; gap: 32px; }
   .contact-copy { padding-top: 0; }
-  .contact-copy h1 { font-size: clamp(33px, 8vw, 42px); letter-spacing: -1.3px; margin: 17px 0; }
+  .contact-copy #contact-heading { font-size: clamp(33px, 8vw, 42px); letter-spacing: -1.3px; margin: 17px 0; }
   .contact-channels { max-width: none; margin-top: 25px; }
   .contact-demo-note { max-width: none; }
   .contact-page .contact-form { padding: 25px 22px; border-radius: 13px; }

@@ -62,7 +62,7 @@ class SignupController extends Controller
         Auth::guard('web')->login($user, true);
         try { $user->sendEmailVerificationNotification(); }
         catch (\Throwable $e) { report($e); $request->session()->flash('status', 'Your workspace was created, but the verification email could not be sent. Please resend it below or contact support@assistmyhr.com.'); }
-        return redirect(tenant_route('verification.notice'));
+        return redirect(tenant_route('verification.notice'))->with('trial_signup_success', true);
     }
 
     public function workspace(string $slug)

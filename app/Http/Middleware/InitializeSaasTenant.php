@@ -31,7 +31,7 @@ class InitializeSaasTenant
         abort_if($request->isMethod('GET') && $request->is('admin/settings/application-setting'), 404);
         $context = app(TenantContext::class);
         $context->reset();
-        if ($request->is('superadmin*', 'account/integrations/microsoft/callback', 'register', 'auth/google', 'auth/google/*', 'pricing', 'privacy-policy', 'why-choose-us', 'request-demo', 'website/enquiries', 'saas/workspace/*', 'ats-app/*', 'job-feeds/jooble.xml', 'job-feeds/assistmyhr.xml', 'job-feeds/postjobfree.xml', 'job-feeds/jobillico.xml', 'job-feeds/talent.xml', 'zoho-sign-webhook', 'webhooks/billing')
+        if ($request->is('superadmin*', 'account/integrations/microsoft/callback', 'register', 'auth/google', 'auth/google/*', 'pricing', 'privacy-policy', 'why-choose-us', 'request-demo', 'website/enquiries', 'saas/workspace/*', 'ats-app/*', 'job-feeds/jooble.xml', 'job-feeds/assistmyhr.xml', 'job-feeds/postjobfree.xml', 'job-feeds/jobillico.xml', 'job-feeds/talent.xml', 'zoho-sign-webhook', 'webhooks/billing', 'sitemap.xml', 'solutions/employers', 'features/ai-candidate-search', 'guides/organize-hiring-without-spreadsheets', 'guides/choosing-hiring-software')
             || $request->path() === '/') {
             try { return $this->privateResponse($next($request)); } finally { $context->reset(); }
         }

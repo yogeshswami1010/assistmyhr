@@ -6,6 +6,11 @@ use Illuminate\Routing\Controller;
 
 class PublicWebsiteController extends Controller
 {
+    public function sitemap()
+    {
+        return response()->file(public_path('sitemap.xml'), ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
     public function privacyPolicy()
     {
         return response()->file(resource_path('frontend/privacy-policy.html'), [
