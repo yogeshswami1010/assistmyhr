@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Saas\AccountController;
+use App\Http\Controllers\Saas\BillingController;
 use App\Http\Controllers\Saas\FileController;
 use App\Http\Controllers\Saas\PlatformController;
 use App\Http\Controllers\Saas\SignupController;
@@ -15,11 +16,14 @@ Route::get('/saas/workspace/{slug}', [SignupController::class, 'workspace'])->na
 Route::get('/ats-app/{slug}/manifest.webmanifest', [\App\Http\Controllers\Saas\AppInstallationController::class, 'manifest'])
     ->where('slug', '[a-z0-9][a-z0-9-]{1,49}')->name('saas.app.manifest');
 Route::get('/saas-files/{workspace}/{path}', [FileController::class, 'show'])->where('path', '.*')->name('saas.files');
+Route::post('/webhooks/billing', [BillingController::class, 'webhook'])->name('saas.billing.webhook');
 // Keep the registered Microsoft callback URL; only platform administrators may complete it.
 Route::get('/account/integrations/microsoft/callback', [\App\Http\Controllers\Saas\MicrosoftReplyInboxController::class, 'callback'])->middleware('auth:platform')->name('saas.microsoft.callback');
 Route::middleware('auth')->group(function () {
     Route::get('/account/subscription', [\App\Http\Controllers\Saas\SubscriptionController::class, 'index'])->name('saas.subscription');
     Route::post('/account/subscription/request-plan', [AccountController::class, 'requestPlan'])->middleware('throttle:5,60')->name('saas.request-plan');
+    Route::post('/account/subscription/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('saas.billing.checkout');
+    Route::post('/account/subscription/confirm-payment', [BillingController::class, 'confirm'])->middleware('throttle:15,1')->name('saas.billing.confirm');
     Route::get('/email/verify', [VerificationController::class, 'show'])->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])->middleware(['signed', 'throttle:6,1,verification-link:'])->name('verification.verify');
     Route::post('/email/verification-notification', [VerificationController::class, 'resend'])->middleware('throttle:6,1,verification-send:')->name('verification.send');

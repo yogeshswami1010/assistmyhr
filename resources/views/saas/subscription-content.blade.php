@@ -40,6 +40,8 @@
     $plan = $subscription?->plan;
     $hasAccess = $tenant->hasAccess();
     $canRequest = auth()->user()->cans('manage_settings') && $plans->isNotEmpty();
+    $canPay = $canRequest && $subscription && $tenant->status === 'active'
+        && !session()->has('support_access') && config('helcim.api_token');
     $selectedPlan = old('plan_id', $plans->firstWhere('id', $plan?->id)?->id ?? $plans->first()?->id);
 @endphp
 
@@ -65,7 +67,7 @@
     <div class="notice error" role="status">
         <strong>{{ $expired ? 'Your plan has expired.' : 'Workspace access is paused.' }}</strong>
         @if($canRequest)
-            Select a plan below and request renewal to restore ATS access after approval.
+            {{ $canPay ? 'Select a plan below and pay by card to renew your access.' : 'Select a plan below and request renewal to restore ATS access after approval.' }}
         @else
             Ask your workspace administrator to request renewal so your team can regain ATS access.
         @endif
@@ -76,7 +78,7 @@
     <section class="subscription-card" aria-labelledby="billing-title">
         <h2 id="billing-title">{{ $subscription?->status === 'trialing' ? 'Upgrade your trial' : 'Choose your billing' }}</h2>
         @if($subscription?->status === 'trialing')
-            <p class="billing-note">Your trial includes up to 3 users for 30 days. You can request a paid plan anytime. Your account stays on trial until super admin approves the upgrade.</p>
+            <p class="billing-note">Your trial includes up to 3 users for 30 days. {{ $canPay ? 'You can purchase a paid plan anytime.' : 'You can request a paid plan anytime.' }}</p>
         @endif
         <p class="muted">Select a plan and duration for your renewal or change request.</p>
         @forelse($plans as $availablePlan)
@@ -122,17 +124,25 @@
     <form id="subscription-request" class="subscription-card subscription-renewal" method="post" action="{{ tenant_route('saas.request-plan') }}" aria-labelledby="renewal-title">
         @csrf
         <div>
-            <h2 id="renewal-title">Request a renewal or plan change</h2>
-            <p class="muted">Select your plan and total user seats, including the owner. Super admin reviews your request. Access and extra seats are enabled after approval; no payment is collected here.</p>
+            <h2 id="renewal-title">{{ $canPay ? 'Renew or change your plan' : 'Request a renewal or plan change' }}</h2>
+            <p class="muted">Select your plan and total user seats, including the owner.</p>
             <label for="seat-count">Total user seats</label>
             <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
             <p id="subscription-total" role="status" aria-live="polite"></p>
         </div>
         <div class="renewal-message">
-            <label for="reason">Describe your request</label>
+            <label for="reason">{{ $canPay ? 'Reason for a manual request' : 'Describe your request' }}</label>
             <textarea id="reason" name="reason" required maxlength="1000" placeholder="Renew my subscription, change plans, add users…">{{ old('reason') }}</textarea>
         </div>
-        <button class="button" type="submit">{{ $hasAccess ? 'Send request →' : 'Request renewal →' }}</button>
+        @if($canPay)
+            <button class="button" type="button" id="subscription-pay"
+                data-checkout="{{ tenant_route('saas.billing.checkout') }}"
+                data-confirm="{{ tenant_route('saas.billing.confirm') }}">
+                {{ $subscription->status === 'trialing' ? 'Buy plan' : 'Pay by card' }}
+            </button>
+            <p id="subscription-payment-status" role="status" aria-live="polite"></p>
+        @endif
+        <button class="button" type="submit">{{ $canPay ? 'Send manual request' : ($hasAccess ? 'Send request →' : 'Request renewal →') }}</button>
     </form>
 @endif
 
@@ -145,13 +155,18 @@
         const plan = document.querySelector('input[name="plan_id"]:checked');
         if (!plan || !seats.validity.valid) { total.textContent = 'Choose a plan and a valid number of seats.'; return; }
         const amount = Number(plan.dataset.unitPrice) * Number(seats.value);
-        total.textContent = `${seats.value} users × ${plan.dataset.currency} ${Number(plan.dataset.unitPrice).toFixed(2)} = ${plan.dataset.currency} ${amount.toFixed(2)} per ${plan.dataset.duration} days. Pending super admin approval.`;
+        total.textContent = `${seats.value} users × ${plan.dataset.currency} ${Number(plan.dataset.unitPrice).toFixed(2)} = ${plan.dataset.currency} ${amount.toFixed(2)} per ${plan.dataset.duration} days.`;
     };
     seats.addEventListener('input', update);
     document.querySelectorAll('input[name="plan_id"]').forEach(input => input.addEventListener('change', update));
     update();
 })();
 </script>
+
+@if($canPay)
+    <script defer src="https://secure.helcim.app/helcim-pay/services/start.js"></script>
+    <script defer src="{{ asset('js/subscription-payment.js') }}"></script>
+@endif
 
 <section class="subscription-card">
     <label for="company-login">Your company login link</label>

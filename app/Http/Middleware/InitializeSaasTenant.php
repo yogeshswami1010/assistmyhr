@@ -23,7 +23,7 @@ class InitializeSaasTenant
     public function handle($request, Closure $next)
     {
         if (!config('saas.enabled')) {
-            abort_if($request->is('superadmin*', 'saas-files/*', 'account/subscription*', 'register', 'pricing', 'email/verify*', 'email/verification-notification'), 404);
+            abort_if($request->is('superadmin*', 'saas-files/*', 'account/subscription*', 'register', 'pricing', 'email/verify*', 'email/verification-notification', 'webhooks/billing'), 404);
             return $next($request);
         }
         abort_if($request->is('admin/settings/security-setting', 'admin/settings/security-setting/*'), 404);
@@ -31,7 +31,7 @@ class InitializeSaasTenant
         abort_if($request->isMethod('GET') && $request->is('admin/settings/application-setting'), 404);
         $context = app(TenantContext::class);
         $context->reset();
-        if ($request->is('superadmin*', 'account/integrations/microsoft/callback', 'register', 'auth/google', 'auth/google/*', 'pricing', 'privacy-policy', 'why-choose-us', 'request-demo', 'website/enquiries', 'saas/workspace/*', 'ats-app/*', 'job-feeds/jooble.xml', 'job-feeds/assistmyhr.xml', 'job-feeds/postjobfree.xml', 'job-feeds/jobillico.xml', 'job-feeds/talent.xml', 'zoho-sign-webhook')
+        if ($request->is('superadmin*', 'account/integrations/microsoft/callback', 'register', 'auth/google', 'auth/google/*', 'pricing', 'privacy-policy', 'why-choose-us', 'request-demo', 'website/enquiries', 'saas/workspace/*', 'ats-app/*', 'job-feeds/jooble.xml', 'job-feeds/assistmyhr.xml', 'job-feeds/postjobfree.xml', 'job-feeds/jobillico.xml', 'job-feeds/talent.xml', 'zoho-sign-webhook', 'webhooks/billing')
             || $request->path() === '/') {
             try { return $this->privateResponse($next($request)); } finally { $context->reset(); }
         }
@@ -97,7 +97,7 @@ class InitializeSaasTenant
             }
             $planExpired = $tenant->subscription?->isExpired() === true;
             if (($planExpired || (!$supportAccess && !$tenant->hasAccess()))
-                && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
+                && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'email/*', 'password/*')) {
                 if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
                     if ($request->is('admin', 'admin/*') && $request->isMethod('GET')
                         && !$request->expectsJson() && !$request->ajax() && $planExpired) {
@@ -148,7 +148,7 @@ class InitializeSaasTenant
                 // Serialize tenant writes so concurrent signups/imports cannot bypass model quotas.
                 return DB::connection('saas_landlord')->transaction(function () use ($tenant, $request, $next, $supportAccess) {
                     $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-                    if (!$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'email/*', 'password/*')) {
+                    if (!$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'email/*', 'password/*')) {
                         $hasAccess = $supportAccess ? $locked->subscription?->isExpired() !== true : $locked->hasAccess();
                         abort_unless($hasAccess, 403, 'This subscription is unavailable.');
                     }
