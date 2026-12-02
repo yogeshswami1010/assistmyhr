@@ -21,7 +21,10 @@ class HelcimBilling
         ]);
 
         $token = $response['checkoutToken'] ?? null;
-        abort_unless(is_string($token) && $token !== '', 502, 'Checkout is temporarily unavailable.');
+        if (!is_string($token) || $token === '') {
+            Log::warning('Helcim checkout response did not contain a checkout token.');
+            abort(503, 'The payment provider could not open checkout. Contact support if this continues.');
+        }
 
         return $token;
     }
@@ -107,12 +110,20 @@ class HelcimBilling
                 ->connectTimeout(4)->timeout(10)
                 ->send($method, 'https://api.helcim.com/v2'.$path, $body ? ['json' => $body] : []);
         } catch (ConnectionException) {
-            abort(502, 'Helcim is temporarily unavailable. Try again shortly.');
+            Log::warning('Helcim billing API connection failed.', ['method' => $method, 'endpoint' => $path]);
+            abort(503, 'The billing server could not reach Helcim. Try again shortly.');
         }
 
         if (!$response->successful() || !is_array($response->json())) {
-            Log::warning('Helcim billing API request failed.', ['method' => $method, 'status' => $response->status()]);
-            abort(502, 'Helcim could not complete the request. Try again shortly.');
+            Log::warning('Helcim billing API request failed.', [
+                'method' => $method,
+                'endpoint' => $path,
+                'status' => $response->status(),
+            ]);
+            if (in_array($response->status(), [401, 403], true)) {
+                abort(503, 'Helcim did not authorize the billing request. Contact support to check the payment configuration.');
+            }
+            abort(503, 'Helcim could not complete the billing request. Contact support if this continues.');
         }
 
         return $response->json();
