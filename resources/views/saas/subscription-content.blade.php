@@ -45,6 +45,7 @@
 .checkout-total-amount { display:block; color:#10264b; font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .checkout-breakdown { color:#475569; font-size:13px; }
 .subscription-page .checkout-total .button { width:100%; }
+.subscription-page .checkout-total .button:disabled { opacity:.65; cursor:not-allowed; }
 .subscription-page .checkout-provider { text-align:center; color:#475569; font-size:12px; }
 .checkout-status { color:#334155; font-size:13px; overflow-wrap:anywhere; }
 .checkout-status:empty { display:none; }
@@ -63,8 +64,8 @@
     $hasAccess = $tenant->hasAccess();
     $canManageBilling = auth()->user()->cans('manage_settings');
     $canRequest = $canManageBilling && $plans->isNotEmpty();
-    $canPay = $canRequest && $subscription && $tenant->status === 'active'
-        && !session()->has('support_access') && config('helcim.api_token');
+    $inSupportMode = session()->has('support_access');
+    $showCheckout = $canRequest && $subscription && $tenant->status === 'active' && config('helcim.api_token');
     $selectedPlan = old('plan_id', $plans->firstWhere('id', $plan?->id)?->id ?? $plans->first()?->id);
 @endphp
 
@@ -90,7 +91,11 @@
     <div class="notice error" role="status">
         <strong>{{ $expired ? 'Your plan has expired.' : 'Workspace access is paused.' }}</strong>
         @if($canRequest)
-            {{ $canPay ? 'Select a plan below and pay by card to renew your access.' : 'Select a plan below and request renewal to restore ATS access after approval.' }}
+            @if($showCheckout)
+                {{ $inSupportMode ? 'The client can renew this plan from their own session.' : 'Select a plan below and pay by card to renew your access.' }}
+            @else
+                Select a plan below and request renewal to restore ATS access after approval.
+            @endif
         @else
             Ask your workspace administrator to request renewal so your team can regain ATS access.
         @endif
@@ -101,7 +106,7 @@
     <section class="subscription-card" aria-labelledby="billing-title">
         <h2 id="billing-title">{{ $subscription?->status === 'trialing' ? 'Upgrade your trial' : 'Choose your billing' }}</h2>
         @if($subscription?->status === 'trialing')
-            <p class="billing-note">Your trial includes up to 3 users for 30 days. {{ $canPay ? 'You can purchase a paid plan anytime.' : 'You can request a paid plan anytime.' }}</p>
+            <p class="billing-note">Your trial includes up to 3 users for 30 days. {{ $showCheckout ? 'You can purchase a paid plan anytime.' : 'You can request a paid plan anytime.' }}</p>
         @endif
         <p class="muted">Select a plan for your workspace.</p>
         @forelse($plans as $availablePlan)
@@ -144,42 +149,42 @@
 </div>
 
 @if($canRequest)
-    <form id="subscription-request" class="subscription-card {{ $canPay ? 'subscription-checkout' : 'subscription-renewal' }}" method="post"
-        action="{{ tenant_route($canPay ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-labelledby="renewal-title">
+    <form id="subscription-request" class="subscription-card {{ $showCheckout ? 'subscription-checkout' : 'subscription-renewal' }}" method="post"
+        action="{{ tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-labelledby="renewal-title">
         @csrf
-        <div class="{{ $canPay ? 'checkout-details' : '' }}">
+        <div class="{{ $showCheckout ? 'checkout-details' : '' }}">
             <div>
-                <h2 id="renewal-title">{{ $canPay ? 'Subscription checkout' : 'Request a renewal or plan change' }}</h2>
+                <h2 id="renewal-title">{{ $showCheckout ? 'Subscription checkout' : 'Request a renewal or plan change' }}</h2>
                 <p class="muted">Include the workspace owner in your seat count.</p>
             </div>
-            <div class="{{ $canPay ? 'checkout-seats' : '' }}">
+            <div class="{{ $showCheckout ? 'checkout-seats' : '' }}">
                 <label for="seat-count">Total user seats</label>
                 <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
             </div>
-            @if($canPay && config('helcim.auto_renewal'))
+            @if($showCheckout && config('helcim.auto_renewal'))
                 <div class="checkout-auto-renew">
                     <label for="subscription-auto-renew">
-                        <input type="checkbox" id="subscription-auto-renew" aria-describedby="subscription-renewal-terms">
+                        <input type="checkbox" id="subscription-auto-renew" aria-describedby="subscription-renewal-terms" @disabled($inSupportMode)>
                         Automatically renew using this card
                     </label>
                     <p id="subscription-renewal-terms" class="muted">The same total is charged each term, starting when this paid term ends. You can turn this off from this page.</p>
                 </div>
             @endif
-            @unless($canPay)
+            @unless($showCheckout)
                 <p id="subscription-total" role="status"></p>
             @endunless
         </div>
-        @if($canPay)
+        @if($showCheckout)
             <div class="checkout-total">
                 <div role="status" aria-atomic="true">
                     <span class="checkout-total-label">Total due today</span>
                     <strong id="subscription-total" class="checkout-total-amount"></strong>
                     <p id="subscription-breakdown" class="checkout-breakdown"></p>
                 </div>
-                <button class="button" type="submit" id="subscription-pay" data-confirm="{{ tenant_route('saas.billing.confirm') }}">
+                <button class="button" type="submit" id="subscription-pay" data-confirm="{{ tenant_route('saas.billing.confirm') }}" @disabled($inSupportMode)>
                     {{ $subscription->status === 'trialing' ? 'Buy plan' : 'Pay by card' }}
                 </button>
-                <p class="checkout-provider">Secure checkout powered by Helcim</p>
+                <p class="checkout-provider">{{ $inSupportMode ? 'The client can pay from their own account.' : 'Secure checkout powered by Helcim' }}</p>
                 <p id="subscription-payment-status" class="checkout-status" role="status"></p>
             </div>
         @else
@@ -192,7 +197,7 @@
     </form>
 @endif
 
-@if(($billingRenewal ?? null) && $canManageBilling && !session()->has('support_access'))
+@if(($billingRenewal ?? null) && $canManageBilling)
     <section class="subscription-card">
         <h2>Automatic renewal</h2>
         @if($subscription?->expires_at && $billingRenewal->attempted_expiry?->eq($subscription->expires_at))
@@ -204,10 +209,12 @@
         @else
             <p>Automatic renewal is paused.</p>
         @endif
-        <form method="post" action="{{ tenant_route('saas.billing.stop-renewal') }}">
-            @csrf
-            <button class="button" type="submit">Turn off automatic renewal</button>
-        </form>
+        @unless($inSupportMode)
+            <form method="post" action="{{ tenant_route('saas.billing.stop-renewal') }}">
+                @csrf
+                <button class="button" type="submit">Turn off automatic renewal</button>
+            </form>
+        @endunless
     </section>
 @endif
 
@@ -241,12 +248,12 @@
 })();
 </script>
 
-@if($canPay)
+@if($showCheckout && !$inSupportMode)
     <script defer src="https://secure.helcim.app/helcim-pay/services/start.js"></script>
     <script defer src="{{ asset('js/subscription-payment.js') }}"></script>
 @endif
 
-@if(!$canPay && isset($requests) && $requests->isNotEmpty())
+@if(!$showCheckout && isset($requests) && $requests->isNotEmpty())
     <section class="subscription-card">
         <h2>Your recent requests</h2>
         @foreach($requests as $sent)
