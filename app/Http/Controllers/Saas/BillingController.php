@@ -9,6 +9,7 @@ use App\Saas\Tenant;
 use App\Saas\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class BillingController
@@ -17,6 +18,8 @@ class BillingController
     {
         $tenant = $this->billingTenant($request);
         abort_unless($tenant->status === 'active' && $tenant->subscription, 403, 'Online payment is unavailable for this workspace.');
+        abort_unless(Schema::connection('saas_landlord')->hasTable('saas_subscription_payments'), 503,
+            'Online checkout setup is incomplete. Contact support to enable billing.');
         $data = $request->validate([
             'plan_id' => ['required', 'integer'],
             'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],

@@ -19,8 +19,18 @@
             },
             body: JSON.stringify(data),
         });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'The request could not be completed.');
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+            const fallback = {
+                401: 'Sign in again to continue.',
+                419: 'Your session expired. Refresh this page and try again.',
+                500: 'The billing server encountered an error. Contact support if this continues.',
+                503: 'Online checkout is temporarily unavailable.',
+            };
+            const message = response.status === 500 ? null : result?.message;
+            throw new Error(message || fallback[response.status] || `Billing request failed (HTTP ${response.status}).`);
+        }
+        if (!result) throw new Error('The billing server returned an unexpected response. Refresh this page and try again.');
         return result;
     }
 
