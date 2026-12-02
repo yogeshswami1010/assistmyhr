@@ -31,28 +31,28 @@ class BillingController
         }
         $seats = (int) $data['seat_count'];
         $amount = $unitPrice * $seats;
-
-        // The tenant middleware holds the workspace row lock for this POST.
-        $payment = SubscriptionPayment::where('tenant_id', $tenant->id)
-            ->whereNull('transaction_id')->where('checkout_expires_at', '>', now())->latest('id')->first();
-        if ($payment) {
-            abort_unless((int) $payment->plan_id === (int) $plan->id && $payment->seat_count === $seats
-                && $payment->amount_cents === $amount && $payment->currency === $plan->currency
-                && $payment->duration_days === $plan->durationDays(), 409,
-                'A checkout is open for a different selection. Reopen that selection or wait for it to expire.');
-            return response()->json(['checkoutToken' => $payment->checkout_token]);
-        }
-
-        $payment = new SubscriptionPayment([
+        $quote = [
             'tenant_id' => $tenant->id,
             'plan_id' => $plan->id,
-            'invoice_number' => 'AMH'.bin2hex(random_bytes(8)),
             'amount_cents' => $amount,
             'currency' => $plan->currency,
             'seat_count' => $seats,
             'duration_days' => $plan->durationDays(),
             'requested_by_user_id' => $request->user()->id,
-        ]);
+        ];
+
+        // The tenant middleware holds the workspace row lock for this POST.
+        $payment = SubscriptionPayment::where($quote)
+            ->whereNull('transaction_id')
+            ->whereNotNull('checkout_token')
+            ->where('checkout_expires_at', '>', now())
+            ->latest('id')
+            ->first();
+        if ($payment) {
+            return response()->json(['checkoutToken' => $payment->checkout_token]);
+        }
+
+        $payment = new SubscriptionPayment($quote + ['invoice_number' => 'AMH'.bin2hex(random_bytes(8))]);
         $payment->checkout_token = $billing->initialize($payment);
         $payment->checkout_expires_at = now()->addHour();
         $payment->save();
