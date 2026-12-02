@@ -48,15 +48,16 @@
         }
     }
 
-    button.addEventListener('click', async () => {
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (button.disabled) return;
         if (transactionId) {
             await confirm();
             return;
         }
 
-        const plan = form.querySelector('input[name="plan_id"]:checked') ||
-            document.querySelector('input[form="subscription-request"][name="plan_id"]:checked');
-        if (!plan || !seats.reportValidity()) return;
+        const planId = form.elements.plan_id.value;
+        if (!planId || !seats.reportValidity()) return;
         if (typeof window.appendHelcimPayIframe !== 'function') {
             status.textContent = 'Card checkout could not load. Refresh the page to retry.';
             return;
@@ -65,8 +66,8 @@
         button.disabled = true;
         status.textContent = 'Opening secure checkout…';
         try {
-            const result = await post(button.dataset.checkout, {
-                plan_id: plan.value,
+            const result = await post(form.action, {
+                plan_id: planId,
                 seat_count: seats.value,
                 auto_renew: autoRenew?.checked ?? false,
             });
@@ -99,7 +100,7 @@
         } else if (event.data.eventStatus === 'HIDE' || event.data.eventStatus === 'ABORTED') {
             checkoutToken = null;
             window.removeHelcimPayIframe();
-            status.textContent = event.data.eventStatus === 'ABORTED' ? 'The payment was declined. Try again.' : 'Checkout closed.';
+            status.textContent = event.data.eventStatus === 'ABORTED' ? 'The payment was declined. Try again.' : '';
             button.disabled = false;
         }
     });
