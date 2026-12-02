@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Saas;
 use App\Saas\AuditLog;
 use App\Saas\Plan;
 use App\Saas\QuotaService;
+use App\Saas\SubscriptionRenewal;
 use App\Saas\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AccountController extends Controller
 {
@@ -34,6 +36,9 @@ class AccountController extends Controller
             ->get(),
         'usage' => app(QuotaService::class)->usage(),
         'plans' => $plans,
+        'billingRenewal' => Schema::connection('saas_landlord')->hasTable('saas_subscription_renewals')
+            ? SubscriptionRenewal::where('tenant_id', $tenant->id)->with('consentPayment')->first()
+            : null,
     ]);
 }
 

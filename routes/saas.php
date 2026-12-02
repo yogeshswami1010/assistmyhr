@@ -24,6 +24,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/account/subscription/request-plan', [AccountController::class, 'requestPlan'])->middleware('throttle:5,60')->name('saas.request-plan');
     Route::post('/account/subscription/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('saas.billing.checkout');
     Route::post('/account/subscription/confirm-payment', [BillingController::class, 'confirm'])->middleware('throttle:15,1')->name('saas.billing.confirm');
+    Route::post('/account/subscription/stop-renewal', [BillingController::class, 'stopRenewal'])->middleware('throttle:10,1')->name('saas.billing.stop-renewal');
     Route::get('/email/verify', [VerificationController::class, 'show'])->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])->middleware(['signed', 'throttle:6,1,verification-link:'])->name('verification.verify');
     Route::post('/email/verification-notification', [VerificationController::class, 'resend'])->middleware('throttle:6,1,verification-send:')->name('verification.send');

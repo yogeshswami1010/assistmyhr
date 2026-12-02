@@ -170,7 +170,9 @@
 <section class="client-panel" role="tabpanel" id="client-panel-outlook" aria-labelledby="client-tab-outlook" hidden>
 @include('saas.platform-microsoft-inbox')
 </section>
-<section class="client-panel" role="tabpanel" id="client-panel-history" aria-labelledby="client-tab-history" hidden><div class="card"><h2>Audit history</h2>@include('saas.audit', ['logs'=>$logs])</div>
+<section class="client-panel" role="tabpanel" id="client-panel-history" aria-labelledby="client-tab-history" hidden>
+    @include('saas.platform-subscription-payments')
+    <div class="card"><h2>Audit history</h2>@include('saas.audit', ['logs'=>$logs])</div>
 </section>
 <section class="client-panel" role="tabpanel" id="client-panel-account" aria-labelledby="client-tab-account" hidden>@if(!in_array($tenant->status,['failed','provisioning']))<div class="grid"><div class="card"><h2>Workspace access</h2><form method="post" action="{{ route('superadmin.tenants.update', $tenant) }}">@csrf<input type="hidden" name="client_tab" value="account"> @method('PUT')<label class="bs-set-lbl">Status</label><select class="bs-f-sel" name="status"><option value="active" @selected($tenant->status==='active')>Active</option><option value="suspended" @selected($tenant->status==='suspended')>Suspended</option></select><label class="bs-set-lbl">Reason</label><textarea class="bs-f-textarea" name="reason" required maxlength="1000"></textarea><button>Update access</button></form></div><div class="card"><h2>Approve owner email</h2><p class="muted">Use only after independently confirming the owner's identity if email delivery is unavailable.</p><form method="post" action="{{ route('superadmin.tenants.verify-owner',$tenant) }}">@csrf<input type="hidden" name="client_tab" value="account"><label class="bs-set-lbl">Verification reason</label><textarea class="bs-f-textarea" name="reason" required maxlength="1000"></textarea><button class="secondary">Approve owner email</button></form></div></div>@endif
 @if($tenant->slug !== 'main' && $tenant->status !== 'provisioning')
@@ -353,7 +355,7 @@
     });
 
     // Restore previously selected tab
-    var initial = @json(old('client_tab', session('client_tab')));
+    var initial = @json(request()->has('payments_page') ? 'history' : old('client_tab', session('client_tab')));
 
     if (!initial) {
         try {

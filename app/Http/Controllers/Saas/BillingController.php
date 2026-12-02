@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Saas;
 use App\Saas\HelcimBilling;
 use App\Saas\Plan;
 use App\Saas\SubscriptionPayment;
+use App\Saas\SubscriptionRenewal;
 use App\Saas\Tenant;
 use App\Saas\TenantContext;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class BillingController
         $data = $request->validate([
             'plan_id' => ['required', 'integer'],
             'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],
+            'auto_renew' => ['sometimes', 'boolean'],
         ]);
         $plan = Plan::where('enabled', true)->where('public', true)->findOrFail($data['plan_id']);
         $unitPrice = HelcimBilling::cents($plan->price);
@@ -31,6 +33,7 @@ class BillingController
         }
         $seats = (int) $data['seat_count'];
         $amount = $unitPrice * $seats;
+        $autoRenew = config('helcim.auto_renewal') && $request->boolean('auto_renew');
         $quote = [
             'tenant_id' => $tenant->id,
             'plan_id' => $plan->id,
@@ -42,9 +45,11 @@ class BillingController
         ];
 
         // The tenant middleware holds the workspace row lock for this POST.
-        $payment = SubscriptionPayment::where($quote)
+        $payment = SubscriptionPayment::where($quote)->whereNotNull('checkout_token')
+            ->where('automatic_renewal', false)
             ->whereNull('transaction_id')
-            ->whereNotNull('checkout_token')
+            ->when($autoRenew, fn ($query) => $query->whereNotNull('renewal_consent_ip'),
+                fn ($query) => $query->whereNull('renewal_consent_ip'))
             ->where('checkout_expires_at', '>', now())
             ->latest('id')
             ->first();
@@ -53,11 +58,25 @@ class BillingController
         }
 
         $payment = new SubscriptionPayment($quote + ['invoice_number' => 'AMH'.bin2hex(random_bytes(8))]);
+        if ($autoRenew) {
+            abort_unless(filter_var($request->ip(), FILTER_VALIDATE_IP), 422, 'Could not record the automatic renewal authorization.');
+            $payment->renewal_consent_ip = $request->ip();
+        }
         $payment->checkout_token = $billing->initialize($payment);
         $payment->checkout_expires_at = now()->addHour();
         $payment->save();
 
         return response()->json(['checkoutToken' => $payment->checkout_token]);
+    }
+
+    public function stopRenewal(Request $request)
+    {
+        $tenant = $this->billingTenant($request);
+        SubscriptionRenewal::where('tenant_id', $tenant->id)->delete();
+        SubscriptionPayment::where('tenant_id', $tenant->id)->whereNull('transaction_id')
+            ->update(['renewal_consent_ip' => null]);
+
+        return redirect(tenant_route('saas.subscription'))->with('status', 'Automatic renewal is off.');
     }
 
     public function confirm(Request $request, HelcimBilling $billing)

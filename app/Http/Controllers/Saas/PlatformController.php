@@ -7,6 +7,8 @@ use App\Saas\Plan;
 use App\Saas\PlatformSetting;
 use App\Saas\QuotaService;
 use App\Saas\Subscription;
+use App\Saas\SubscriptionPayment;
+use App\Saas\SubscriptionRenewal;
 use App\Saas\SubscriptionService;
 use App\Saas\Tenant;
 use App\Saas\TenantContext;
@@ -15,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class PlatformController extends Controller
@@ -233,6 +236,17 @@ class PlatformController extends Controller
             ->all();
 
         return $this->platformView('saas.platform-tenant', [
+            'subscriptionPayments' => Schema::connection('saas_landlord')->hasTable('saas_subscription_payments')
+                ? SubscriptionPayment::where('tenant_id', $tenant->id)
+                    ->where(fn ($query) => $query->whereNotNull('transaction_id')->orWhere('automatic_renewal', true))
+                    ->with('plan:id,name')->latest('id')->simplePaginate(25, [
+                        'id', 'plan_id', 'transaction_id', 'automatic_renewal', 'seat_count', 'currency',
+                        'amount_cents', 'applied_at', 'created_at',
+                    ], 'payments_page')
+                : null,
+            'billingRenewal' => Schema::connection('saas_landlord')->hasTable('saas_subscription_renewals')
+                ? SubscriptionRenewal::where('tenant_id', $tenant->id)->first()
+                : null,
             'featureDefinitions' => config('tenant_features', []),
             'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with('admin')->limit(50)->get(),
             'microsoftApp' => app(\App\Services\MicrosoftReplyAppSettings::class)->metadata($tenant), 'outlookMailbox' => $outlookMailbox, 'clientSmtp' => $clientSmtp, 'clientImap' => $clientImap]);

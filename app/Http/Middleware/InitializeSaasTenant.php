@@ -97,7 +97,7 @@ class InitializeSaasTenant
             }
             $planExpired = $tenant->subscription?->isExpired() === true;
             if (($planExpired || (!$supportAccess && !$tenant->hasAccess()))
-                && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'email/*', 'password/*')) {
+                && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'account/subscription/stop-renewal', 'email/*', 'password/*')) {
                 if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
                     if ($request->is('admin', 'admin/*') && $request->isMethod('GET')
                         && !$request->expectsJson() && !$request->ajax() && $planExpired) {
@@ -148,7 +148,7 @@ class InitializeSaasTenant
                 // Serialize tenant writes so concurrent signups/imports cannot bypass model quotas.
                 return DB::connection('saas_landlord')->transaction(function () use ($tenant, $request, $next, $supportAccess) {
                     $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-                    if (!$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'email/*', 'password/*')) {
+                    if (!$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'account/subscription/stop-renewal', 'email/*', 'password/*')) {
                         $hasAccess = $supportAccess ? $locked->subscription?->isExpired() !== true : $locked->hasAccess();
                         abort_unless($hasAccess, 403, 'This subscription is unavailable.');
                     }

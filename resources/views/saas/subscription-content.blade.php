@@ -39,7 +39,8 @@
     $subscription = $tenant->subscription;
     $plan = $subscription?->plan;
     $hasAccess = $tenant->hasAccess();
-    $canRequest = auth()->user()->cans('manage_settings') && $plans->isNotEmpty();
+    $canManageBilling = auth()->user()->cans('manage_settings');
+    $canRequest = $canManageBilling && $plans->isNotEmpty();
     $canPay = $canRequest && $subscription && $tenant->status === 'active'
         && !session()->has('support_access') && config('helcim.api_token');
     $selectedPlan = old('plan_id', $plans->firstWhere('id', $plan?->id)?->id ?? $plans->first()?->id);
@@ -135,6 +136,13 @@
             <textarea id="reason" name="reason" required maxlength="1000" placeholder="Renew my subscription, change plans, add users…">{{ old('reason') }}</textarea>
         </div>
         @if($canPay)
+            @if(config('helcim.auto_renewal'))
+                <label>
+                    <input type="checkbox" id="subscription-auto-renew">
+                    Automatically renew this plan using the card I pay with today.
+                </label>
+                <p class="muted">The displayed total will be charged for each renewal term, starting at the end of the paid subscription. You can turn off auto-renewal here.</p>
+            @endif
             <button class="button" type="button" id="subscription-pay"
                 data-checkout="{{ tenant_route('saas.billing.checkout') }}"
                 data-confirm="{{ tenant_route('saas.billing.confirm') }}">
@@ -144,6 +152,25 @@
         @endif
         <button class="button" type="submit">{{ $canPay ? 'Send manual request' : ($hasAccess ? 'Send request →' : 'Request renewal →') }}</button>
     </form>
+@endif
+
+@if(($billingRenewal ?? null) && $canManageBilling && !session()->has('support_access'))
+    <section class="subscription-card">
+        <h2>Automatic renewal</h2>
+        @if($subscription?->expires_at && $billingRenewal->attempted_expiry?->eq($subscription->expires_at))
+            <p>The last renewal attempt has not been confirmed. Contact support before paying again.</p>
+        @elseif(config('helcim.auto_renewal') && $tenant->status === 'active' && $subscription?->expires_at
+            && (int) $billingRenewal->consentPayment?->plan_id === (int) $subscription->plan_id
+            && $billingRenewal->consentPayment?->seat_count === $subscription->seat_count)
+            <p>Scheduled for {{ $subscription->expires_at->format('d M Y H:i') }} UTC.</p>
+        @else
+            <p>Automatic renewal is paused.</p>
+        @endif
+        <form method="post" action="{{ tenant_route('saas.billing.stop-renewal') }}">
+            @csrf
+            <button class="button" type="submit">Turn off automatic renewal</button>
+        </form>
+    </section>
 @endif
 
 <script>

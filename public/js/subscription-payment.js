@@ -5,6 +5,7 @@
     const form = button.form;
     const status = document.getElementById('subscription-payment-status');
     const seats = document.getElementById('seat-count');
+    const autoRenew = document.getElementById('subscription-auto-renew');
     let checkoutToken;
     let transactionId;
 
@@ -64,7 +65,11 @@
         button.disabled = true;
         status.textContent = 'Opening secure checkout…';
         try {
-            const result = await post(button.dataset.checkout, { plan_id: plan.value, seat_count: seats.value });
+            const result = await post(button.dataset.checkout, {
+                plan_id: plan.value,
+                seat_count: seats.value,
+                auto_renew: autoRenew?.checked ?? false,
+            });
             checkoutToken = result.checkoutToken;
             window.appendHelcimPayIframe(checkoutToken);
             status.textContent = '';
