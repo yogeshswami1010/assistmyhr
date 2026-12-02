@@ -115,13 +115,23 @@ class HelcimBilling
         }
 
         if (!$response->successful() || !is_array($response->json())) {
+            $reason = match ($response->json('errors')) {
+                'Unauthorized' => 'token_rejected',
+                'No access permission' => 'permission_denied',
+                default => 'unclassified',
+            };
             Log::warning('Helcim billing API request failed.', [
                 'method' => $method,
                 'endpoint' => $path,
                 'status' => $response->status(),
+                'reason' => $reason,
             ]);
             if (in_array($response->status(), [401, 403], true)) {
-                abort(503, 'Helcim did not authorize the billing request. Contact support to check the payment configuration.');
+                abort(503, match ($reason) {
+                    'token_rejected' => 'Helcim rejected the configured API token. Contact support to check the billing credentials.',
+                    'permission_denied' => 'Helcim denied permission for this billing operation. Contact support to check the API access settings.',
+                    default => 'Helcim did not authorize the billing request. Contact support to check the payment configuration.',
+                });
             }
             abort(503, 'Helcim could not complete the billing request. Contact support if this continues.');
         }
