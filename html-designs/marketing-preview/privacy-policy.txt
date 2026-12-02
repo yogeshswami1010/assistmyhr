@@ -214,11 +214,6 @@ The jurisdictions in which information is stored or accessed will depend on the 
 Personal information processed outside Canada may be subject to the laws of the jurisdiction where it is stored or accessed, including lawful access requests by public authorities.
 Where cross-border processing occurs, Assist My HR will assess applicable legal requirements and implement appropriate contractual, technical, and organizational protections.
 Where required by law, additional notices, assessments, or consent procedures will be implemented.
-Hosting disclosure to be completed:
-Primary data hosting location: [To Be Confirmed]
-Backup storage location: [To Be Confirmed]
-Cloud hosting provider: [To Be Confirmed]
-Countries from which support personnel may access data: [To Be Confirmed]
 Assist My HR will not represent that all candidate information remains in Canada unless that statement is supported by its actual infrastructure and access arrangements.
 11. DATA RETENTION
 Assist My HR retains personal information only for as long as necessary for identified purposes, subject to applicable legal, operational, and contractual requirements.
