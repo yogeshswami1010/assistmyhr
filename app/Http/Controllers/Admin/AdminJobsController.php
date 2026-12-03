@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\AiApiKey;
 use App\ApplicationStatus;
 use App\Company;
+use App\Country;
 use App\Events\JobAlertEvent;
 use App\Helper\Reply;
 use App\Http\Requests\StoreJob;
@@ -18,6 +19,8 @@ use App\JobSkill;
 use App\JobType;
 use App\Notifications\NewJobOpening;
 use App\Question;
+use App\Services\WhatJobsJobDetails;
+use App\Services\WhatJobsPublisher;
 use App\Skill;
 use App\Support\RaDataTableHtml;
 use App\WorkExperience;
@@ -39,6 +42,91 @@ class AdminJobsController extends AdminBaseController
         $this->pageIcon = 'icon-badge';
     }
 
+    public function whatJobsPreview(Request $request, WhatJobsJobDetails $mapper): \Illuminate\Http\JsonResponse
+    {
+        $editing = $request->filled('job_id');
+        abort_unless($this->user->cans($editing ? 'edit_jobs' : 'add_jobs'), 403);
+        abort_if(config('saas.enabled') && empty($this->tenantFeatures['job_board_publishing']), 403);
+        $data = $request->validate([
+            'job_id' => 'nullable|integer',
+            'title' => 'nullable|string|max:1000',
+            'category_id' => 'nullable|integer',
+            'job_type_id' => 'nullable|integer',
+            'employment_subtype' => 'nullable|integer|between:1,8',
+            'job_description' => 'nullable|string|max:250000',
+            'location_new' => 'nullable|string|max:191',
+            'location_street_address' => 'nullable|string|max:191',
+            'location_city' => 'nullable|string|max:191',
+            'location_state' => 'nullable|string|max:191',
+            'location_postal_code' => 'nullable|string|max:32',
+            'location_country_code' => 'nullable|regex:/^[A-Z]{2}$/D',
+            'whatjobs' => 'sometimes|array:jobWorkFrom',
+            'whatjobs.jobWorkFrom' => 'nullable|integer|between:1,5',
+        ]);
+
+        $job = $editing ? Job::findOrFail($data['job_id']) : new Job;
+        $state = $job->whatjobs_sync ?? [];
+        $location = $editing ? ($job->jobLocation()->with('country')->orderBy('job_locations.id')->first() ?? $job->location) : null;
+        if (filled($data['location_new'] ?? null) && $data['location_new'] !== $location?->location) {
+            $location = new JobLocation;
+            $location->location = $data['location_new'];
+        }
+        $job->title = $data['title'] ?? '';
+        $job->employment_subtype = $data['employment_subtype'] ?? null;
+        $job->location_street_address = $data['location_street_address'] ?? null;
+        $job->location_city = $data['location_city'] ?? null;
+        $job->location_state = $data['location_state'] ?? null;
+        $job->location_postal_code = $data['location_postal_code'] ?? null;
+        $job->job_description = $data['job_description'] ?? '';
+        $job->setRelation('category', isset($data['category_id']) ? JobCategory::find($data['category_id']) : null);
+        $job->setRelation('jobType', isset($data['job_type_id']) ? JobType::find($data['job_type_id']) : null);
+        $job->whatjobs_settings = array_replace($job->whatjobs_settings ?? [], array_filter($data['whatjobs'] ?? [], fn ($value) => filled($value)));
+
+        $settings = $mapper->forJob($job, $location, $data['location_country_code'] ?? $state['country'] ?? null);
+
+        return response()->json(['issues' => WhatJobsJobDetails::publishingIssues($settings, empty($state['id']))]);
+    }
+
+    private function saveJobBoardSelections(Job $job, StoreJob $request): void
+    {
+        if (config('saas.enabled') && empty($this->tenantFeatures['job_board_publishing'])) {
+            return;
+        }
+
+        foreach (['publish_on_jooble', 'publish_on_assistmyhr', 'publish_on_postjobfree', 'publish_on_jobillico'] as $field) {
+            if ($request->has($field)) {
+                $job->{$field} = $request->boolean($field);
+            }
+        }
+        if ($request->has('publish_on_talent')) {
+            if ($job->supportsTalentPublishing()) {
+                $job->publish_on_talent = $request->boolean('publish_on_talent');
+            } elseif ($request->boolean('publish_on_talent')) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'publish_on_talent' => __('Talent.com publishing requires a workspace database update. Reload the job form to continue.'),
+                ]);
+            }
+        }
+        if ($request->has('publish_on_whatjobs')) {
+            $job->publish_on_whatjobs = $request->boolean('publish_on_whatjobs');
+            $details = $request->validated('whatjobs', []);
+            if ($job->publish_on_whatjobs && $details !== []) {
+                $job->whatjobs_settings = array_filter(
+                    array_replace($job->whatjobs_settings ?? [], $details),
+                    fn ($value) => filled($value)
+                );
+            }
+        }
+    }
+
+    private function syncWhatJobs(Job $job, string $message): string
+    {
+        $publishingEnabled = !config('saas.enabled') || !empty($this->tenantFeatures['job_board_publishing']);
+        $result = app(WhatJobsPublisher::class)->sync($job, $publishingEnabled);
+
+        return $result ? $message.' '.e($result) : $message;
+    }
+
     /**
      * Display a listing of the resource.
      *
@@ -58,7 +146,8 @@ class AdminJobsController extends AdminBaseController
 
     $jobsQuery = Job::query()
         ->with(['jobLocation.country', 'company', 'category', 'jobType'])
-        ->join('job_job_locations', 'job_job_locations.job_id', 'jobs.id')
+        ->leftJoin('job_job_locations', 'job_job_locations.job_id', 'jobs.id')
+        ->where(fn ($query) => $query->whereNotNull('job_job_locations.job_id')->orWhere('jobs.status', Job::STATUS_DRAFT))
         ->select('jobs.id as jobs_id', 'job_job_locations.location_id as locations_id', 'jobs.*')
         ->where('jobs.id', '>', 0)
         ->groupBy('jobs_id');
@@ -73,7 +162,7 @@ class AdminJobsController extends AdminBaseController
             return [
                 'id' => $job->id,
                 'title' => $job->title,
-                'startDate' => $job->start_date,
+                'startDate' => $job->publicationDate()?->format('d M Y'),
                 'company' => $job->company ? ucwords($job->company->company_name) : '—',
                 'companyId' => (int) $job->company_id,
                 'companyLocation' => $job->company_location ?? '',
@@ -98,15 +187,18 @@ class AdminJobsController extends AdminBaseController
     {
         abort_if(! $this->user->cans('edit_jobs'), 403);
 
+        if ($job->status === Job::STATUS_DRAFT) {
+            return Reply::error(__('Open the draft in the job editor to publish it.'));
+        }
         if ($job->status === 'expired') {
             return Reply::error(__('errors.expiredJobNoToggle'));
         }
 
         $current = in_array($job->status, ['closed', 'inactive']) ? 'closed' : 'open';
-        $job->status = $current === 'open' ? 'closed' : 'open';
+        $job->setPostingStatus($current === 'open' ? Job::STATUS_CLOSED : Job::STATUS_OPEN);
         $job->save();
 
-        return Reply::successWithData(__('messages.updatedSuccessfully'), ['new_status' => $job->status]);
+        return Reply::successWithData($this->syncWhatJobs($job, __('messages.updatedSuccessfully')), ['new_status' => $job->status]);
     }
 
     public function bulkDestroy(Request $request)
@@ -168,6 +260,14 @@ class AdminJobsController extends AdminBaseController
     {
         abort_if(! $this->user->cans('add_jobs'), 403);
 
+        return $request->boolean('save_as_draft')
+            ? DB::transaction(fn () => $this->createJob($request, true))
+            : $this->createJob($request, false);
+    }
+
+    private function createJob(StoreJob $request, bool $saveDraft): array
+    {
+
         $required_columns = [
             'gender' => false,
             'dob' => false,
@@ -207,13 +307,18 @@ class AdminJobsController extends AdminBaseController
             $job->company_id = $request->company;
         }
         $job->company_location = $request->company_location;
+        $job->location_street_address = $request->validated('location_street_address');
+        $job->location_city = $request->validated('location_city');
+        $job->location_state = $request->validated('location_state');
+        $job->location_postal_code = $request->validated('location_postal_code');
         $job->title = $request->title;
         $job->job_code = $request->job_code;
-        $job->job_description = $request->job_description;
-        $job->publish_on_jooble = $request->boolean('publish_on_jooble');
-        $job->publish_on_assistmyhr = $request->boolean('publish_on_assistmyhr');
-        $job->publish_on_postjobfree = $request->boolean('publish_on_postjobfree');
-        $job->total_positions = $request->total_positions;
+        $job->job_description = $request->job_description ?? '';
+        if ($saveDraft) {
+            $job->job_requirement = $request->input('job_requirement') ?? '';
+        }
+        $this->saveJobBoardSelections($job, $request);
+        $job->total_positions = $request->total_positions ?? 1;
         // Handle manual category entry
         if ($request->filled('category_new')) {
             $category = JobCategory::firstOrCreate(
@@ -224,35 +329,16 @@ class AdminJobsController extends AdminBaseController
             $job->category_id = $request->category_id;
         }
         $job->start_date = now()->toDateString();  
-        $job->status = $request->status ?: 'open';
+        $job->status = $saveDraft ? Job::STATUS_DRAFT : ($request->status ?: Job::STATUS_OPEN);
         $job->job_type_id = $request->job_type_id;
-        $experienceIds = [];
-        foreach ($request->work_experience_ids as $value) {
-            if (str_starts_with($value, 'new:')) {
-                $name = trim(substr($value, 4));
-                $experience = WorkExperience::where('work_experience', $name)->first();
-                if (! $experience) {
-                    $experience = new WorkExperience;
-                    $experience->work_experience = $name;
-                    $experience->save();
-                }
-                $experienceIds[] = $experience->id;
-            } else {
-                $experienceIds[] = (int) $value;
-            }
-        }
-        $job->work_experience_ids = array_values(array_unique($experienceIds));
-        $job->work_experience_id = $experienceIds[0];
-        $job->pay_type = $request->pay_type;
-        $job->pay_according = $request->pay_according;
-        $job->starting_salary = $request->starting_salary;
-        $job->maximum_salary = $request->maximum_salary;
-        $job->currency_id = $request->currency_id;
+        $job->employment_subtype = $request->validated('employment_subtype');
+        $this->setWorkExperience($job, $request->validated('work_experience_ids') ?? []);
+        $this->setJobPay($job, $request);
         $job->required_columns = $required_columns;
         $job->section_visibility = $section_visibility;
         $job->meta_details = [
             'title' => $request->meta_title ?: $request->title,
-            'description' => $request->meta_description ?: strip_tags(Str::substr(html_entity_decode($request->job_description), 0, 150)),
+            'description' => $request->meta_description ?: strip_tags(Str::substr(html_entity_decode($job->job_description), 0, 150)),
         ];
 
         if ($request->show_job_type == 'yes') {
@@ -261,10 +347,6 @@ class AdminJobsController extends AdminBaseController
 
         if ($request->show_work_experience == 'yes') {
             $job->show_work_experience = true;
-        }
-
-        if ($request->show_salary == 'yes') {
-            $job->show_salary = true;
         }
 
         $jobData = $job->save();
@@ -285,9 +367,7 @@ class AdminJobsController extends AdminBaseController
 
       // Handle manual location entry
         if ($request->filled('location_new')) {
-            $newLocation = JobLocation::firstOrCreate(
-                ['location' => trim($request->location_new)]
-            );
+            $newLocation = $this->findOrCreateJobLocation(trim($request->location_new), $this->jobLocationCountryId($request));
             $locationIds = [$newLocation->id];
         } else {
             $locationIds = $request->location_id ?? [];
@@ -302,9 +382,13 @@ class AdminJobsController extends AdminBaseController
 
         $this->syncJobStatuses($job->id, $request);
 
+        if ($job->status === Job::STATUS_DRAFT) {
+            return Reply::redirect(tenant_route('admin.jobs.index', [], false), __('Job saved as draft.'));
+        }
+
         event(new JobAlertEvent($job));
 
-        return Reply::redirect(route('admin.jobs.index'), __('menu.jobs').' '.__('messages.createdSuccessfully'));
+        return Reply::redirect(tenant_route('admin.jobs.index', [], false), $this->syncWhatJobs($job, __('menu.jobs').' '.__('messages.createdSuccessfully')));
     }
 
     /**
@@ -330,12 +414,12 @@ class AdminJobsController extends AdminBaseController
     {
         abort_if(! $this->user->cans('edit_jobs'), 403);
         $this->job = Job::findOrFail($id);
-        if ($this->job->publish_on_jooble || $this->job->publish_on_assistmyhr || $this->job->publish_on_postjobfree) {
+        if ($this->job->publish_on_jooble || $this->job->publish_on_assistmyhr || $this->job->publish_on_postjobfree || $this->job->publish_on_jobillico || $this->job->publish_on_talent) {
             $this->jobBoardFeedIssue = match (true) {
                 $this->job->status !== Job::STATUS_OPEN => 'Set the job status to Open.',
                 $this->job->company?->status !== 'active' => 'Select an active company.',
                 !Job::publicJobPage()->whereKey($id)->exists() => 'Check the job’s publication and expiry dates.',
-                default => $this->job->joobleContentIssue(),
+                default => null,
             };
         }
         $this->categories = JobCategory::all();
@@ -362,7 +446,34 @@ class AdminJobsController extends AdminBaseController
     public function update(StoreJob $request, $id)
     {
         abort_if(! $this->user->cans('edit_jobs'), 403);
+        $job = Job::findOrFail($id);
+        $wasDraft = $job->status === Job::STATUS_DRAFT;
+        $saveDraft = $request->boolean('save_as_draft');
+        abort_if($saveDraft && !$wasDraft, 422, __('Only unpublished drafts can be saved as drafts.'));
 
+        if ($wasDraft) {
+            $job = DB::transaction(function () use ($request, $job, $saveDraft) {
+                $lockedJob = $job->newQuery()->lockForUpdate()->findOrFail($job->id);
+                abort_unless($lockedJob->status === Job::STATUS_DRAFT, 409, __('This draft was already saved as a job. Reopen it to continue editing.'));
+                $this->saveJobChanges($request, $lockedJob, $saveDraft);
+
+                return $lockedJob;
+            });
+            if ($job->status === Job::STATUS_DRAFT) {
+                return Reply::redirect(tenant_route('admin.jobs.index', [], false), __('Job saved as draft.'));
+            }
+            if ($job->status === Job::STATUS_OPEN) {
+                event(new JobAlertEvent($job));
+            }
+        } else {
+            $this->saveJobChanges($request, $job, false);
+        }
+
+        return Reply::redirect(tenant_route('admin.jobs.index', [], false), $this->syncWhatJobs($job, __('menu.jobs').' '.__('messages.updatedSuccessfully')));
+    }
+
+    private function saveJobChanges(StoreJob $request, Job $job, bool $saveDraft): void
+    {
         $required_columns = [
             'gender' => false,
             'dob' => false,
@@ -389,7 +500,6 @@ class AdminJobsController extends AdminBaseController
             }
         }
 
-        $job = Job::find($id);
         // Handle manual company entry
         if ($request->filled('company_new')) {
             $company = Company::firstOrCreate(
@@ -400,20 +510,16 @@ class AdminJobsController extends AdminBaseController
             $job->company_id = $request->company;
         }
         $job->company_location = $request->company_location;
+        $job->location_street_address = $request->validated('location_street_address', $job->location_street_address);
+        $job->location_city = $request->validated('location_city', $job->location_city);
+        $job->location_state = $request->validated('location_state', $job->location_state);
+        $job->location_postal_code = $request->validated('location_postal_code', $job->location_postal_code);
         $job->title = $request->title;
         $job->job_code = $request->job_code;
-        $job->job_description = $request->job_description;
-        if ($request->has('publish_on_jooble')) {
-            $job->publish_on_jooble = $request->boolean('publish_on_jooble');
-        }
-        if ($request->has('publish_on_assistmyhr')) {
-            $job->publish_on_assistmyhr = $request->boolean('publish_on_assistmyhr');
-        }
-        if ($request->has('publish_on_postjobfree')) {
-            $job->publish_on_postjobfree = $request->boolean('publish_on_postjobfree');
-        }
+        $job->job_description = $request->job_description ?? '';
+        $this->saveJobBoardSelections($job, $request);
 
-        $job->total_positions = $request->total_positions;
+        $job->total_positions = $request->total_positions ?? 1;
         // Handle manual category entry
         if ($request->filled('category_new')) {
             $category = JobCategory::firstOrCreate(
@@ -424,30 +530,17 @@ class AdminJobsController extends AdminBaseController
             $job->category_id = $request->category_id;
         }
         $job->start_date = $request->filled('start_date') ? $request->start_date : ($job->publicationDate() ?? now()->toDateString());
-        $job->status = $request->input('status', $job->status);
-        $job->job_type_id = $request->job_type_id;
-        $experienceIds = [];
-        foreach ($request->work_experience_ids as $value) {
-            if (str_starts_with($value, 'new:')) {
-                $name = trim(substr($value, 4));
-                $experience = WorkExperience::where('work_experience', $name)->first();
-                if (! $experience) {
-                    $experience = new WorkExperience;
-                    $experience->work_experience = $name;
-                    $experience->save();
-                }
-                $experienceIds[] = $experience->id;
-            } else {
-                $experienceIds[] = (int) $value;
+        if (!$saveDraft && $request->filled('status')) {
+            $wasDraft = $job->status === Job::STATUS_DRAFT;
+            $job->setPostingStatus($request->input('status'));
+            if ($wasDraft && $job->status === Job::STATUS_OPEN) {
+                $job->start_date = now()->toDateString();
             }
         }
-        $job->work_experience_ids = array_values(array_unique($experienceIds));
-        $job->work_experience_id = $experienceIds[0];
-        $job->pay_type = $request->pay_type;
-        $job->pay_according = $request->pay_according;
-        $job->starting_salary = $request->starting_salary;
-        $job->maximum_salary = $request->maximum_salary;
-        $job->currency_id = $request->currency_id;
+        $job->job_type_id = $request->job_type_id;
+        $job->employment_subtype = $request->validated('employment_subtype', $job->employment_subtype);
+        $this->setWorkExperience($job, $request->validated('work_experience_ids') ?? []);
+        $this->setJobPay($job, $request);
         $job->required_columns = $required_columns;
         $job->section_visibility = $section_visibility;
         $job->meta_details = [
@@ -467,13 +560,6 @@ class AdminJobsController extends AdminBaseController
             $job->show_work_experience = false;
         }
 
-        if ($request->show_salary == 'yes') {
-            $job->show_salary = true;
-        } else {
-
-            $job->show_salary = false;
-        }
-
         $job->save();
 
         if (! is_null($request->skill_id)) {
@@ -491,9 +577,12 @@ class AdminJobsController extends AdminBaseController
         $job->questions()->sync($this->jobQuestionsWithResume($request->question));
 
         $locationName = trim((string) $request->location_new);
-        if ($locationName === '' || $locationName !== $job->jobLocation->first()?->location) {
+        $currentLocation = $job->jobLocation->first();
+        $countryId = $this->jobLocationCountryId($request);
+        if ($locationName === '' || $locationName !== $currentLocation?->location
+            || ($countryId !== null && $countryId !== (int) $currentLocation?->country_id)) {
             $locationIds = $locationName !== ''
-                ? [JobLocation::firstOrCreate(['location' => $locationName])->id]
+                ? [$this->findOrCreateJobLocation($locationName, $countryId)->id]
                 : array_filter((array) $request->location_id, fn ($id) => $id && $id !== 'new');
 
             DB::transaction(function () use ($job, $locationIds) {
@@ -507,9 +596,65 @@ class AdminJobsController extends AdminBaseController
             });
         }
 
-        $this->syncJobStatuses($id, $request);
+        $this->syncJobStatuses($job->id, $request);
+    }
 
-        return Reply::redirect(route('admin.jobs.index'), __('menu.jobs').' '.__('messages.updatedSuccessfully'));
+    private function setJobPay(Job $job, StoreJob $request): void
+    {
+        $job->pay_type = $request->validated('pay_type');
+        $job->starting_salary = $request->validated('starting_salary');
+        $job->maximum_salary = match ($job->pay_type) {
+            'Range' => $request->validated('maximum_salary'),
+            'Maximum' => $job->starting_salary,
+            default => null,
+        };
+        $job->pay_according = $request->pay_according;
+        $job->currency_id = $request->currency_id;
+
+        if ($request->has('show_salary')) {
+            $job->show_salary = $request->boolean('show_salary');
+        }
+    }
+
+    private function setWorkExperience(Job $job, array $selections): void
+    {
+        $experienceIds = [];
+        foreach ($selections as $value) {
+            if (! str_starts_with($value, 'new:')) {
+                $experienceIds[] = (int) $value;
+
+                continue;
+            }
+
+            $name = trim(substr($value, 4));
+            $experience = WorkExperience::where('work_experience', $name)->first();
+            if (! $experience) {
+                $experience = new WorkExperience;
+                $experience->work_experience = $name;
+                $experience->save();
+            }
+            $experienceIds[] = $experience->id;
+        }
+
+        $job->work_experience_ids = array_values(array_unique($experienceIds));
+        $job->work_experience_id = $experienceIds[0] ?? null;
+    }
+
+    private function jobLocationCountryId(StoreJob $request): ?int
+    {
+        $countryCode = $request->validated('location_country_code');
+
+        return $countryCode ? Country::where('country_code', $countryCode)->value('id') : null;
+    }
+
+    private function findOrCreateJobLocation(string $name, ?int $countryId): JobLocation
+    {
+        $attributes = ['location' => $name];
+        if ($countryId !== null) {
+            $attributes['country_id'] = $countryId;
+        }
+
+        return JobLocation::firstOrCreate($attributes);
     }
 
     private function syncJobStatuses(int $jobId, $request): void
@@ -609,9 +754,14 @@ class AdminJobsController extends AdminBaseController
     {
         abort_if(! $this->user->cans('delete_jobs'), 403);
 
-        Job::destroy($id);
+        $job = Job::find($id);
+        if ($job) {
+            $job->delete();
+        }
 
-        return Reply::success('Job moved to Trash. Applicants have been preserved.');
+        $message = 'Job moved to Trash. Applicants have been preserved.';
+
+        return Reply::success($job ? $this->syncWhatJobs($job, $message) : $message);
     }
 
     public function data()
@@ -882,13 +1032,16 @@ class AdminJobsController extends AdminBaseController
     // Refresh Expire Date
     public function refreshDate(UpdateJob $request)
     {
-        $job = Job::find($request->id);
+        $job = Job::findOrFail($request->id);
+        if ($job->status === Job::STATUS_DRAFT) {
+            return Reply::error(__('Open the draft in the job editor to publish it.'));
+        }
         $job->start_date = $request->start_date;
 
         $job->status = Job::STATUS_OPEN;
         $job->save();
 
-        return Reply::success(__('messages.updatedSuccessfully'));
+        return Reply::success($this->syncWhatJobs($job, __('messages.updatedSuccessfully')));
     }
 
     public function aiGenerateContent(Request $request)

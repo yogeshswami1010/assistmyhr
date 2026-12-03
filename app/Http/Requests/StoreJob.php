@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Requests;
-use App\Job;
+use App\Services\WhatJobsJobDetails;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Validation\Rule;
@@ -13,25 +13,56 @@ class StoreJob extends CoreRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $details = $this->input('whatjobs');
+        $sector = $details['jobSector'] ?? null;
+        if (is_string($sector) && ($canonical = WhatJobsJobDetails::canonicalSector($sector)) !== null) {
+            $details['jobSector'] = $canonical;
+            $this->merge(['whatjobs' => $details]);
+        }
+    }
+
     public function rules()
     {
         $rules = [
             'title'              => 'required',
+            'save_as_draft'      => 'sometimes|boolean',
             'job_code'           => 'nullable|string|max:100',
             'job_description'    => 'required',
             'publish_on_jooble'  => 'sometimes|boolean',
+            'publish_on_jobillico' => 'sometimes|boolean',
+            'publish_on_talent' => 'sometimes|boolean',
+            'publish_on_whatjobs' => 'sometimes|boolean',
+            'whatjobs' => 'sometimes|array:jobWorkFrom,jobEmploymentSubType,jobSector,jobLength,jobPeriod',
+            'whatjobs.jobWorkFrom' => 'nullable|integer|between:1,5',
+            'whatjobs.jobEmploymentSubType' => 'nullable|integer|between:1,8',
+            'whatjobs.jobSector' => [
+                'sometimes',
+                Rule::requiredIf($this->boolean('publish_on_whatjobs') && !$this->boolean('save_as_draft')),
+                'nullable',
+                Rule::in(WhatJobsJobDetails::SECTORS),
+            ],
+            'whatjobs.jobLength' => 'nullable|integer|min:1',
+            'whatjobs.jobPeriod' => 'nullable|integer|between:1,3',
             'total_positions'    => 'required|numeric',
 
             // New manual-entry fields
             'company_new'          => 'nullable|string|max:191',
             'category_new'         => 'nullable|string|max:191',
             'location_new'         => 'nullable|string|max:191',
+            'location_street_address' => 'nullable|string|max:191',
+            'location_city' => 'nullable|string|max:191',
+            'location_state' => 'nullable|string|max:191',
+            'location_postal_code' => 'nullable|string|max:32',
+            'location_country_code' => 'nullable|regex:/^[A-Z]{2}$/D',
 
             // Existing selects
             'company'              => 'nullable',
             'category_id'          => 'nullable',
             'location_id'          => 'nullable|array',
 
+            'employment_subtype' => 'nullable|integer|between:1,8',
             // Made job_type_id optional
             'job_type_id'          => 'nullable|exists:job_types,id',
             'work_experience_ids' => 'nullable|array|max:30',
@@ -50,7 +81,14 @@ class StoreJob extends CoreRequest
             'company_location'     => 'nullable|string|max:191',
         ];
 
-        if (request('pay_type') == 'Range') {
+        if ($this->boolean('save_as_draft')) {
+            $rules['title'] = 'required|string';
+            $rules['job_description'] = 'nullable|string';
+            $rules['job_requirement'] = 'nullable|string';
+            $rules['total_positions'] = 'nullable|numeric';
+            $rules['starting_salary'] = 'nullable|numeric';
+            $rules['maximum_salary'] = 'nullable|numeric';
+        } elseif (request('pay_type') == 'Range') {
             $rules['maximum_salary'] = 'required|gt:starting_salary';
         }
 
@@ -59,6 +97,10 @@ class StoreJob extends CoreRequest
 
     public function withValidator($validator)
     {
+        if ($this->boolean('save_as_draft')) {
+            return;
+        }
+
         $validator->after(function ($validator) {
             if (empty(trim((string) $this->company_new)) && empty($this->company)) {
                 $validator->errors()->add('company', __('app.company').' '.__('errors.fieldRequired'));

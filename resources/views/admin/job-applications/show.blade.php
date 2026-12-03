@@ -37,8 +37,13 @@
 
     // Resolve resume URL
     $currentResumeDocument = $application->documents->firstWhere('name', 'Resume');
-    $resumeUrl = $currentResumeDocument ? route('admin.job-applications.resume.view', $application->id).'?v='.($currentResumeDocument->updated_at?->timestamp ?? time()) : null;
-    if (!$resumeUrl && !empty($answers)) {
+    $resumeUrl = $currentResumeDocument ? tenant_route('admin.job-applications.resume.view', ['id' => $application->id, 'v' => $currentResumeDocument->updated_at?->timestamp ?? time()]) : null;
+    $resumeUrl = $registrationResumeUrl ?? $resumeUrl;
+    $registrationResumeMissing = $registrationResumeMissing ?? false;
+    if ($registrationResumeMissing) {
+        $resumeUrl = null;
+    }
+    if (!$resumeUrl && !$registrationResumeMissing && !empty($answers)) {
         foreach ($answers as $answer) {
             if (!empty($answer->file)) {
                 $resumeUrl = !empty($answer->file_url) ? $answer->file_url : asset_url_local_s3('documents/' . basename($answer->file));
@@ -172,8 +177,9 @@
 .ja-small-badge { font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px; }
 .ja-nav-loading { opacity:.5;pointer-events:none;transition:opacity .2s; }
 </style>
+@include('admin.job-applications.partials.candidate-profile-style')
 
-<div class="ja-two-col-wrap" data-ats-application-id="{{ $application->id }}" data-ats-sync-url="{{ route('admin.job-applications.show', $application->id) }}">
+<div class="ja-two-col-wrap ja-candidate-profile" data-ats-application-id="{{ $application->id }}" data-ats-sync-url="{{ route('admin.job-applications.show', $application->id) }}">
 
     {{-- ── HEADER ── --}}
     <div class="ja-header">
@@ -184,17 +190,27 @@
 
         <div class="ja-header-meta">
             <h2>{{ ucwords($application->full_name) }}</h2>
+            @if($application->job)
+                <p class="ja-header-job">{{ $application->job->title }}</p>
+            @endif
             <p>
                 @if($application->job)
-                    {{ $application->job->title }} · Applied {{ $application->created_at->timezone($global->timezone)->format('d M Y, h:i A') }}
+                    {{ implode(' · ', array_filter([$application->job->company?->company_name, $application->location?->location])) }}
+                    @if($application->job->company?->company_name || $application->location?->location)
+                        <span class="ja-header-meta-separator" aria-hidden="true">|</span>
+                    @endif
+                    {{ __('Applied') }} {{ $application->created_at->timezone($global->timezone)->format('M j, Y') }}
                 @else
                     @if($application->origin_label)
                         {{ $application->origin_label }} ·
                     @endif
                     Added {{ $application->created_at->timezone($global->timezone)->format('d M Y, h:i A') }}
                 @endif
-                @if($application->originUser)
-                    · Added by {{ $application->originUser->name }}
+                @if($application->candidate_origin !== 'registration' && $application->originUser)
+                    <span class="ja-origin-attribution">· Added by {{ $application->originUser->name }}</span>
+                @endif
+                @if($application->job_board_source_label)
+                    · {{ __('Source') }} {{ $application->job_board_source_label }}
                 @endif
             </p>
         </div>
@@ -221,11 +237,7 @@
         </button>
     </div>
 
-    <div class="ja-body">
-
-        {{-- ── LEFT: PDF ── --}}
-        <div class="ja-pdf-panel">
-            <div class="ja-pdf-toolbar ja-profile-toolbar">
+    <div class="ja-pdf-toolbar ja-profile-toolbar">
                 
 
                 <div class="ja-profile-tags">
@@ -247,7 +259,7 @@
            value="{{ $application->marketing_label }}"
            placeholder="Marketing label…"
            onchange="jaSaveMarketingLabel({{ $application->id }})"
-           style="display:{{ $application->is_marketing ? 'inline-block' : 'none' }};width:140px;padding:5px 9px;border-radius:8px;border:1px solid #E2DED8;font-size:12px;font-family:'Plus Jakarta Sans',sans-serif;">
+           style="display:{{ $application->is_marketing ? 'inline-block' : 'none' }};width:clamp(140px, 30vw, 280px);padding:5px 9px;border-radius:8px;border:1px solid #E2DED8;font-size:12px;font-family:'Plus Jakarta Sans',sans-serif;">
 </div>
 @endif
 
@@ -315,68 +327,85 @@ function jaSaveMarketingLabel(appId) {
 </script>
                     @if(count($answers) > 0)
                     <div class="ja-tab" data-tab="qa">
-                        <i class="fa fa-question-circle-o" style="font-size:11px"></i> @lang('modules.front.additionalDetails')
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i> @lang('modules.front.additionalDetails')
                     </div>
                     @endif
-                    <div class="ja-tab" data-tab="sms">
-                        <i class="fa fa-comments-o" style="font-size:11px"></i> SMS Conversation
-                    </div>
-                    <div class="ja-tab" data-tab="email-conversation" id="ja-email-tab-{{ $application->id }}">
-                        <i class="fa fa-envelope-o" style="font-size:11px"></i> Email Conversation
-                        <span id="ja-email-unread-{{ $application->id }}" class="ja-tab-badge" style="display:none">0</span>
-                    </div>
+                    <details class="ja-conversations">
+                        <summary class="ja-pdf-btn"><i class="fa-solid fa-comments" aria-hidden="true"></i> {{ __('Conversations') }} <i class="fa fa-angle-down" aria-hidden="true"></i></summary>
+                        <div class="ja-conversation-menu">
+                            <button type="button" class="ja-tab" data-tab="sms"><i class="fa-solid fa-comment-sms" aria-hidden="true"></i> {{ __('SMS conversation') }}</button>
+                            <button type="button" class="ja-tab" data-tab="email-conversation" id="ja-email-tab-{{ $application->id }}">
+                                <i class="fa-solid fa-envelope" aria-hidden="true"></i> {{ __('Email conversation') }}
+                                <span id="ja-email-unread-{{ $application->id }}" class="ja-tab-badge" style="display:none">0</span>
+                            </button>
+                        </div>
+                    </details>
                     <div class="ja-tab" data-tab="history">
-                        <i class="fa fa-history"></i> History
+                        <i class="fa fa-history" aria-hidden="true"></i> History
                     </div>
                     <div class="ja-tab" data-tab="client-reviews">
-                        <i class="fa fa-user-o"></i> Client Reviews
+                        <i class="fa-solid fa-star" aria-hidden="true"></i> Client Reviews
                         <span id="ja-client-review-unread" class="ja-tab-badge" style="display:none">0</span>
                     </div>
                       @if(!is_null($application->schedule))
                         <div class="ja-tab" data-tab="schedule">
-                            <i class="fa fa-calendar" stylfe="font-size:11px"></i> @lang('modules.interviewSchedule.scheduleDetail')
+                            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i> @lang('modules.interviewSchedule.scheduleDetail')
                         </div>
                     @endif
                 </div>
                 <div class="ja-profile-doc-actions">
                     <button type="button" class="ja-pdf-btn" onclick="jaShowJobDesc()">
-                        <i class="fa fa-file-text-o"></i> Job Description
+                        <i class="fa-solid fa-file-lines" aria-hidden="true"></i> Job Description
                     </button>
                     @include('admin.job-applications.partials.resume-update-control')
-                    @if($resumeUrl)
-                        <a href="{{ $resumeUrl }}" target="_blank" class="ja-pdf-btn ja-current-resume-link"><i class="fa fa-external-link"></i> View</a>
-                        <a href="{{ $resumeUrl }}" download class="ja-pdf-btn ja-current-resume-link"><i class="fa fa-download"></i> Download</a>
-                    @endif
                 </div>
+    </div>
+
+    <div class="ja-body">
+        <section class="ja-pdf-panel" aria-label="{{ __('Résumé') }}">
+            <div class="ja-pdf-toolbar ja-resume-toolbar">
+                <h3 class="ja-pdf-toolbar-label"><i class="fa fa-file-text-o" aria-hidden="true"></i> {{ __('Résumé') }}</h3>
+                    <div class="ja-pdf-toolbar-actions">
+                        @if($resumeUrl)
+                        <span id="ja-resume-pages" hidden></span>
+                        <div id="ja-resume-zoom" class="ja-resume-zoom" hidden>
+                            <button type="button" class="ja-pdf-btn" data-zoom-step="-10" aria-label="{{ __('Zoom out') }}">−</button>
+                            <output id="ja-resume-zoom-value">100%</output>
+                            <button type="button" class="ja-pdf-btn" data-zoom-step="10" aria-label="{{ __('Zoom in') }}">+</button>
+                        </div>
+                        <a href="{{ $resumeUrl }}" download class="ja-pdf-btn ja-current-resume-link" aria-label="{{ __('Download résumé') }}" title="{{ __('Download résumé') }}"><i class="fa fa-download" aria-hidden="true"></i></a>
+                        <a href="{{ $resumeUrl }}" target="_blank" rel="noopener" class="ja-pdf-btn ja-current-resume-link" aria-label="{{ __('Open résumé') }}" title="{{ __('Open résumé') }}"><i class="fa fa-expand" aria-hidden="true"></i></a>
+                        @endif
+                    </div>
             </div>
             @if($resumeUrl)
                 <div id="ja-pdf-container" style="flex:1;min-height:0;position:relative;overflow:hidden;background:#525659;">
                     <div id="ja-pdf-loading" class="ja-pdf-loading"><i class="fa fa-spinner fa-spin" style="font-size:22px;"></i><span>Loading CV...</span></div>
                     <div id="ja-pdf-error" style="display:none;position:absolute;inset:0;z-index:3;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#d1d5db;background:#525659;"><i class="fa fa-exclamation-triangle" style="font-size:28px"></i><span style="font-size:13px">Couldn't render this PDF.</span><button type="button" class="ja-pdf-btn ja-pdf-btn-primary" onclick="jaShowNativeApplicantPdf()">Show PDF</button></div>
                     <iframe id="ja-pdf-frame" class="ja-pdf-frame" title="Applicant CV" style="display:none"></iframe>
-                    <div id="ja-pdf-scroll" style="position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;display:none;padding:16px;scrollbar-width:auto;scrollbar-color:#111 #D1D5DB;">
-                        <div id="ja-pdf-pages" style="display:flex;flex-direction:column;align-items:center;gap:16px;"></div>
+                    <div id="ja-pdf-scroll" style="position:absolute;inset:0;overflow-y:auto;overflow-x:auto;display:none;">
+                        <div id="ja-pdf-pages" class="ja-resume-pages"></div>
                     </div>
                 </div>
             @else
                 <div class="ja-pdf-no-resume">
                     <i class="fa fa-file-pdf-o"></i>
-                    <p>No resume uploaded.</p>
+                    <p>{{ $registrationResumeMissing ? __('The uploaded résumé could not be found. Use Upload CV to replace it.') : __('No resume uploaded.') }}</p>
                 </div>
             @endif
-        </div>
+        </section>
 
         {{-- ── RIGHT: TABS ── --}}
         <div class="ja-right-panel">
             <div class="ja-tabs">
                 <div class="ja-tab active" data-tab="details">
-                    <i class="fa fa-user" style="font-size:11px"></i> @lang('app.details')
+                    <i class="fa-solid fa-user" aria-hidden="true"></i> @lang('app.details')
                 </div>
                 <div class="ja-tab" data-tab="notes">
-                    <i class="fa fa-sticky-note-o" style="font-size:11px"></i> @lang('modules.jobApplication.applicantNotes')
+                    <i class="fa-solid fa-note-sticky" aria-hidden="true"></i> @lang('modules.jobApplication.applicantNotes')
                 </div>
                 <div class="ja-tab" data-tab="client-notes">
-                    <i class="fa fa-building" style="font-size:11px"></i> Client Notes
+                    <i class="fa-solid fa-building" aria-hidden="true"></i> Client Notes
                 </div>
             </div>
 
@@ -535,7 +564,7 @@ function jaSaveMarketingLabel(appId) {
                 {{-- ── DETAILS TAB ── --}}
                 <div id="ja-tab-details" class="ja-tab-pane">
                     {{-- Quick actions --}}
-                    <div class="ja-card">
+                    <div class="ja-card ja-quick-actions">
                         <div class="ja-action-btns">
                             @if($user->cans('add_schedule') && is_null($application->schedule))
                             @php
@@ -556,12 +585,12 @@ function jaSaveMarketingLabel(appId) {
                             @endif
                             @if($user->cans('view_job_applications') && $user->cans('edit_job_applications'))
                             <button type="button" onclick="ccOpen('email', [{type: 'application', id: {{ (int) $application->id }}}])" class="ja-btn ja-btn-blue">
-                                <i class="fa fa-envelope-o"></i> Send Email
+                                <i class="fa-solid fa-envelope" aria-hidden="true"></i><span class="sr-only">Send email</span>
                             </button>
                             @endif
                             @if($user->cans('edit_job_applications') && $application->phone)
                             <button type="button" onclick="jaOpenSmsModal({{ $application->id }})" class="ja-btn ja-btn-blue">
-                                <i class="fa fa-commenting-o"></i> Send SMS
+                                <i class="fa-solid fa-comment-sms" aria-hidden="true"></i><span class="sr-only">Send SMS</span>
                             </button>
                             <button type="button" onclick="jaOpenCallModal({{ $application->id }})" class="ja-btn ja-btn-blue" aria-label="Call candidate" title="Call candidate">
                                 <i class="fa fa-phone" aria-hidden="true"></i>
@@ -569,7 +598,7 @@ function jaSaveMarketingLabel(appId) {
                             @endif
                             @if(auth()->user()->hasRole('admin'))
                             <button type="button" onclick="deleteApplication({{ $application->id }})" class="ja-btn ja-btn-red">
-                                <i class="fa fa-trash-o"></i> @lang('app.delete')
+                                <i class="fa-solid fa-trash-can" aria-hidden="true"></i><span class="sr-only">Delete</span>
                             </button>
                             @endif
                         </div>
@@ -635,24 +664,17 @@ function jaSaveMarketingLabel(appId) {
                         </div>
                         @endif
 
-                        @if($user->cans('edit_job_applications'))
-                        <button type="button" class="ja-btn ja-btn-blue" style="width:100%;margin:0 0 14px" data-client-review-open aria-haspopup="dialog" aria-controls="ja-client-review-modal">
-                            <i class="fa fa-share-square-o"></i> Send profile to client
-                        </button>
-                        @endif
-
                         {{-- Stage mover --}}
                         @if($user->cans('edit_job_applications'))
-                        <div style="margin-bottom:14px">
-                            <div class="ja-card-title" style="margin-bottom:8px">
-                                <i class="fa fa-exchange" style="font-size:11px"></i> Move to Stage
-                            </div>
+                        <div class="ja-stage-section">
                             <div class="ja-stage-row">
+                                <label for="stage-mover-select-{{ $application->id }}">{{ __('Move to stage') }}</label>
                                 <span class="ja-current-badge" style="background: {{ $currentStatus?->color ?? '#6B7280' }};">
                                     <i class="fa fa-check" style="font-size:9px"></i>
                                     {{ ucwords(str_replace('_', ' ', $currentStatus?->status ?? '')) }}
                                 </span>
                                 <i class="fa fa-long-arrow-right" style="color:#B0B8C4;font-size:14px;flex-shrink:0"></i>
+                                <div class="ja-stage-picker">
                                 <select class="ja-stage-select" id="stage-mover-select-{{ $application->id }}"
                                     onchange="jaMoveFromDetail({{ $application->id }}, this.value, this.options[this.selectedIndex].text, {{ $currentStatusId }})">
                                     <option value="">Select stage…</option>
@@ -665,6 +687,7 @@ function jaSaveMarketingLabel(appId) {
                                         <option value="__add_stage__">+ Add new stage…</option>
                                     @endif
                                 </select>
+                                </div>
                             </div>
                             @if($application->job_id && $user->cans('edit_jobs'))
                             <form id="ja-stage-form-{{ $application->id }}" style="display:none;margin-top:12px;padding:12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px" onsubmit="event.preventDefault();jaSaveProfileStage({{ $application->id }});">
@@ -682,12 +705,20 @@ function jaSaveMarketingLabel(appId) {
                             @endif
                         </div>
                         @endif
+                        <div class="ja-client-actions">
+                            @if($user->cans('edit_job_applications'))
+                                <button type="button" class="ja-btn ja-btn-blue" data-client-review-open aria-haspopup="dialog" aria-controls="ja-client-review-modal">
+                                    <i class="fa fa-paper-plane-o" aria-hidden="true"></i> {{ __('Submit to client') }}
+                                </button>
+                            @endif
+                            @include('admin.job-applications.partials.document-sign-control', ['documentSignLabel' => __('Request signature')])
+                        </div>
                     </div>
 
                     {{-- ── PERSONAL INFO CARD ── --}}
                     <div class="ja-card" id="ja-info-card-{{ $application->id }}">
                         <div class="ja-card-title" style="justify-content:space-between;">
-                            <span><i class="fa fa-user" style="font-size:11px"></i> @lang('Personal Information')</span>
+                            <span>{{ __('Personal information') }}</span>
                             @if($user->cans('edit_job_applications'))
                             <button type="button" onclick="jaToggleInfoEdit({{ $application->id }})"
                                     id="ja-info-edit-btn-{{ $application->id }}"
@@ -864,7 +895,7 @@ function jaSaveMarketingLabel(appId) {
                     {{-- Skills --}}
                     @if ($user->cans('edit_job_applications'))
                     <div class="ja-card" id="skills-container">
-                        <div class="ja-card-title"><i class="fa fa-star" style="font-size:11px"></i> @lang('modules.jobApplication.skills')</div>
+                        <div class="ja-card-title">@lang('modules.jobApplication.skills')</div>
                         <div class="mb-3">
                             <select name="skills[]" id="skills" class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm select2" multiple>
                                 @forelse ($skills as $skill)
@@ -1234,7 +1265,21 @@ window.jaUnloadPdf();
     var pages = document.getElementById('ja-pdf-pages');
     var error = document.getElementById('ja-pdf-error');
     var frame = document.getElementById('ja-pdf-frame');
-    if (!container || !pages || !window.pdfjsLib) return;
+    if (!container || !pages) return;
+    var panel = container.closest('.ja-pdf-panel');
+    var expand = panel.querySelector('.ja-current-resume-link[target="_blank"]');
+    if (panel.requestFullscreen && document.fullscreenEnabled) {
+        expand.setAttribute('aria-label', @json(__('Toggle résumé fullscreen')));
+        expand.title = @json(__('Toggle résumé fullscreen'));
+        expand.addEventListener('click', function (event) {
+            event.preventDefault();
+            if (document.fullscreenElement === panel) {
+                document.exitFullscreen().catch(function () {});
+            } else {
+                panel.requestFullscreen().catch(function () {});
+            }
+        });
+    }
     var started = false;
 
     window.jaShowNativeApplicantPdf = function () {
@@ -1247,7 +1292,17 @@ window.jaUnloadPdf();
         if (!frame.src || frame.src === 'about:blank') frame.src = @json($resumeUrl) + '#view=FitH';
     };
 
+    if (!window.pdfjsLib) {
+        window.jaShowNativeApplicantPdf();
+        return;
+    }
+
+    function isCurrentPdf() {
+        return document.getElementById('ja-pdf-container') === container && !container.dataset.resumeReplaced;
+    }
+
     var loadPdf = function () {
+        var pdf;
         pdfjsLib.getDocument({
             url: @json($resumeUrl),
             withCredentials: true,
@@ -1255,14 +1310,15 @@ window.jaUnloadPdf();
             // renderer while a recruiter is browsing profiles.
             maxImageSize: 4096 * 4096,
             stopAtErrors: true
-        }).promise.then(function(pdf) {
-            if (document.getElementById('ja-pdf-container') !== container) { pdf.destroy(); return; }
+        }).promise.then(function(documentPdf) {
+            if (!isCurrentPdf()) { documentPdf.destroy(); return; }
+            pdf = documentPdf;
             window._jaPdfDoc = pdf;
             return pdf.getPage(1);
         }).then(function(page) {
-            if (!page || document.getElementById('ja-pdf-container') !== container) return;
+            if (!page || !isCurrentPdf()) return;
             var base = page.getViewport({scale:1});
-            var scale = Math.max(.7, Math.min(1.15, (container.clientWidth - 32) / base.width));
+            var scale = Math.max(.25, Math.min(1.6, (container.clientWidth - 48) / base.width));
             var pageHeight = Math.ceil(base.height * scale);
             var pageWidth = Math.ceil(base.width * scale);
 
@@ -1281,7 +1337,7 @@ window.jaUnloadPdf();
             var renderingPage = false;
             var pendingPages = [];
             var renderPage = function (holder) {
-                if (holder.dataset.rendered || holder.dataset.rendering || document.getElementById('ja-pdf-container') !== container) return;
+                if (holder.dataset.rendered || holder.dataset.rendering || !isCurrentPdf()) return;
                 if (renderingPage) {
                     if (pendingPages.indexOf(holder) === -1) pendingPages.push(holder);
                     return;
@@ -1290,7 +1346,7 @@ window.jaUnloadPdf();
                 holder.dataset.rendering = '1';
                 var pageNumber = Number(holder.dataset.page);
                 pdf.getPage(pageNumber).then(function (pdfPage) {
-                    if (document.getElementById('ja-pdf-container') !== container) return;
+                    if (!isCurrentPdf()) return;
                     var viewport = pdfPage.getViewport({scale:scale});
                     var canvas = document.createElement('canvas');
                     canvas.width = Math.floor(viewport.width);
@@ -1318,6 +1374,31 @@ window.jaUnloadPdf();
 
             if (loading) loading.style.display = 'none';
             scroll.style.display = 'block';
+            var pageCount = document.getElementById('ja-resume-pages');
+            var zoomControls = document.getElementById('ja-resume-zoom');
+            var zoomValue = document.getElementById('ja-resume-zoom-value');
+            var zoom = 100;
+
+            function updatePageCount() {
+                var top = scroll.getBoundingClientRect().top + 24;
+                var current = Array.from(pages.children).find(function (holder) {
+                    return holder.getBoundingClientRect().bottom > top;
+                });
+                pageCount.textContent = (current ? current.dataset.page : pdf.numPages) + ' / ' + pdf.numPages;
+            }
+
+            scroll.addEventListener('scroll', updatePageCount, {passive: true});
+            pageCount.hidden = false;
+            updatePageCount();
+            zoomControls.hidden = false;
+            zoomControls.addEventListener('click', function (event) {
+                var button = event.target.closest('[data-zoom-step]');
+                if (!button) return;
+                zoom = Math.min(200, Math.max(50, zoom + Number(button.dataset.zoomStep)));
+                pages.style.zoom = zoom / 100;
+                zoomValue.textContent = zoom + '%';
+                updatePageCount();
+            });
             window._jaPdfObserver = new IntersectionObserver(function (entries) {
                 entries.forEach(function (entry) {
                     if (entry.isIntersecting) renderPage(entry.target);
@@ -1325,7 +1406,17 @@ window.jaUnloadPdf();
             }, { root: scroll, rootMargin: '400px 0px' });
             Array.prototype.forEach.call(pages.children, function (holder) { window._jaPdfObserver.observe(holder); });
             renderPage(pages.firstElementChild);
-        }).catch(function() {
+        }).catch(function (failure) {
+            if (!isCurrentPdf()) return;
+            if (failure?.status === 404 || failure?.name === 'MissingPDFException') {
+                if (loading) loading.style.display = 'none';
+                if (error) {
+                    error.querySelector('span').textContent = 'The résumé file could not be found.';
+                    error.querySelector('button').hidden = true;
+                    error.style.display = 'flex';
+                }
+                return;
+            }
             // Some protected or external file URLs cannot be fetched by
             // PDF.js. Let the browser's PDF viewer handle those files.
             window.jaShowNativeApplicantPdf();
@@ -1347,6 +1438,7 @@ window.jaUnloadPdf();
 document.querySelectorAll('.ja-tab').forEach(function(tab) {
     tab.addEventListener('click', function() {
         var target = this.dataset.tab;
+        this.closest('.ja-conversations')?.removeAttribute('open');
         document.querySelectorAll('.ja-tab').forEach(function(t) { t.classList.remove('active'); });
         document.querySelectorAll('.ja-tab-pane').forEach(function(p) { p.style.display = 'none'; });
         this.classList.add('active');
@@ -1492,6 +1584,7 @@ function jaSaveProfileStage(appId) {
             option.textContent = stage.label;
             option.setAttribute('data-color', stage.color);
             select.value = '';
+            $(select).trigger('change.select2');
             form.reset();
             form.style.display = 'none';
             showMessage('Stage added. Select it above to move this candidate.', false);
@@ -1513,7 +1606,10 @@ function jaSaveProfileStage(appId) {
 function jaMoveFromDetail(appId, toStatusId, toStatusLabel, currentStatusId) {
     if (toStatusId === '__add_stage__') {
         var select = document.getElementById('stage-mover-select-' + appId);
-        if (select) select.value = '';
+        if (select) {
+            select.value = '';
+            $(select).trigger('change.select2');
+        }
         jaToggleProfileStage(appId, true);
         return;
     }
@@ -1547,6 +1643,7 @@ function jaMoveFromDetail(appId, toStatusId, toStatusLabel, currentStatusId) {
                     Array.prototype.slice.call(select.options).forEach(function (stage) {
                         if (stage.value === String(toStatusId)) stage.remove();
                     });
+                    $(select).trigger('change.select2');
                 }
                 if (typeof table !== 'undefined') table.draw(false);
                 if (typeof jaLoadTabCounts === 'function') jaLoadTabCounts();
@@ -1560,9 +1657,9 @@ function jaMoveFromDetail(appId, toStatusId, toStatusLabel, currentStatusId) {
 // the select element, so it must be explicitly destroyed before a swap.
 window.jaDisposeApplicantProfile = function () {
     if (typeof window.jaUnloadPdf === 'function') window.jaUnloadPdf();
-    var $skills = $('#right-sidebar-content #skills');
-    if ($skills.length && $.fn.select2 && $skills.data('select2')) {
-        $skills.select2('destroy');
+    var $selects = $('#right-sidebar-content').find('#skills, .ja-stage-picker select');
+    if ($.fn.select2) {
+        $selects.filter('.select2-hidden-accessible').select2('destroy');
     }
 };
 
@@ -1572,6 +1669,28 @@ window.jaRenderApplicantProfile = function (html) {
 };
 
 var $profileSkills = $('#right-sidebar-content #skills');
+var $profileStage = $('#right-sidebar-content .ja-stage-picker select');
+if ($profileStage.length && $.fn.select2) {
+    $profileStage.select2({
+        width: '100%',
+        placeholder: $profileStage.find('option[value=""]').text(),
+        minimumResultsForSearch: 8,
+        dropdownParent: $('#right-sidebar'),
+        dropdownCssClass: 'ja-stage-options',
+        templateResult: function (stage) {
+            if (!stage.id) return stage.text;
+            var row = $('<span>', {class: 'ja-stage-option'});
+            if (stage.id === '__add_stage__') {
+                row.addClass('ja-stage-option-add');
+                row.text(stage.text.replace(/^\+\s*/, '')).prepend($('<i>', {class: 'fa-solid fa-plus', 'aria-hidden': 'true'}));
+            } else {
+                var color = stage.element?.dataset.color || '#64748b';
+                row.text(stage.text).prepend($('<span>', {class: 'ja-stage-option-dot', 'aria-hidden': 'true'}).css('background-color', color));
+            }
+            return row;
+        }
+    });
+}
 if ($profileSkills.length && $.fn.select2) {
     if ($profileSkills.data('select2')) $profileSkills.select2('destroy');
     $profileSkills.select2({

@@ -88,22 +88,6 @@
         #myTable {
             table-layout: fixed;
         }
-        #myTable th:nth-child(1),
-        #myTable td:nth-child(1) { width: 6% !important; }
-        #myTable th:nth-child(2),
-        #myTable td:nth-child(2) { width: 29% !important; }
-        #myTable th:nth-child(3),
-        #myTable td:nth-child(3) { width: 19% !important; }
-        #myTable th:nth-child(4),
-        #myTable td:nth-child(4) { width: 18% !important; }
-        #myTable th:nth-child(5),
-        #myTable td:nth-child(5) {
-            width: 12% !important;
-            white-space: nowrap;
-        }
-        #myTable th:nth-child(6),
-        #myTable td:nth-child(6) { width: 16% !important; }
-
         .ja-row-actions { display: flex; gap: 5px; justify-content: flex-end; align-items: center; }
         .ja-act-btn {
             display: inline-flex;
@@ -225,146 +209,101 @@
             border-bottom-color: #2563eb !important;
             box-shadow: inset 3px 0 0 #2563eb;
         }
-        #ja-stage-tabs-draggable { display: contents; }
+        #ja-stage-tabs-draggable { display: flex; }
     </style>
+    @include('admin.job-applications.partials.application-list-style')
 @endpush
-
-@if(in_array("add_job_applications", $userPermissions))
-@section('create-button')
-    <a href="{{ route('admin.job-applications.create') }}" class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#1d4ed8] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-        @lang('app.createNew')
-    </a>
-@endsection
-@endif
 
 @section('content')
 @include('admin.partials.candidate-communications')
-<div class="ja-board-scope -mx-4 -mt-2 flex min-h-[calc(100dvh-9.5rem)] flex-col bg-[#EEF0F5] sm:-mx-6">
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 sm:px-6">
-
-        {{-- ── Top toolbar ── --}}
-        <div class="mb-0 flex flex-shrink-0 flex-wrap items-center gap-2.5">
-            {{-- View toggle --}}
-            <div class="inline-flex gap-0.5 rounded-[10px] bg-[#F1F3F7] p-0.5">
-                <span class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#1A1E2E] shadow-[0_1px_4px_rgba(0,0,0,0.08)]">
-                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-                    @lang('app.tableView')
-                </span>
-            </div>
-
-            {{-- Export --}}
-            <button type="button" onclick="exportJobApplication()" class="inline-flex items-center gap-1.5 rounded-[9px] border-[1.5px] border-[#E2DED8] bg-white px-3.5 py-[7px] text-[12.5px] font-semibold text-[#5A6478] transition hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]">
-                <i class="fa fa-upload"></i>
-                @lang('menu.export')
-            </button>
-        </div>
-
-        {{-- ── Filter bar (collapsible) ── --}}
-        <div id="ja-table-filter-bar" class="border-b border-[#E8E6E1] bg-white mt-3">
-            <div class="px-5 sm:px-6">
-                <div class="flex items-center justify-between gap-2 pb-3 pt-0.5">
-                    <h4 class="text-[13px] font-bold text-[#1A1E2E]">@lang('app.filterBy')</h4>
-                   
-                </div>
-                <form id="filter-form" class="flex flex-wrap items-end gap-3.5 pb-3">
-
-                    <div class="flex min-w-[160px] flex-1 flex-col gap-1 sm:max-w-[220px]">
-                        <label class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8892A0]">@lang('app.status')</label>
-                        <select class="select2 w-full" name="status" id="status">
-                            <option value="all">@lang('modules.jobApplication.allStatus')</option>
-                            @forelse($boardColumns as $col)
-                                <option value="{{ $col->id }}">{{ ucfirst($col->status) }}</option>
-                            @empty
-                            @endforelse
-                        </select>
-                    </div>
-
-                    <div class="flex min-w-[160px] flex-1 flex-col gap-1 sm:max-w-[220px]">
-                        <label class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8892A0]">@lang('app.company')</label>
-                        <select class="select2 w-full" name="company" id="company">
-                            <option value="all">@lang('modules.jobApplication.allCompany')</option>
-                            @forelse($companies as $company)
-                                <option title="{{ ucfirst($company->company_name) }}" value="{{ $company->id }}">{{ ucfirst($company->company_name) }}</option>
-                            @empty
-                            @endforelse
-                        </select>
-                    </div>
-                    <div class="flex min-w-[160px] flex-1 flex-col gap-1 sm:max-w-[220px]">
-                        <label class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8892A0]">@lang('menu.locations')</label>
-                        <select class="select2 w-full" name="location" id="location">
-                            <option value="all">@lang('modules.jobApplication.allLocation')</option>
-                            @forelse($locations as $location)
-                                <option value="{{ $location->id }}">{{ ucfirst($location->location) }}</option>
-                            @empty
-                            @endforelse
-                        </select>
-                    </div>
-                    <div class="flex min-w-[160px] flex-1 flex-col gap-1 sm:max-w-[220px]">
-                        <label class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8892A0]">@lang('menu.jobs')</label>
-                        <select class="select2 w-full" name="jobs" id="jobs">
-                            <option value="all">@lang('modules.jobApplication.allJobs')</option>
-                            @forelse($jobs as $job)
-                                <option title="{{ ucfirst($job->title) }}" value="{{ $job->id }}">{{ ucfirst($job->title) }}</option>
-                            @empty
-                            @endforelse
-                        </select>
-                    </div>
-
-                   
-
-                    <div class="flex min-w-[160px] flex-1 flex-col gap-1 sm:max-w-[240px]">
-                        <label class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8892A0]">@lang('modules.jobApplication.allQuestion')</label>
-                        <select class="select2 w-full" name="question" id="questions">
-                            <option value="all">@lang('modules.jobApplication.allQuestion')</option>
-                            @forelse($questions as $question)
-                                <option value="{{ $question->id }}">{{ ucfirst($question->question) }}</option>
-                            @empty
-                            @endforelse
-                        </select>
-                    </div>
-
-                    <div class="hidden flex min-w-[160px] flex-1 flex-col gap-1 sm:max-w-[220px]" id="question_value">
-                        <label class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8892A0]">@lang('app.filterBy')</label>
-                        <input type="text" class="form-control rounded-[10px] border-[1.5px] border-[#E2DED8] bg-[#F8F7F4] text-[13px]" name="question_value" id="question-value" placeholder="">
-                    </div>
-
-                    <div class="flex w-full flex-wrap items-center gap-2.5 pt-1">
-                        <button type="button" id="reset-filters" class="inline-flex items-center gap-2 rounded-[9px] border-[1.5px] border-[#E2DED8] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#8892A0] transition hover:border-[#EF4444] hover:text-[#EF4444] focus:outline-none">
-                            <i class="fa fa-refresh"></i> @lang('app.reset')
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {{-- ── Stage tabs ── --}}
-        <div class="flex bg-white border-b border-[#E8E6E1] overflow-x-auto mt-3 rounded-t-[12px]" id="ja-stage-tabs-row">
-
-            {{-- All Applicants tab --}}
+<div class="ja-board-scope ja-applications">
+    <div class="ja-list-layout">
+        <div class="ja-app-toolbar">
             <button
-                class="ja-stage-tab active"
-                id="ja-tab-all"
+                class="ja-stage-tab"
+                id="ja-tab-all" type="button"
                 data-stage-id="all"
                 onclick="jaStageTabAll()"
                 style="--tab-color:#2563eb;">
-                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>
-                All Applicants
+                {{ __('All applicants') }}
                 <span class="ja-stage-badge" id="ja-tab-count-all">0</span>
             </button>
 
-            <span id="ja-stage-tabs-draggable">
-            {{-- pipeline stage tabs injected here by JS when a job is selected --}}
-            </span>
+            @if(in_array("add_job_applications", $userPermissions))
+                <a href="{{ route('admin.job-applications.create') }}" class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#1d4ed8] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                    {{ __('New applicant') }}
+                </a>
+            @endif
 
-            {{-- Knockouts tab --}}
             <div class="ja-ko-tab flex items-center">
-                <button class="ja-stage-tab" id="ja-ko-tab-btn" onclick="jaKOTab()">
-                    <i class="fa fa-user-times"></i>
-                    Knockouts
+                <button class="ja-stage-tab" id="ja-ko-tab-btn" type="button" onclick="jaKOTab()">
+                    {{ __('Knockouts') }}
                     <span class="ja-stage-badge" id="ja-ko-tab-count">0</span>
                 </button>
             </div>
+
+            <div class="ja-app-search">
+                <i class="fa fa-search" aria-hidden="true"></i>
+                <input type="search" id="ja-applicant-search" aria-label="{{ __('Search applicants') }}"
+                    placeholder="{{ __('Search applicants') }}" autocomplete="off">
+            </div>
+        </div>
+        <div id="ja-table-filter-bar" class="ja-filters">
+            <form id="filter-form" class="ja-filter-form">
+
+                <div class="ja-filter-field">
+                    <select class="select2 w-full" name="status" id="status" aria-label="{{ __('Status') }}">
+                        <option value="all">{{ __('Status') }}</option>
+                        @forelse($boardColumns as $col)
+                            <option value="{{ $col->id }}">{{ ucfirst($col->status) }}</option>
+                        @empty
+                        @endforelse
+                    </select>
+                </div>
+
+                <div class="ja-filter-field">
+                    <select class="select2 w-full" name="company" id="company" aria-label="{{ __('Company') }}">
+                        <option value="all">{{ __('Company') }}</option>
+                        @forelse($companies as $company)
+                            <option title="{{ ucfirst($company->company_name) }}" value="{{ $company->id }}">{{ ucfirst($company->company_name) }}</option>
+                        @empty
+                        @endforelse
+                    </select>
+                </div>
+                <div class="ja-filter-field">
+                    <select class="select2 w-full" name="location" id="location" aria-label="{{ __('Location') }}">
+                        <option value="all">{{ __('Location') }}</option>
+                        @forelse($locations as $location)
+                            <option value="{{ $location->id }}">{{ ucfirst($location->location) }}</option>
+                        @empty
+                        @endforelse
+                    </select>
+                </div>
+                <div class="ja-filter-field">
+                    <select class="select2 w-full" name="jobs" id="jobs" aria-label="{{ __('Job') }}">
+                        <option value="all">{{ __('Job') }}</option>
+                        @forelse($jobs as $job)
+                            <option title="{{ ucfirst($job->title) }}" value="{{ $job->id }}"
+                                data-company-id="{{ $job->company_id }}"
+                                data-location-ids="{{ $job->jobLocation->pluck('id')->sort()->implode(',') ?: $job->location_id }}">
+                                {{ ucfirst($job->title) }}
+                            </option>
+                        @empty
+                        @endforelse
+                    </select>
+                </div>
+
+                <button type="button" id="reset-filters"
+                    class="inline-flex h-[38px] shrink-0 items-center gap-2 rounded-[10px] border-[1.5px] border-[#E2DED8] bg-white px-4 text-[13px] font-semibold text-[#5A6478] transition hover:border-[#2563EB] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-blue-500"
+                    style="height: 38px">
+                    <i class="fa fa-refresh" aria-hidden="true"></i> @lang('app.reset')
+                </button>
+            </form>
+        </div>
+
+        <div id="ja-stage-tabs-row" class="ja-pipeline-tabs">
+            <div id="ja-stage-tabs-draggable"></div>
         </div>
 
         {{-- KO banner --}}
@@ -374,16 +313,16 @@
         </div>
 
         {{-- ── Table ── --}}
-        <div class="jc-table-card table-wrapper ra-dt-wrap w-full overflow-hidden rounded-b-[12px] border border-t-0 border-[#E8E6E1] bg-white shadow-sm">
+        <div class="ja-results ra-dt-wrap">
             <table id="myTable" class="jc-cat-table display w-full" style="width:100%">
              <thead>
                 <tr>
                     <th style="width:40px;"><div class="ja-chk" id="ja-chk-all" onclick="jaToggleAll()" title="Select all"></div></th>
                     <th>@lang('modules.jobApplication.applicantName')</th>
-                    <th>@lang('menu.jobs')</th>
-                    <th>@lang('menu.locations')</th>
+                    <th>{{ __('Job') }}</th>
+                    <th>{{ __('Location') }}</th>
                     <th>@lang('app.status')</th>
-                    <th class="jc-th-right" style="padding-right:16px;">@lang('app.action')</th>
+                    <th class="jc-th-right" style="padding-right:16px;">{{ __('Actions') }}</th>
                     <th style="display:none;"></th>  {{-- hidden created_at column --}}
                 </tr>
                 </thead>
@@ -453,6 +392,14 @@
     var jaSelectedIds    = new Set();
     window.ccSelection = function () { return Array.from(jaSelectedIds).map(function(id) { return {type:'application', id:Number(id)}; }); };
     var table;
+    var searchTimer;
+    $('#ja-applicant-search').on('input', function () {
+        var value = this.value;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+            if (table && table.search() !== value) table.search(value).draw();
+        }, 250);
+    });
     var jaFilterStorageKey = 'job-application-filters-v1-{{ auth()->id() }}';
 
     function jaReadSavedFilters() {
@@ -467,8 +414,6 @@
                 company: $('#company').val() || 'all',
                 location: $('#location').val() || 'all',
                 jobs: $('#jobs').val() || 'all',
-                questions: $('#questions').val() || 'all',
-                question_value: $('#question-value').val() || '',
                 knockout: !!jaShowKO
             }));
         } catch (e) {}
@@ -716,7 +661,7 @@
 
     function jaToggleDrop(id, btnEl) {
         document.querySelectorAll('.ja-move-drop').forEach(function(el) {
-            if (el.id !== id) el.style.display = 'none';
+            if (el.id !== id) jaCloseDrop(el.id);
         });
         var el = document.getElementById(id);
         if (!el) return;
@@ -750,26 +695,39 @@
             el.style.display = 'block';
 
             if (btnEl) {
+                btnEl.setAttribute('aria-expanded', 'true');
                 var rect = btnEl.getBoundingClientRect();
-                el.style.top   = (rect.bottom + 4) + 'px';
-                el.style.left  = Math.max(0, rect.right - 160) + 'px';
+                var below = rect.bottom + el.offsetHeight + 4 <= window.innerHeight;
+                el.style.top  = Math.max(4, below ? rect.bottom + 4 : rect.top - el.offsetHeight - 4) + 'px';
+                el.style.left = Math.max(4, rect.right - el.offsetWidth) + 'px';
                 el.style.right = 'auto';
             }
         } else {
-            el.style.display = 'none';
+            jaCloseDrop(id);
         }
     }
 
     function jaCloseDrop(id) {
         var el = document.getElementById(id);
-        if (el) el.style.display = 'none';
+        if (el) {
+            el.style.display = 'none';
+            el.previousElementSibling.setAttribute('aria-expanded', 'false');
+        }
     }
 
+    $('#myTable').on('click', '.ja-move-wrap > button', function () {
+        jaToggleDrop(this.getAttribute('aria-controls'), this);
+    });
     document.addEventListener('click', function(e) {
         if (!e.target.closest('.ja-move-wrap')) {
-            document.querySelectorAll('.ja-move-drop').forEach(function(el) {
-                el.style.display = 'none';
-            });
+            document.querySelectorAll('.ja-move-drop').forEach(function(el) { jaCloseDrop(el.id); });
+        }
+    });
+    $('#myTable').on('keydown', '.ja-move-wrap', function (event) {
+        var trigger = this.querySelector('button');
+        if (event.key === 'Escape' && trigger.getAttribute('aria-expanded') === 'true') {
+            jaCloseDrop(trigger.getAttribute('aria-controls'));
+            trigger.focus();
         }
     });
 
@@ -801,10 +759,7 @@
         var company        = $('#company').val()        || 'all';
         var jobs           = $('#jobs').val()           || 'all';
         var location       = $('#location').val()       || 'all';
-        var questions      = $('#questions').val()      || 'all';
-        var question_value = $('#question-value').val() || '';
 
-        console.log('jaLoadTabCounts sending:', { company, jobs, location, questions, question_value });
 
         $.ajax({
             url: '{{ route("admin.job-applications.stage-counts") }}',
@@ -813,8 +768,6 @@
                 company:        company,
                 jobs:           jobs,
                 location:       location,
-                questions:      questions,
-                question_value: question_value
             },
             success: function(res) {
                 console.log('stage-counts response:', res);
@@ -849,10 +802,8 @@
     function tableLoad(type) {
         var status         = $('#status').val();
         var jobs           = $('#jobs').val();
-        var questions      = $('#questions').val();
         var location       = $('#location').val();
         var company        = $('#company').val();
-        var question_value = $('#question-value').val();
         var knockout       = jaShowKO ? 1 : 0;
 
         // Destroy existing instance cleanly
@@ -865,10 +816,10 @@
         '<thead><tr>' +
             '<th style="width:40px;"><div class="ja-chk" id="ja-chk-all" onclick="jaToggleAll()" title="Select all"></div></th>' +
             '<th>{{ __("modules.jobApplication.applicantName") }}</th>' +
-            '<th>{{ __("menu.jobs") }}</th>' +
-            '<th>{{ __("menu.locations") }}</th>' +
+            '<th>{{ __("Job") }}</th>' +
+            '<th>{{ __("Location") }}</th>' +
             '<th>{{ __("app.status") }}</th>' +
-            '<th style="padding-right:16px;">{{ __("app.action") }}</th>' +
+            '<th style="padding-right:16px;">{{ __("Actions") }}</th>' +
             '<th style="display:none;"></th>' +
         '</tr></thead>' +
         '<tbody></tbody>'
@@ -887,16 +838,22 @@
                     status_name:    jaStatusNameFilter,
                     location:       location,
                     jobs:           jobs,
-                    questions:      questions,
-                    question_value: question_value,
                     company:        company,
                     knockout:       knockout
                 });
             }
         },
-        language: languageOptions(),
+        language: $.extend(true, languageOptions(), {
+            lengthMenu: @json(__('Rows per page')) + ' _MENU_',
+            paginate: {previous: '‹', next: '›'},
+            aria: {paginate: {previous: @json(__('Previous page')), next: @json(__('Next page'))}}
+        }),
         stripeClasses: [],
-        dom: '<"jc-table-toolbar"lf>rt<"jc-table-toolbar jc-table-toolbar--footer"ip>',
+        search: {search: $('#ja-applicant-search').val() || ''},
+        dom: '<"ja-table-overflow"rt><"ja-table-footer"lip>',
+        infoCallback: function (settings, start, end, max, total) {
+            return total ? start + '–' + end + ' ' + @json(__('of')) + ' ' + total : @json(__('0 results'));
+        },
         drawCallback: function() {
             if (typeof $.fn.tooltip === 'function') {
                 $('[data-toggle="tooltip"]').tooltip();
@@ -916,9 +873,9 @@
                     return '<div class="ja-chk ja-row-chk" data-id="' + row.id + '" onclick="jaToggleRow(' + row.id + ', this)"></div>';
                 }
             },
-            { data: 'full_name',   name: 'full_name',  width: '29%' },
-            { data: 'title',       name: 'job_id',     width: '19%' },
-            { data: 'location_id', name: 'location_id', width: '18%' },
+            { data: 'full_name',   name: 'full_name',  width: '27%' },
+            { data: 'title',       name: 'job_id',     width: '33%' },
+            { data: 'location_id', name: 'location_id', width: '15%' },
             {
                 data: 'status',
                 name: 'status_id',
@@ -932,7 +889,7 @@
                     return data;
                 }
             },
-            { data: 'action',     name: 'action',     width: '16%', searchable: false, className: 'jc-td-right' },
+            { data: 'action',     name: 'action',     width: '100px', searchable: false, className: 'jc-td-right' },
             { data: 'created_at', name: 'created_at',  visible: false, searchable: false, orderable: true, defaultContent: '' }
         ]
     });
@@ -944,7 +901,6 @@
         if (($('#company').val()   || 'all') !== 'all') n++;
         if (($('#jobs').val()      || 'all') !== 'all') n++;
         if (($('#location').val()  || 'all') !== 'all') n++;
-        if (($('#questions').val() || 'all') !== 'all') n++;
         var $b = $('#ja-table-filter-active-count');
         $b.text(n).toggleClass('show', n > 0);
     }
@@ -956,18 +912,7 @@
         $('#toggle-filter').toggleClass('ja-filter-btn-active', $bar.hasClass('ja-filter-open'));
     });
 
-    // ── Question value toggle ────────────────────────────────────
-    $('#question_value').addClass('hidden');
-    $('#questions').on('change', function() {
-        if ($(this).val() === 'all') {
-            $('#question_value').addClass('hidden');
-            $('#question-value').val('');
-        } else {
-            $('#question_value').removeClass('hidden');
-        }
-    });
-
-    // Auto-apply on any filter change (select or text input)
+    // Auto-apply on any filter change
     var jaFilterDebounce;
     function jaApplyFilters() {
         clearTimeout(jaFilterDebounce);
@@ -983,12 +928,16 @@
 
     $('#filter-form').on('change', 'select', function() {
         if (this.id === 'status') jaStatusNameFilter = '';
+        if (this.id === 'jobs' && this.value && this.value !== 'all') {
+            var selectedJob = this.selectedOptions[0];
+            var locationIds = (selectedJob.dataset.locationIds || '').split(',').filter(Boolean);
+            var location = $('#location').val();
+            jaRestoreSelect('#company', selectedJob.dataset.companyId || 'all');
+            jaRestoreSelect('#location', locationIds.includes(location) ? location : (locationIds[0] || 'all'));
+        }
         jaApplyFilters();
     });
 
-    $('#question-value').on('input', function() {
-        jaApplyFilters();
-    });
     $('#reset-filters').on('click', function() {
         try { sessionStorage.removeItem(jaFilterStorageKey); } catch (e) {}
         window.location.href = '{{ route('admin.job-applications.table') }}';
@@ -1080,19 +1029,6 @@
         });
     });
 
-    // ── Export ───────────────────────────────────────────────────
-    function exportJobApplication() {
-        var startDate = 0, endDate = 0;
-        var status   = $('#status').val();
-        var jobs     = $('#jobs').val();
-        var location = $('#location').val();
-        var url = '{{ route('admin.job-applications.export', [':status',':location',':startDate',':endDate',':jobs']) }}';
-        url = url.replace(':status', status).replace(':location', location)
-                 .replace(':startDate', startDate).replace(':endDate', endDate)
-                 .replace(':jobs', jobs);
-        window.location.href = url;
-    }
-
     // ── Create schedule ──────────────────────────────────────────
     function createSchedule(id) {
         var url = "{{ route('admin.job-applications.create-schedule',':id') }}".replace(':id', id);
@@ -1162,6 +1098,7 @@
 
                 // Update HTML
                 $('#location').html(data.locations);
+                $('#location option[value="all"]').text(@json(__('Location')));
 
                 // Re-init Select2
                 $('#location').select2({ width: '100%' });
@@ -1182,7 +1119,9 @@
         });
     }
 
-    function jaRefreshJobs(companyId, locationId, callback) {
+    var jaJobsRequestId = 0;
+    function jaRefreshJobs(companyId, locationId, callback, autofillFromLocation = false) {
+        var requestId = ++jaJobsRequestId;
         var saved = jaReadSavedFilters();
         var sameCompany = String(saved.company || 'all') === String(companyId || 'all');
         var sameLocation = String(saved.location || 'all') === String(locationId || 'all');
@@ -1193,6 +1132,7 @@
             data: { companyId: companyId, locationId: locationId },
             dataType: 'json',
             success: function(data) {
+                if (requestId !== jaJobsRequestId) return;
                 try {
                     if ($('#jobs').data('select2')) {
                         $('#jobs').select2('destroy');
@@ -1200,11 +1140,22 @@
                 } catch(e) {}
 
                 $('#jobs').html(data.jobs);
+                $('#jobs option[value="all"]').text(@json(__('Job')));
                 $('#jobs').select2({ width: '100%' });
                 // Do not lose the saved job when rebuilding its options for
                 // the restored location. Invalid combinations fall back to All.
                 if (!$('#jobs option').filter(function () { return String(this.value) === desiredJob; }).length) {
                     desiredJob = 'all';
+                }
+                if (autofillFromLocation && locationId && locationId !== 'all') {
+                    var matchingJobs = Array.from(document.querySelectorAll('#jobs option[data-company-id]'));
+                    var companyIds = new Set(matchingJobs.map(option => option.dataset.companyId));
+                    if (companyIds.size === 1 && !companyIds.has('')) {
+                        jaRestoreSelect('#company', matchingJobs[0].dataset.companyId);
+                    }
+                    if (matchingJobs.length === 1) {
+                        desiredJob = matchingJobs[0].value;
+                    }
                 }
                 $('#jobs').val(desiredJob).trigger(typeof callback === 'function' ? 'change.select2' : 'change');
 
@@ -1213,6 +1164,7 @@
                 }
             },
             error: function(xhr) {
+                if (requestId !== jaJobsRequestId) return;
                 console.error('jaRefreshJobs failed:', xhr.status, xhr.responseText);
                 if (typeof callback === 'function') callback();
             }
@@ -1231,7 +1183,7 @@
     $('#location').on('change', function() {
         var company_id  = $('#company').val();
         var location_id = $(this).val();
-        jaRefreshJobs(company_id, location_id);
+        jaRefreshJobs(company_id, location_id, null, true);
     });
     // ── Select2 init ─────────────────────────────────────────────
     $('#filter-form select.select2').not('#skill').select2({ width: '100%' });
@@ -1249,8 +1201,6 @@ if (jobFromUrl) {
     savedFilters.company = 'all';
     savedFilters.location = 'all';
     savedFilters.jobs = jobFromUrl;
-    savedFilters.questions = 'all';
-    savedFilters.question_value = '';
     savedFilters.knockout = false;
     savedFilters.status = statusFromUrl || 'all';
 }
@@ -1270,12 +1220,6 @@ function jaRestoreSelect(selector, value) {
 jaRestoreSelect('#company', savedFilters.company);
 jaRestoreSelect('#location', savedFilters.location);
 jaRestoreSelect('#jobs', savedFilters.jobs);
-jaRestoreSelect('#questions', savedFilters.questions);
-$('#question-value').val(savedFilters.question_value || '');
-if (($('#questions').val() || 'all') !== 'all') {
-    $('#question_value').removeClass('hidden');
-}
-
 jaShowKO = !statusFromUrl && savedFilters.knockout === true;
 jaActiveStageId = restoredStatus;
 jaRestoreSelect('#status', restoredStatus);
@@ -1475,7 +1419,7 @@ if ((savedFilters.company || 'all') !== 'all') {
             jaRebuildStageTabs([]);
             jaStageTabAll();
             // Restore default status options
-            var defaultHtml = '<option value="all">@lang("modules.jobApplication.allStatus")</option>';
+            var defaultHtml = '<option value="all">{{ __("Status") }}</option>';
             @foreach($boardColumns as $col)
             defaultHtml += '<option value="{{ $col->id }}">{{ ucfirst($col->status) }}</option>';
             @endforeach
@@ -1496,7 +1440,7 @@ if ((savedFilters.company || 'all') !== 'all') {
                 var statuses = payload.statuses || [];
 
                 // Rebuild status filter dropdown
-                var html = '<option value="all">@lang("modules.jobApplication.allStatus")</option>';
+                var html = '<option value="all">{{ __("Status") }}</option>';
                 statuses.forEach(function (s) {
                     html += '<option value="' + s.id + '">' + s.label + '</option>';
                 });

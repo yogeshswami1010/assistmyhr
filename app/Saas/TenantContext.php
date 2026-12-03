@@ -31,7 +31,7 @@ class TenantContext
     public function featureEnabled(string $feature): bool
     {
         if (!config('saas.enabled')) {
-            return $feature === 'temp_staffing' || app()->environment('staging');
+            return $feature !== 'consortium_registration' || app()->environment('staging');
         }
 
         return $this->tenant !== null && DB::connection('saas_landlord')->table('tenant_features')

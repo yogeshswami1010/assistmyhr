@@ -762,6 +762,7 @@
     var syncUrl = @json(route('admin.ats-sync-state'));
     var presenceHeartbeatUrl = @json(route('admin.ats-presence-heartbeat'));
     var internalMessageReplyUrl = @json(route('admin.internal-messages.store'));
+    var planLockUrl = @json(config('saas.enabled') && request()->is('admin', 'admin/*') ? tenant_route('admin.dashboard') : null);
     // Automatic record refresh is intentionally disabled: it can overwrite another user's unsaved work.
     // Presence, notifications, and internal-message polling remain active below.
     var contentAutoRefreshEnabled = false;
@@ -770,6 +771,55 @@
     var refreshRunning = false;
     var internalPopupBaselineTime = null;
     var internalPopupLastNotificationId = null;
+    var alertBaseline = null;
+    var alertAudio = null;
+    var presenceHeartbeatRunning = false;
+    var planLockRedirecting = false;
+
+    function unlockAlertAudio() {
+        var Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return;
+        if (!alertAudio) alertAudio = new Audio();
+        if (alertAudio.state === 'suspended') alertAudio.resume().catch(function () {});
+    }
+
+    document.addEventListener('pointerup', unlockAlertAudio, { passive: true });
+    document.addEventListener('keydown', unlockAlertAudio);
+
+    function playIncomingAlert(isMessage) {
+        if (!alertAudio || alertAudio.state !== 'running') return;
+
+        var start = alertAudio.currentTime;
+        var tone = alertAudio.createOscillator();
+        var volume = alertAudio.createGain();
+        tone.type = 'sine';
+        tone.frequency.setValueAtTime(isMessage ? 660 : 880, start);
+        tone.frequency.setValueAtTime(isMessage ? 880 : 660, start + 0.09);
+        volume.gain.setValueAtTime(0.001, start);
+        volume.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+        tone.connect(volume);
+        volume.connect(alertAudio.destination);
+        tone.onended = function () {
+            tone.disconnect();
+            volume.disconnect();
+        };
+        tone.start(start);
+        tone.stop(start + 0.23);
+    }
+
+    function checkIncomingAlerts(response) {
+        var latest = {
+            notification: response.latest_notification_id || null,
+            message: Number(response.latest_incoming_message_id || 0)
+        };
+        if (alertBaseline) {
+            var hasNewMessage = latest.message > alertBaseline.message;
+            var hasNewNotification = latest.notification && latest.notification !== alertBaseline.notification;
+            if (hasNewMessage || hasNewNotification) playIncomingAlert(hasNewMessage);
+        }
+        alertBaseline = latest;
+    }
 
     function updatePresenceDots(onlineUserIds) {
         var online = {};
@@ -848,13 +898,17 @@
         });
     });
     function sendPresenceHeartbeat() {
+        if (presenceHeartbeatRunning || planLockRedirecting) return;
+        presenceHeartbeatRunning = true;
         $.ajax({
             url: presenceHeartbeatUrl,
             type: 'POST',
             data: { _token: @json(csrf_token()) },
+            dataType: 'json',
             global: false,
             timeout: 5000
         }).done(function (response) {
+            checkIncomingAlerts(response);
             updatePresenceDots(response.online_user_ids || []);
             var notificationCount = Number(response.unread_notification_count || 0);
             $('#top-notification-unread-count')
@@ -890,6 +944,13 @@
                     + '<span style="width:7px;height:7px;border-radius:50%;background:#2563EB;flex-shrink:0;margin-top:4px;"></span></div></a>';
                 $('#top-notification-dropdown .max-h-96').prepend(item);
             }
+        }).fail(function (xhr) {
+            if (!planLockUrl || xhr.status !== 403 || xhr.responseJSON?.code !== 'plan_expired') return;
+            planLockRedirecting = true;
+            document.getElementById('ra-app')?.setAttribute('inert', '');
+            window.location.replace(planLockUrl);
+        }).always(function () {
+            presenceHeartbeatRunning = false;
         });
     }
     function userIsEditing() {

@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Saas;
 
 use App\Saas\AuditLog;
 use App\Saas\Plan;
+use App\Saas\PlatformAdmin;
 use App\Saas\PlatformSetting;
 use App\Saas\QuotaService;
 use App\Saas\Subscription;
+use App\Saas\SubscriptionPayment;
+use App\Saas\SubscriptionRenewal;
 use App\Saas\SubscriptionService;
 use App\Saas\Tenant;
 use App\Saas\TenantContext;
@@ -15,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class PlatformController extends Controller
@@ -22,10 +26,15 @@ class PlatformController extends Controller
     private function platformView(string $view, array $data = [])
     {
         $brand = (object) ['company_name' => 'AssistMyHR', 'logo_url' => asset('logo.webp'), 'favicon_url' => asset('favicon/assistmyhr.svg')];
-        $titles = ['saas.platform-profile' => 'My profile', 'saas.platform-admins' => 'Super admins', 'saas.platform-dashboard' => 'Client overview', 'saas.platform-plans' => 'Subscription plans', 'saas.platform-settings' => 'Signup and trial settings', 'saas.platform-tenant' => $data['tenant']->name ?? 'Client details'];
+        $titles = ['saas.platform-profile' => 'My profile', 'saas.platform-admins' => 'Super admins', 'saas.platform-dashboard' => 'Super admin dashboard', 'saas.platform-plans' => 'Subscription plans', 'saas.platform-settings' => 'Signup and trial settings', 'saas.platform-tenant' => $data['tenant']->name ?? 'Client details'];
         return view($view, $data + ['platformLayout' => true, 'platformAdmin' => Auth::guard('platform')->user(),
             'pageTitle' => $titles[$view] ?? 'Super admin login', 'companyName' => 'AssistMyHR',
             'companySetting' => $brand, 'setting' => $brand, 'frontTheme' => (object) ['primary_color' => '#2563eb']]);
+    }
+
+    public function jobBoards()
+    {
+        return $this->platformView('saas.platform-job-boards', ['pageTitle' => 'Job Boards']);
     }
     public function loginForm() { abort_unless(config('saas.enabled'), 404); return $this->platformView('saas.platform-login'); }
     public function login(Request $request)
@@ -36,10 +45,12 @@ class PlatformController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'The supplied credentials are incorrect.']);
         }
         $request->session()->regenerate();
+        $this->recordAdminActivity(Auth::guard('platform')->user(), 'admin.signed_in', 'Super admin signed in.');
         return redirect('/superadmin');
     }
     public function logout(Request $request)
     {
+        $this->recordAdminActivity(Auth::guard('platform')->user(), 'admin.signed_out', 'Super admin signed out.');
         Auth::guard('platform')->logout();
         $request->session()->invalidate(); $request->session()->regenerateToken();
         return redirect('/superadmin/login');
@@ -58,9 +69,13 @@ class PlatformController extends Controller
             'email' => ['required', 'email', 'max:254', Rule::unique('saas_landlord.saas_platform_admins', 'email')->ignore($admin->id)],
             'current_password' => ['required', 'current_password:platform'],
         ]);
-        $before = $admin->only(['name', 'email']);
-        $admin->update(['name' => $data['name'], 'email' => strtolower($data['email'])]);
-        AuditLog::create(['admin_id' => $admin->id, 'action' => 'admin.profile_updated', 'reason' => 'Super admin updated their profile.', 'before' => $before, 'after' => $admin->only(['name', 'email'])]);
+        DB::connection('saas_landlord')->transaction(function () use ($admin, $data) {
+            $account = PlatformAdmin::whereKey($admin->id)->lockForUpdate()->firstOrFail();
+            $before = $account->only(['id', 'name', 'email']);
+            $account->update(['name' => $data['name'], 'email' => $data['email']]);
+            $this->recordAdminActivity($account, 'admin.profile_updated', 'Super admin updated their profile.', $before);
+        });
+        $admin->refresh();
         return back()->with('status', 'Your profile has been updated.');
     }
 
@@ -71,15 +86,17 @@ class PlatformController extends Controller
             'password' => ['required', 'string', 'min:12', 'max:200', 'confirmed'],
         ]);
         $admin = Auth::guard('platform')->user();
-        $admin->update(['password' => \Illuminate\Support\Facades\Hash::make($data['password']), 'remember_token' => \Illuminate\Support\Str::random(60)]);
+        DB::connection('saas_landlord')->transaction(function () use ($admin, $data) {
+            $admin->update(['password' => \Illuminate\Support\Facades\Hash::make($data['password']), 'remember_token' => \Illuminate\Support\Str::random(60)]);
+            $this->recordAdminActivity($admin, 'admin.password_changed', 'Super admin changed their own password.');
+        });
         $request->session()->regenerate();
-        AuditLog::create(['admin_id' => $admin->id, 'action' => 'admin.password_changed', 'reason' => 'Super admin changed their own password.']);
         return back()->with('status', 'Your password has been updated.');
     }
 
     public function admins()
     {
-        return $this->platformView('saas.platform-admins', ['admins' => \App\Saas\PlatformAdmin::orderBy('name')->get()]);
+        return $this->platformView('saas.platform-admins', ['admins' => PlatformAdmin::orderBy('name')->get()]);
     }
 
     public function createAdmin(Request $request)
@@ -91,9 +108,22 @@ class PlatformController extends Controller
             'password' => ['required', 'string', 'min:12', 'max:200', 'confirmed'],
             'current_password' => ['required', 'current_password:platform'],
         ]);
-        $admin = \App\Saas\PlatformAdmin::create(['name' => $data['name'], 'email' => strtolower($data['email']), 'password' => \Illuminate\Support\Facades\Hash::make($data['password'])]);
-        AuditLog::create(['admin_id' => Auth::guard('platform')->id(), 'action' => 'admin.created', 'reason' => 'Super admin added a platform administrator.', 'after' => $admin->only(['id', 'name', 'email'])]);
+        DB::connection('saas_landlord')->transaction(function () use ($data) {
+            $account = PlatformAdmin::create(['name' => $data['name'], 'email' => $data['email'], 'password' => \Illuminate\Support\Facades\Hash::make($data['password'])]);
+            $this->recordAdminActivity($account, 'admin.created', 'Super admin added a platform administrator.');
+        });
         return back()->with('status', 'Super admin created. They can sign in at /superadmin/login.');
+    }
+
+    private function recordAdminActivity(PlatformAdmin $account, string $action, string $reason, ?array $before = null): void
+    {
+        AuditLog::create([
+            'admin_id' => Auth::guard('platform')->id(),
+            'action' => $action,
+            'reason' => $reason,
+            'before' => $before,
+            'after' => $account->only(['id', 'name', 'email']),
+        ]);
     }
     public function deleteTenant(Request $request, Tenant $tenant)
     {
@@ -109,27 +139,70 @@ class PlatformController extends Controller
             AuditLog::create(['admin_id' => Auth::guard('platform')->id(), 'action' => 'tenant.deleted', 'reason' => 'Client deleted by super admin after confirmation.', 'before' => $before]);
             $locked->delete();
         });
-        return redirect()->route('superadmin.dashboard')->with('status', 'Client deleted and access revoked. The workspace database and files have been retained for recovery.');
+        return redirect()->route('superadmin.clients')->with('status', 'Client deleted and access revoked. The workspace database and files have been retained for recovery.');
     }
     public function dashboard()
     {
-        $tenants = Tenant::with('subscription.plan')->latest()->paginate(20);
-        foreach ($tenants as $tenant) {
-            $tenant->setAttribute('owner_email_verified', $this->ownerEmailVerified($tenant));
-        }
+        $asOf = now();
+        $requests = AuditLog::where('action', 'subscription.change_requested');
         return $this->platformView('saas.platform-dashboard', [
-            'total' => Tenant::count(), 'active' => Tenant::where('status', 'active')->count(),
-            'suspended' => Tenant::where('status', 'suspended')->count(),
-            'expired' => Subscription::whereNotNull('expires_at')->where('expires_at', '<=', now())->count(),
-            'tenants' => $tenants,
+            'total' => Tenant::count(),
+            'activeSubscriptions' => Subscription::withDashboardStatus('active', $asOf)->count(),
+            'activeTrials' => Subscription::withDashboardStatus('trialing', $asOf)->count(),
+            'expired' => Subscription::withDashboardStatus('expired', $asOf)->count(),
+            'totalRequests' => $requests->count(),
+            'latestClients' => Tenant::with('subscription.plan')->latest()->orderByDesc('id')->limit(5)->get(),
+            'latestAdminActivity' => AuditLog::with(['admin', 'tenant'])->whereNotNull('admin_id')->latest('id')->limit(5)->get(),
             'newEnquiryCount' => WebsiteEnquiry::whereNull('read_at')->count(),
-            'latestEnquiries' => WebsiteEnquiry::latest('id')->limit(5)->get(),
         ]);
     }
+
+    public function clients(Request $request)
+    {
+        $statuses = ['active' => 'Active', 'suspended' => 'Suspended', 'provisioning' => 'Provisioning', 'failed' => 'Failed'];
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:254'],
+            'status' => ['nullable', Rule::in(array_keys($statuses))],
+            'subscription' => ['nullable', Rule::in(array_keys(Subscription::DASHBOARD_STATUSES))],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $query = Tenant::with('subscription.plan')->latest()->orderByDesc('id');
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(fn ($clients) => $clients->where('name', 'like', $term)
+                ->orWhere('slug', 'like', $term)->orWhere('owner_email', 'like', $term));
+        }
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+        if (!empty($filters['subscription'])) {
+            $asOf = now();
+            $query->whereHas('subscription', fn ($subscription) => $subscription->withDashboardStatus($filters['subscription'], $asOf));
+        }
+        $clients = $query->paginate(20)->withQueryString();
+        foreach ($clients as $client) {
+            $client->setAttribute('owner_email_verified', $this->ownerEmailVerified($client));
+        }
+        return $this->platformView('saas.platform-clients', [
+            'pageTitle' => 'Clients', 'clients' => $clients, 'statuses' => $statuses,
+            'subscriptionStatuses' => Subscription::DASHBOARD_STATUSES, 'filters' => $filters,
+        ]);
+    }
+
     public function enquiries(Request $request)
     {
-        $filters = $request->validate(['kind' => ['nullable', Rule::in(['demo', 'contact'])], 'unread' => ['nullable', Rule::in(['1'])]]);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:254'],
+            'kind' => ['nullable', Rule::in(['demo', 'contact'])],
+            'unread' => ['nullable', Rule::in(['1'])],
+        ]);
         $query = WebsiteEnquiry::latest('id');
+        $search = trim($filters['q'] ?? '');
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(fn ($messages) => $messages->where('name', 'like', $term)
+                ->orWhere('email', 'like', $term)->orWhere('company', 'like', $term)->orWhere('topic', 'like', $term));
+        }
         if (!empty($filters['kind'])) $query->where('kind', $filters['kind']);
         if (!empty($filters['unread'])) $query->whereNull('read_at');
         return $this->platformView('saas.platform-enquiries', [
@@ -194,9 +267,19 @@ class PlatformController extends Controller
             config(['database.connections.saas_owner_status' => null]);
         }
     }
-    public function activity()
+    public function activity(Request $request)
     {
-        return $this->platformView('saas.platform-activity', ['logs' => AuditLog::with('admin')->latest('id')->paginate(25), 'pageTitle' => 'Platform activity']);
+        $adminId = $request->validate(['admin_id' => ['nullable', 'integer', 'min:1']])['admin_id'] ?? null;
+        $logs = AuditLog::with(['admin', 'tenant'])->latest('id');
+        if ($adminId !== null) {
+            $logs->where('admin_id', $adminId);
+        }
+        return $this->platformView('saas.platform-activity', [
+            'logs' => $logs->paginate(25)->appends(['admin_id' => $adminId]),
+            'admins' => PlatformAdmin::orderBy('name')->get(['id', 'name', 'email']),
+            'adminId' => $adminId,
+            'pageTitle' => 'Platform activity',
+        ]);
     }
     public function requests()
     {
@@ -228,8 +311,19 @@ class PlatformController extends Controller
             ->all();
 
         return $this->platformView('saas.platform-tenant', [
+            'subscriptionPayments' => Schema::connection('saas_landlord')->hasTable('saas_subscription_payments')
+                ? SubscriptionPayment::where('tenant_id', $tenant->id)
+                    ->where(fn ($query) => $query->whereNotNull('transaction_id')->orWhere('automatic_renewal', true))
+                    ->with('plan:id,name')->latest('id')->simplePaginate(25, [
+                        'id', 'plan_id', 'transaction_id', 'automatic_renewal', 'seat_count', 'currency',
+                        'amount_cents', 'applied_at', 'created_at',
+                    ], 'payments_page')
+                : null,
+            'billingRenewal' => Schema::connection('saas_landlord')->hasTable('saas_subscription_renewals')
+                ? SubscriptionRenewal::where('tenant_id', $tenant->id)->first()
+                : null,
             'featureDefinitions' => config('tenant_features', []),
-            'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with('admin')->limit(50)->get(),
+            'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with(['admin', 'tenant'])->limit(50)->get(),
             'microsoftApp' => app(\App\Services\MicrosoftReplyAppSettings::class)->metadata($tenant), 'outlookMailbox' => $outlookMailbox, 'clientSmtp' => $clientSmtp, 'clientImap' => $clientImap]);
     }
     public function updateTenantFeatures(Request $request, Tenant $tenant)
@@ -252,8 +346,14 @@ class PlatformController extends Controller
             ];
         }
 
-        DB::connection('saas_landlord')->table('tenant_features')
-            ->upsert($rows, ['tenant_id', 'feature_key'], ['is_enabled', 'updated_at']);
+        $this->auditMutation($request, $tenant, 'tenant.features_updated', 'Client feature permissions updated.', function () use ($tenant, $rows) {
+            $table = DB::connection('saas_landlord')->table('tenant_features');
+            $before = (clone $table)->where('tenant_id', $tenant->id)->pluck('is_enabled', 'feature_key');
+            $table->upsert($rows, ['tenant_id', 'feature_key'], ['is_enabled', 'updated_at']);
+            $after = array_column($rows, 'is_enabled', 'feature_key');
+            $previousPermissions = $before->map(fn ($enabled) => (bool) $enabled)->only(array_keys($after))->all();
+            return [$previousPermissions + array_fill_keys(array_keys($after), false), $after];
+        });
 
         return redirect()->route('superadmin.tenants.show', $tenant)
             ->with('client_tab', 'features')
@@ -377,7 +477,9 @@ class PlatformController extends Controller
         $data=$request->validate(['telnyx_api_key'=>[Rule::requiredIf(!PlatformSetting::valueFor('telnyx_api_key')),'nullable','string','max:8192'],'telnyx_public_key'=>['nullable','string','max:255']]);
         if (!empty($data['telnyx_api_key'])) PlatformSetting::updateOrCreate(['key'=>'telnyx_api_key'],['value'=>\Illuminate\Support\Facades\Crypt::encryptString($data['telnyx_api_key'])]);
         if (!empty($data['telnyx_public_key'])) PlatformSetting::updateOrCreate(['key'=>'telnyx_public_key'],['value'=>$data['telnyx_public_key']]);
-        AuditLog::create(['admin_id'=>Auth::guard('platform')->id(),'action'=>'telephony.provider_updated','reason'=>'Platform Telnyx settings updated.']);
+        AuditLog::create(['admin_id'=>Auth::guard('platform')->id(),'action'=>'telephony.provider_updated',
+            'reason'=>'Platform Telnyx settings updated.',
+            'after'=>['api_key_updated' => !empty($data['telnyx_api_key']), 'public_key_updated' => !empty($data['telnyx_public_key'])]]);
         return back()->with('status','Platform calling and SMS provider saved.');
     }
     public function saveClientTelephony(Request $request,Tenant $tenant) {
@@ -394,8 +496,12 @@ class PlatformController extends Controller
                 }
             }
         }
-        PlatformSetting::updateOrCreate(['key'=>'telephony.'.$tenant->id],['value'=>json_encode($data)]);
-        AuditLog::create(['tenant_id'=>$tenant->id,'admin_id'=>Auth::guard('platform')->id(),'action'=>'telephony.client_updated','reason'=>'Client calling and SMS permissions updated.','after'=>$data]);
+        $this->auditMutation($request, $tenant, 'telephony.client_updated', 'Client calling and SMS permissions updated.', function () use ($tenant, $data) {
+            $key = 'telephony.'.$tenant->id;
+            $before = json_decode(PlatformSetting::valueFor($key) ?? '{}', true);
+            PlatformSetting::updateOrCreate(['key' => $key], ['value' => json_encode($data)]);
+            return [$before, $data];
+        });
         return back()->with('status','Client calling and SMS settings saved.');
     }
 
@@ -414,11 +520,13 @@ class PlatformController extends Controller
             $context->activate($tenant);
             DB::transaction(function () use ($data, $tenant, $adminId) {
                 $table = DB::table('tenant_service_settings');
-                $id = $table->value('id');
+                $current = $table->lockForUpdate()->first(['id', 'imap_host', 'imap_port']);
+                $id = $current?->id;
                 $id ? $table->where('id', $id)->update($data + ['updated_at' => now()])
                     : $table->insert($data + ['created_at' => now(), 'updated_at' => now()]);
                 AuditLog::create(['tenant_id' => $tenant->id, 'admin_id' => $adminId,
                     'action' => 'email.imap_updated', 'reason' => 'Client reply inbox configuration updated.',
+                    'before' => $current ? ['imap_host' => $current->imap_host, 'imap_port' => $current->imap_port] : null,
                     'after' => $data]);
             });
             return redirect()->route('superadmin.tenants.show', $tenant)->with('client_tab', 'imap')
@@ -443,12 +551,15 @@ class PlatformController extends Controller
         try {
             $context->activate($tenant);
             $smtp = \App\EmailSetting::firstOrFail();
+            $fields = ['mail_host', 'mail_port', 'mail_encryption', 'mail_from_name', 'mail_from_email'];
+            $before = $smtp->only($fields);
             $smtp->update($data);
             cache()->forget('smtp_setting');
             session()->forget('smtp_setting');
             AuditLog::create(['tenant_id' => $tenant->id, 'admin_id' => $adminId,
                 'action' => 'email.smtp_updated', 'reason' => 'Client SMTP configuration updated.',
-                'after' => ['password_updated' => isset($data['mail_password'])]]);
+                'before' => $before,
+                'after' => $smtp->only($fields) + ['password_updated' => isset($data['mail_password'])]]);
             $result = $smtp->verifySmtp();
             return redirect()->route('superadmin.tenants.show', $tenant)->with('client_tab', 'smtp')
                 ->with('status', $result['success'] ? 'Client SMTP settings saved and connection verified.' : 'Settings saved. SMTP connection failed; check the host, port, encryption and credentials.');
@@ -499,6 +610,7 @@ class PlatformController extends Controller
                 AuditLog::create([
                     'tenant_id' => $tenant->id, 'admin_id' => $adminId, 'action' => 'email.microsoft_app_updated',
                     'reason' => 'Microsoft inbox app settings updated for this client.',
+                    'before' => ['client_id' => $before['client_id']],
                     'after' => ['client_id' => $data['microsoft_client_id'], 'secret_updated' => !empty($data['microsoft_client_secret']), 'reconnect_required' => $reconnect],
                 ]);
                 return $reconnect;

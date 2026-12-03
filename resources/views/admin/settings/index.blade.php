@@ -8,9 +8,6 @@
     $logoPreviewUrl = $global->logo
         ? asset_url_local_s3('app-logo/' . $global->logo)
         : asset('app-logo.png');
-    $faviconPreviewUrl = $global->favicon
-        ? asset_url_local_s3('favicon/' . $global->favicon)
-        : asset('app-logo.png');
 @endphp
 
 @section('page-title-html')
@@ -79,27 +76,27 @@
                             <label for="company_email" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyEmail') <span class="text-red-500">*</span></label>
                             <div class="relative">
                                 <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B0B8C4]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                <input type="email" class="bs-f-input pl-10" id="company_email" name="company_email" value="{{ $global->company_email }}" required>
+                                <input type="email" class="bs-f-input bs-f-input-with-icon" id="company_email" name="company_email" value="{{ $global->company_email }}" required>
                             </div>
                         </div>
                         <div>
-                            <label for="company_phone" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyPhone') <span class="text-red-500">*</span></label>
+                            <label for="company_phone" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyPhone')</label>
                             <div class="relative">
                                 <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B0B8C4]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-                                <input type="tel" class="bs-f-input pl-10" id="company_phone" name="company_phone" value="{{ $global->company_phone }}" required>
+                                <input type="tel" class="bs-f-input bs-f-input-with-icon" id="company_phone" name="company_phone" value="{{ $global->company_phone }}">
                             </div>
                         </div>
                         <div>
-                            <label for="website" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyWebsite') <span class="text-red-500">*</span></label>
+                            <label for="website" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyWebsite')</label>
                             <div class="relative">
                                 <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B0B8C4]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
-                                <input type="text" class="bs-f-input pl-10" id="website" name="website" value="{{ $global->website }}" required>
+                                <input type="text" class="bs-f-input bs-f-input-with-icon" id="website" name="website" value="{{ $global->website }}">
                             </div>
                         </div>
                     </div>
                     <div>
-                        <label for="address" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyAddress') <span class="text-red-500">*</span></label>
-                        <textarea class="bs-f-textarea" id="address" name="address" rows="4" required>{{ $global->address }}</textarea>
+                        <label for="address" class="mb-1.5 flex items-center gap-1 text-[11.5px] font-bold tracking-wide text-[#5A6478]">@lang('modules.accountSettings.companyAddress')</label>
+                        <textarea class="bs-f-textarea" id="address" name="address" rows="4">{{ $global->address }}</textarea>
                     </div>
                 </div>
             </div>
@@ -115,7 +112,7 @@
                         <p class="text-[12px] text-[#8892A0]">@lang('modules.accountSettings.uploadLogo')</p>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 gap-5 p-6 md:grid-cols-2">
+                <div class="p-6">
                     <div>
                         <p class="mb-1.5 text-[11.5px] font-bold text-[#5A6478]">@lang('modules.accountSettings.companyLogo')</p>
                         <label class="bs-upload-zone" for="logo_input">
@@ -124,22 +121,12 @@
                             </div>
                             <div>
                                 <p class="text-[13px] font-semibold text-[#2563EB]">@lang('app.upload')</p>
-                                <p class="text-[11.5px] text-[#B0B8C4]">@lang('modules.accountSettings.logoFileHint')</p>
+                                <p id="logo_file_hint" class="text-[12px] text-slate-600">
+                                    {{ __('JPG, JPEG, or PNG. Maximum file size 5 MB. Recommended dimensions 512 × 512 px.') }}
+                                </p>
                             </div>
-                            <input type="file" id="logo_input" name="logo" class="hidden" accept="image/*">
-                        </label>
-                    </div>
-                    <div>
-                        <p class="mb-1.5 text-[11.5px] font-bold text-[#5A6478]">@lang('modules.accountSettings.companyFavIcon')</p>
-                        <label class="bs-upload-zone" for="favicon_input">
-                            <div class="bs-upload-preview">
-                                <img id="favicon_preview_img" src="{{ $faviconPreviewUrl }}" alt="">
-                            </div>
-                            <div>
-                                <p class="text-[13px] font-semibold text-[#2563EB]">@lang('app.upload')</p>
-                                <p class="text-[11.5px] text-[#B0B8C4]">.ico, PNG</p>
-                            </div>
-                            <input type="file" id="favicon_input" name="favicon" class="hidden" accept="image/*,.ico">
+                            <input type="file" id="logo_input" name="logo" class="hidden"
+                                accept=".jpg,.jpeg,.png,image/jpeg,image/png" aria-describedby="logo_file_hint">
                         </label>
                     </div>
                 </div>
@@ -271,12 +258,6 @@
             if (!this.files?.[0]) return;
             var r = new FileReader();
             r.onload = function (e) { document.getElementById('logo_preview_img').src = e.target.result; };
-            r.readAsDataURL(this.files[0]);
-        });
-        document.getElementById('favicon_input')?.addEventListener('change', function () {
-            if (!this.files?.[0]) return;
-            var r = new FileReader();
-            r.onload = function (e) { document.getElementById('favicon_preview_img').src = e.target.result; };
             r.readAsDataURL(this.files[0]);
         });
 

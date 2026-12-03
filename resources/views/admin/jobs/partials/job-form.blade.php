@@ -24,9 +24,6 @@
         'cover_letter' => __('modules.jobs.coverLetter'),
         'terms_and_conditions' => __('modules.jobs.termsAndConditions'),
     ];
-    $startDateVal = $job && $job->start_date
-        ? $job->start_date->format('Y-m-d')
-        : \Carbon\Carbon::now()->format('Y-m-d');
     $endDateVal = $job && $job->end_date
         ? $job->end_date->format('Y-m-d')
         : \Carbon\Carbon::now()->addMonth()->format('Y-m-d');
@@ -54,75 +51,69 @@
                         <div class="flex flex-col gap-4 p-5">
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                                <div class="form-group mb-0">
-                                    <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
+                                    <label for="company" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
                                         @lang('Company') <span class="text-red-500">*</span>
                                     </label>
 
-                                    {{-- Existing Company Dropdown --}}
-                                    <select
-                                        name="company"
-                                        id="company"
-                                        class="job-form-sel form-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[13px] text-[#0F1F3D] outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
-                                        onchange="toggleNewCompanyField(this)"
-                                    >
-                                        <option value="">@lang('Select Company')</option>
+                                    <div id="company-select-wrapper" class="job-select-with-add" @if(filled(old('company_new'))) hidden @endif>
+                                        <select name="company" id="company"
+                                            class="job-form-sel form-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[13px] text-[#0F1F3D]"
+                                            @disabled(filled(old('company_new')))>
+                                            <option value="">@lang('Select Company')</option>
+                                            @foreach ($companies as $comp)
+                                                <option value="{{ $comp->id }}" @selected(old('company', $job?->company_id) == $comp->id)>
+                                                    {{ ucwords($comp->company_name) }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <button type="button" id="add-new-company" class="job-select-add"
+                                            aria-controls="new-company-wrapper" aria-label="{{ __('Add New Company') }}"
+                                            title="{{ __('Add New Company') }}"></button>
+                                    </div>
 
-                                        {{-- Add New Option FIRST --}}
-                                        <option value="new">@lang('Add New Company')</option>
-
-                                        {{-- Existing companies --}}
-                                        @foreach ($companies as $comp)
-                                            <option 
-                                                value="{{ $comp->id }}"
-                                                @if ($job && $job->company_id == $comp->id) selected @endif
-                                            >
-                                                {{ ucwords($comp->company_name) }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-
-                                    {{-- New Company Text Field --}}
-                                    <div id="new-company-wrapper" class="relative hidden">
+                                    <div id="new-company-wrapper" class="job-company-field" @unless(filled(old('company_new'))) hidden @endunless>
                                         <input
                                             type="text"
                                             id="company_new"
                                             name="company_new"
+                                            maxlength="191"
                                             aria-label="{{ __('Add New Company') }}"
                                             style="padding-right: 2.75rem"
                                             placeholder="{{ __('Add New Company') }}"
                                             class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
                                             value="{{ old('company_new') }}"
+                                            @disabled(blank(old('company_new')))
                                         >
-                                        <button type="button" class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-[#2563EB]" onclick="resetCompanyField()" aria-label="{{ __('Select Company') }}" title="{{ __('Select Company') }}">&times;</button>
+                                        <button type="button" id="cancel-new-company"
+                                            class="text-slate-500 hover:text-[#2563EB]"
+                                            style="position: absolute; inset: 0 0 0 auto; width: 2.75rem; display: grid; place-items: center"
+                                            aria-label="{{ __('Cancel adding a company') }}"
+                                            title="{{ __('Cancel adding a company') }}">&times;</button>
                                     </div>
                                 </div>
 
-                              <script>
-    function toggleNewCompanyField(select) {
-        const wrapper = document.getElementById('new-company-wrapper');
-        const input = document.getElementById('company_new');
-        const isNew = select.value === 'new';
+                                <script>
+                                    (() => {
+                                        const company = document.getElementById('company');
+                                        const companyPicker = document.getElementById('company-select-wrapper');
+                                        const newCompany = document.getElementById('company_new');
+                                        const newCompanyEditor = document.getElementById('new-company-wrapper');
+                                        const addCompany = document.getElementById('add-new-company');
 
-        select.style.display = isNew ? 'none' : '';
-        select.disabled = isNew;              // "new" is never submitted as company
-        wrapper.classList.toggle('hidden', !isNew);
-        input.disabled = !isNew;
-        if (isNew) input.focus();
-    }
+                                        addCompany.addEventListener('click', () => {
+                                            companyPicker.hidden = company.disabled = true;
+                                            newCompanyEditor.hidden = newCompany.disabled = false;
+                                            newCompany.focus();
+                                        });
 
-    function resetCompanyField() {
-        const select = document.getElementById('company');
-        document.getElementById('company_new').value = '';
-        select.disabled = false;              // enable before changing it
-        select.value = '';
-        toggleNewCompanyField(select);
-        select.focus();
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        toggleNewCompanyField(document.getElementById('company'));
-    });
-</script>
+                                        document.getElementById('cancel-new-company').addEventListener('click', () => {
+                                            newCompany.value = '';
+                                            newCompanyEditor.hidden = newCompany.disabled = true;
+                                            companyPicker.hidden = company.disabled = false;
+                                            addCompany.focus();
+                                        });
+                                    })();
+                                </script>
 
                                 <div class="form-group mb-0">
                                     <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
@@ -147,12 +138,8 @@
                                     name="category_id"
                                     id="category_id"
                                     class="job-form-sel form-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[13px] text-[#0F1F3D] outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
-                                    onchange="toggleNewCategoryField(this)"
                                 >
                                     <option value="">@lang('Choose job Categories')</option>
-
-                                    {{-- Add New Category FIRST --}}
-                                    <option value="new" @selected(count($categories) === 0)>@lang('Add New Category')</option>
 
                                     {{-- Existing categories --}}
                                     @foreach ($categories as $category)
@@ -165,48 +152,7 @@
                                     @endforeach
                                 </select>
 
-                                {{-- New Category Field --}}
-                                <div id="new-category-wrapper" class="relative hidden">
-                                    <input
-                                        type="text"
-                                        id="category_new"
-                                        name="category_new"
-                                        aria-label="{{ __('Add New Category') }}"
-                                        style="padding-right: 2.75rem"
-                                        placeholder="{{ __('Add New Category') }}"
-                                        class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
-                                        value="{{ old('category_new') }}"
-                                    >
-                                    <button type="button" class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-[#2563EB]" onclick="resetCategoryField()" aria-label="{{ __('Choose job Categories') }}" title="{{ __('Choose job Categories') }}">&times;</button>
-                                </div>
                             </div>
-
-                           <script>
-    function toggleNewCategoryField(select) {
-        const wrapper = document.getElementById('new-category-wrapper');
-        const input = document.getElementById('category_new');
-        const isNew = select.value === 'new';
-
-        select.style.display = isNew ? 'none' : '';
-        select.disabled = isNew;
-        wrapper.classList.toggle('hidden', !isNew);
-        input.disabled = !isNew;
-        if (isNew) input.focus();
-    }
-
-    function resetCategoryField() {
-        const select = document.getElementById('category_id');
-        document.getElementById('category_new').value = '';
-        select.disabled = false;
-        select.value = '';
-        toggleNewCategoryField(select);
-        select.focus();
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        toggleNewCategoryField(document.getElementById('category_id'));
-    });
-</script>
                             </div>
                  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div class="form-group mb-0">
@@ -214,17 +160,22 @@
                                 <input type="text" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10" name="title" id="title" value="{{ $job ? $job->title : '' }}">
                             </div>
                             <div class="form-group mb-0">
-                                <label for="job_code" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">Job Code</label>
-                                <input type="text" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10" name="job_code" id="job_code" maxlength="100" value="{{ $job ? $job->job_code : '' }}" placeholder="e.g. CSR-2026-001">
-                            </div>
+                                    <label for="employment_subtype" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">{{ __('Employment subtype') }}</label>
+                                    <select name="employment_subtype" id="employment_subtype" class="job-form-sel form-control w-full">
+                                        <option value="">{{ __('Select employment subtype') }}</option>
+                                        @foreach(\App\Services\WhatJobsJobDetails::EMPLOYMENT_SUBTYPES as $value => $label)
+                                            <option value="{{ $value }}" @selected((string) old('employment_subtype', $job?->employment_subtype ?? ($job?->whatjobs_settings['jobEmploymentSubType'] ?? null)) === (string) $value)>{{ __($label) }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
 </div>
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div class="job-type-code-positions grid grid-cols-1 gap-4">
                                <div class="form-group mb-0 flex min-h-0 flex-col">
                                     <label for="job_type" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
                                         @lang('modules.jobs.jobType')
                                     </label>
 
-                                    <div class="flex items-center gap-2">
+                                    <div class="job-select-with-add">
                                         <select name="job_type_id" id="job_type"
                                             class="job-form-sel form-control w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[13px] text-[#0F1F3D] outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10">
                                             <option value="">—</option>
@@ -239,12 +190,14 @@
                                         <button type="button"
                                             title="@lang('app.add') @lang('modules.jobs.jobType')"
                                             id="addJobType"
-                                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-sm text-white shadow-sm transition hover:bg-blue-700"
-                                            aria-label="@lang('app.add') @lang('modules.jobs.jobType')">
-                                            <i class="fa fa-plus" aria-hidden="true"></i>
-                                        </button>
+                                            class="job-select-add"
+                                            aria-label="@lang('app.add') @lang('modules.jobs.jobType')"></button>
                                     </div>
                                 </div>
+                                <div class="form-group mb-0">
+                                <label for="job_code" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">Job Code</label>
+                                <input type="text" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10" name="job_code" id="job_code" maxlength="100" value="{{ $job ? $job->job_code : '' }}" placeholder="e.g. CSR-2026-001">
+                            </div>
                                 <div class="form-group mb-0">
                                     <label for="total_positions" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">@lang('modules.jobs.totalPositions') <span class="text-red-500">*</span></label>
                                     <div class="flex items-center overflow-hidden rounded-xl border border-gray-200 transition-all focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/10">
@@ -408,8 +361,9 @@
                                         class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D]"
                                         placeholder="{{ __('Enter job location') }}" maxlength="191"
                                         value="{{ old('location_new', $job?->jobLocation->first()?->location) }}">
+                                    <input type="hidden" id="location_country_code" name="location_country_code" value="{{ old('location_country_code') }}">
                                 </div>
-                               @php $currentStatus = $job->status ?? 'open'; @endphp
+                               @php $currentStatus = $job?->status === \App\Job::STATUS_DRAFT ? \App\Job::STATUS_OPEN : ($job->status ?? 'open'); @endphp
 <div class="form-group mb-0">
     <label for="status" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
         @lang('app.status') <span class="text-red-500">*</span>
@@ -421,38 +375,47 @@
         @endforeach
     </select>
 </div>
-                            </div>
-                            <div class="rounded-xl border border-gray-200 p-4">
-                                <p class="mb-2 text-sm font-semibold text-[#0F1F3D]">Job boards</p>
-                                <p class="text-xs text-slate-600">Choose which public feeds should include this job while it is Open. The feeds include the saved salary when a currency is set.</p>
-                                @foreach(['jooble' => 'Jooble', 'assistmyhr' => 'AssistMyHR', 'postjobfree' => 'PostJobFree'] as $board => $label)
-                                    @php
-                                        $field = 'publish_on_'.$board;
-                                        $feedIssue = $jobBoardFeedIssue ?? ($board === 'postjobfree' ? $job?->postJobFreeCompanyIssue() : null);
-                                    @endphp
-                                    <div class="mt-3">
-                                        <input type="hidden" name="{{ $field }}" value="0">
-                                        <label class="flex items-center gap-2 text-sm text-slate-700">
-                                            <input type="checkbox" name="{{ $field }}" value="1"
-                                                @checked(old($field, $isEdit && $job?->{$field}))>
-                                            Include this job in the {{ $label }} feed
-                                        </label>
-                                        @if($isEdit && $job?->{$field})
-                                            @if($feedIssue)
-                                                <p class="mt-1 text-xs font-semibold text-amber-800">Excluded from the feed. {{ $feedIssue }}</p>
-                                            @else
-                                                <p class="mt-1 text-xs font-semibold text-emerald-700">Included in the {{ $label }} feed.</p>
-                                            @endif
-                                        @endif
-                                        <a class="mt-1 block break-all text-xs text-blue-700 underline" href="{{ route('jobs.feeds.'.$board) }}" target="_blank" rel="noopener">{{ route('jobs.feeds.'.$board) }}</a>
+                                <div class="job-address-grid grid grid-cols-1 gap-4">
+                                    <div>
+                                        <label for="location_street_address" class="mb-1 block text-xs font-semibold text-slate-700">{{ __('Street address') }}</label>
+                                        <input type="text" id="location_street_address" name="location_street_address" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D]"
+                                            autocomplete="address-line1" maxlength="191" value="{{ old('location_street_address', $job?->location_street_address) }}">
                                     </div>
-                                @endforeach
+                                    <div>
+                                        <label for="location_city" class="mb-1 block text-xs font-semibold text-slate-700">{{ __('City') }}</label>
+                                        <input type="text" id="location_city" name="location_city" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D]"
+                                            autocomplete="address-level2" maxlength="191" value="{{ old('location_city', $job?->location_city) }}">
+                                    </div>
+                                    <div>
+                                        <label for="location_state" class="mb-1 block text-xs font-semibold text-slate-700">{{ __('State or province') }}</label>
+                                        <input type="text" id="location_state" name="location_state" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D]"
+                                            autocomplete="address-level1" maxlength="191" value="{{ old('location_state', $job?->location_state) }}">
+                                    </div>
+                                    <div>
+                                        <label for="location_postal_code" class="mb-1 block text-xs font-semibold text-slate-700">{{ __('Postal or ZIP code') }}</label>
+                                        <input type="text" id="location_postal_code" name="location_postal_code" class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D]"
+                                            autocomplete="postal-code" maxlength="32" value="{{ old('location_postal_code', $job?->location_postal_code) }}">
+                                    </div>
+                                </div>
                             </div>
                             <div class="form-group mb-0">
                                 <label for="job_skills" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">@lang('menu.skills')</label>
                                 <select class="form-control select2 select2-multiple w-full" id="job_skills" multiple="multiple" data-placeholder="@lang('app.add') @lang('menu.skills')" name="skill_id[]" style="width: 100%;">
                                     @if ($job)
                                         @foreach ($skills as $skill)
+                                <div class="mt-3">
+                                    <input type="hidden" name="publish_on_jobillico" value="0">
+                                    <label class="flex items-center gap-2 text-sm text-slate-700">
+                                        <input type="checkbox" name="publish_on_jobillico" value="1"
+                                            @checked(old('publish_on_jobillico', $isEdit && $job?->publish_on_jobillico))>
+                                        Include this job in the Jobillico XML export
+                                    </label>
+                                    <label for="jobillico_location_id" class="mt-2 block text-xs font-semibold text-slate-700">Jobillico location ID</label>
+                                    <input type="number" min="1" step="1" id="jobillico_location_id" name="jobillico_location_id"
+                                        class="form-control" value="{{ old('jobillico_location_id', $job?->jobillico_location_id) }}">
+                                    <a class="mt-1 inline-block text-xs text-blue-700 underline" href="{{ tenant_route('jobs.feeds.jobillico') }}"
+                                        target="_blank" rel="noopener">Open Jobillico XML</a>
+                                </div>
                                             <option
                                                 @foreach ($job->skills as $jskill)
                                                     @if ($skill->id == $jskill->skill_id) selected @endif
@@ -545,7 +508,13 @@
                                         <option @if ($job && $job->pay_type == 'Maximum') selected @endif value="Maximum">@lang('modules.jobs.maximumSalary')</option>
                                         <option @if ($job && $job->pay_type == 'Exact Amount') selected @endif value="Exact Amount">@lang('modules.jobs.exactSalary')</option>
                                     </select>
-                                   
+                                    <input type="hidden" name="show_salary" value="no">
+                                    <label class="mt-3 flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-600">
+                                        <input type="checkbox" name="show_salary" value="yes"
+                                               class="rounded border-gray-300 text-primary focus:ring-primary"
+                                               @checked(old('show_salary', $job?->show_salary ? 'yes' : 'no') === 'yes')>
+                                        {{ __('Show salary on public job posts') }}
+                                    </label>
                                 </div>
                             </div>
                         </div>
@@ -605,9 +574,10 @@
                                 <input
                                     class="form-control rounded-xl border border-gray-200 py-2.5 text-[13px] pl-8 pr-3.5"
                                     type="number"
+                                    step="0.01"
                                     id="startingSalary"
                                     name="starting_salary"
-                                    value="{{ $job ? $job->starting_salary : null }}"
+                                    value="{{ $job?->pay_type === 'Maximum' ? ($job->maximum_salary ?? $job->starting_salary) : $job?->starting_salary }}"
                                 >
                             </div>
                         </div>
@@ -620,6 +590,7 @@
                                 <input
                                     class="form-control rounded-xl border border-gray-200 py-2.5 text-[13px] pl-8 pr-3.5"
                                     type="number"
+                                    step="0.01"
                                     id="maximunSalary"
                                     name="maximum_salary"
                                     value="{{ $job ? $job->maximum_salary : null }}"
@@ -838,6 +809,48 @@
                         </div>
                     </div> -->
 
+                    @if(!config('saas.enabled') || !empty($tenantFeatures['job_board_publishing']))
+                    <div class="rounded-2xl border border-[#E8E6E1] bg-white p-4">
+                        <p class="mb-2 text-sm font-semibold text-[#0F1F3D]">Job boards</p>
+                        <p class="text-xs text-slate-600">Choose where to publish this job while it is open and publicly available.</p>
+                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        @foreach(config('job-boards.xml') as $board => $details)
+                            @if($board === 'talent' && !($job ?? new \App\Job)->supportsTalentPublishing())
+                                <p class="mt-3 text-xs text-amber-800">{{ __('Talent.com publishing requires a workspace database update.') }}</p>
+                                @continue
+                            @endif
+                            @php
+                                $field = 'publish_on_'.$board;
+                                $label = $details['name'];
+                                $feedIssue = $jobBoardFeedIssue ?? null;
+                                if ($isEdit && $job?->{$field} && $feedIssue === null) {
+                                    $feedIssue = $board === 'talent'
+                                        ? $job->talentFeedIssue(trim((string) \App\CompanySetting::query()->value('company_name')))
+                                        : ($job->joobleContentIssue() ?? ($board === 'postjobfree' ? $job->postJobFreeCompanyIssue() : null));
+                                }
+                            @endphp
+                            <div class="rounded-xl border border-gray-200 bg-white p-3">
+                                <input type="hidden" name="{{ $field }}" value="0">
+                                <label class="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-800">
+                                    <x-job-board-icon :board="$details" />
+                                    <span class="min-w-0 flex-1">{{ $label }}</span>
+                                    <input type="checkbox" class="shrink-0 accent-blue-600" name="{{ $field }}" value="1"
+                                        @checked(old($field, $isEdit && $job?->{$field}))>
+                                </label>
+                                @if($isEdit && $job?->{$field})
+                                    @if($feedIssue)
+                                        <p class="mt-1 text-xs font-semibold text-amber-800">Excluded from the feed. {{ $feedIssue }}</p>
+                                    @else
+                                        <p class="mt-1 text-xs font-semibold text-emerald-700">Included in the {{ $label }} feed.</p>
+                                    @endif
+                                @endif
+                            </div>
+                        @endforeach
+                        @include('admin.jobs.partials.whatjobs')
+                        </div>
+                    </div>
+                    @endif
+
                 </form>
             </div>
 
@@ -931,8 +944,14 @@
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                         @lang('app.save')
                     </button>
-                    <a href="{{ route('admin.jobs.index') }}" class="inline-flex w-full items-center justify-center rounded-xl border border-[#E2DED8] bg-white px-6 py-3 text-[13.5px] font-semibold text-[#8892A0] transition hover:bg-gray-100 hover:text-slate-700">@lang('app.cancel')</a>
+                    @if(!$isEdit || $job?->status === \App\Job::STATUS_DRAFT)
+                        <button type="button" id="save-draft" class="inline-flex w-full items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-6 py-3 text-[13.5px] font-semibold text-[#0F1F3D] hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500">
+                            {{ __('Save as Draft') }}
+                        </button>
+                    @endif
+                    <a href="{{ tenant_route('admin.jobs.index', [], false) }}" class="inline-flex w-full items-center justify-center rounded-xl border border-[#E2DED8] bg-white px-6 py-3 text-[13.5px] font-semibold text-[#8892A0] transition hover:bg-gray-100 hover:text-slate-700">@lang('app.cancel')</a>
                 </div>
+                <p id="job-draft-autosave-status" role="status" class="text-xs text-slate-600 empty:hidden"></p>
 
             </div>
         </div>
@@ -998,31 +1017,6 @@ $(document).ready(function () {
     });
 
 });
-function handleDualSelect(selEl, key) {
-    const inputEl = document.getElementById(
-        key === 'category' ? 'category_new' : 'company_new'
-    );
-    if (!inputEl) return;
-
-    const hasSelection = Array.from(selEl.options).some(o => o.selected && o.value && o.value !== 'new');
-    inputEl.style.opacity = hasSelection ? '0.4' : '1';
-    inputEl.disabled = hasSelection;
-    if (hasSelection) inputEl.value = '';
-}
-
-// Wire up Select2 changes (since Select2 bypasses native onchange for multi-selects)
-$(document).ready(function () {
-    $('#category_id').on('change', function () {
-        handleDualSelect(this, 'category'); toggleNewCategoryField(this);
-    });
-    $('#company').on('change', function () {
-        handleDualSelect(this, 'company');
-        toggleNewCompanyField(this);
-    });
-});
-
-
-
     function updateSalarySymbol() {
         var sel = document.getElementById('salary_currency_id');
         if (!sel) return;
@@ -1117,6 +1111,38 @@ $(document).ready(function () {
 
     if (!list) return;
 
+    list.addEventListener('job-draft-read', function (event) {
+        list.querySelectorAll('.job-status-row:not([data-fixed="1"])').forEach(function (row) {
+            event.detail.push({
+                id: row.querySelector('input[name="job_status_id[]"]').value,
+                name: row.querySelector('input[name="job_status_name[]"]').value,
+                color: row.querySelector('input[name="job_status_color[]"]').value,
+            });
+        });
+    });
+
+    list.addEventListener('job-draft-restore', function (event) {
+        const rows = Array.from(list.querySelectorAll('.job-status-row:not([data-fixed="1"])'));
+        const existing = new Map(rows.map(row => [row.querySelector('input[name="job_status_id[]"]').value, row]));
+        for (const stage of event.detail) {
+            if (typeof stage?.id !== 'string' || typeof stage.name !== 'string' ||
+                !/^#[0-9a-f]{6}$/i.test(stage.color)) {
+                continue;
+            }
+            const row = stage.id ? existing.get(stage.id) : makeRow();
+            if (!row) continue;
+            row.querySelector('input[name="job_status_name[]"]').value = stage.name;
+            row.querySelector('input[name="job_status_color[]"]').value = stage.color;
+            list.appendChild(row);
+            existing.delete(stage.id);
+        }
+        rows.forEach(row => {
+            const id = row.querySelector('input[name="job_status_id[]"]').value;
+            if (!id || existing.has(id)) row.remove();
+        });
+        syncEmpty();
+    });
+
     function clearDragIndicators() {
         list.querySelectorAll('.job-status-row').forEach(function (row) {
             row.style.borderTop = '';
@@ -1209,7 +1235,7 @@ $(document).ready(function () {
     // Use capture phase so this fires BEFORE jQuery's bubble-phase click handler
     // that calls $('#createForm').serialize() inside the $.easyAjax call.
     document.addEventListener('click', function (e) {
-        var btn = e.target && e.target.closest ? e.target.closest('#save-form') : null;
+        var btn = e.target && e.target.closest ? e.target.closest('#save-form, #save-draft') : null;
         if (btn) { injectStatusInputs(); }
     }, true); // true = capture phase
 
@@ -1241,58 +1267,5 @@ document.addEventListener('DOMContentLoaded', function () {
     if (window.jQuery) { jQuery(sel).on('change', sync); } // in case Select2 styles this field
     sync();
 });
-</script>
-
-<script>
-// ── Work Experience: "+" opens the add-new input over the same box; "×" closes it ──
-(function () {
-    function parts() {
-        return {
-            wrap:  document.getElementById('new-work-experience-wrapper'),
-            input: document.getElementById('work_experience_new'),
-            plus:  document.getElementById('addWorkExperience'),
-            sel:   document.getElementById('work_experience')
-        };
-    }
-
-    function openNew() {
-        var p = parts();
-        if (!p.wrap) return;
-        p.wrap.classList.remove('hidden');
-        p.wrap.style.display = 'block';
-        if (p.plus)  p.plus.setAttribute('aria-expanded', 'true');
-        if (p.input) { p.input.disabled = false; p.input.focus(); }
-    }
-
-    function closeNew() {
-        var p = parts();
-        if (!p.wrap) return;
-        p.wrap.style.display = '';
-        p.wrap.classList.add('hidden');
-        if (p.plus)  p.plus.setAttribute('aria-expanded', 'false');
-        if (p.input) { p.input.value = ''; p.input.disabled = true; }
-    }
-
-    // Capture phase on window: runs before any other click handler on "+",
-    // so it works whatever the older JS does (and avoids a double open/close).
-    window.addEventListener('click', function (e) {
-        if (!e.target || !e.target.closest) return;
-        if (e.target.closest('#addWorkExperience')) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            openNew();
-        } else if (e.target.closest('#reset-work-experience')) {
-            closeNew();   // not stopped, so any existing reset logic still runs
-        }
-    }, true);
-
-    // When a new work experience is saved, the existing Add logic appends an <option>;
-    // close the box at that point so the select comes back.
-    document.addEventListener('DOMContentLoaded', function () {
-        var sel = parts().sel;
-        if (!sel || !window.MutationObserver) return;
-        new MutationObserver(closeNew).observe(sel, { childList: true });
-    });
-})();
 </script>
 @include('admin.jobs.partials.question-create-modal')

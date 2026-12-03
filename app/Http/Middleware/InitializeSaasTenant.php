@@ -9,18 +9,21 @@ use App\Saas\TenantContext;
 use App\Services\TelnyxSmsService;
 use App\Services\TelnyxWebhookSignature;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Cache\RateLimiter;
 
 class InitializeSaasTenant
 {
     public function handle($request, Closure $next)
     {
         if (!config('saas.enabled')) {
-            abort_if($request->is('superadmin*', 'saas-files/*', 'account/subscription*', 'register', 'pricing', 'email/verify*', 'email/verification-notification'), 404);
+            abort_if($request->is('superadmin*', 'saas-files/*', 'account/subscription*', 'register', 'pricing', 'email/verify*', 'email/verification-notification', 'webhooks/billing'), 404);
             return $next($request);
         }
         abort_if($request->is('admin/settings/security-setting', 'admin/settings/security-setting/*'), 404);
@@ -28,7 +31,7 @@ class InitializeSaasTenant
         abort_if($request->isMethod('GET') && $request->is('admin/settings/application-setting'), 404);
         $context = app(TenantContext::class);
         $context->reset();
-        if ($request->is('superadmin*', 'account/integrations/microsoft/callback', 'register', 'auth/google', 'auth/google/*', 'pricing', 'privacy-policy', 'website/enquiries', 'saas/workspace/*', 'ats-app/*', 'job-feeds/jooble.xml', 'job-feeds/assistmyhr.xml', 'job-feeds/postjobfree.xml', 'zoho-sign-webhook')
+        if ($request->is('superadmin*', 'account/integrations/microsoft/callback', 'register', 'auth/google', 'auth/google/*', 'pricing', 'privacy-policy', 'why-choose-us', 'request-demo', 'website/enquiries', 'saas/workspace/*', 'ats-app/*', 'job-feeds/jooble.xml', 'job-feeds/assistmyhr.xml', 'job-feeds/postjobfree.xml', 'job-feeds/jobillico.xml', 'job-feeds/talent.xml', 'zoho-sign-webhook', 'webhooks/billing', 'sitemap.xml', 'solutions/employers', 'features/ai-candidate-search', 'guides/organize-hiring-without-spreadsheets', 'guides/choosing-hiring-software')
             || $request->path() === '/') {
             try { return $this->privateResponse($next($request)); } finally { $context->reset(); }
         }
@@ -42,26 +45,29 @@ class InitializeSaasTenant
             $tenant = $token ? ApiKey::where('token_hash', hash('sha256', $token))->first()?->tenant : null;
             if (!$tenant || !$tenant->hasAccess()) { return response()->json(['status' => false, 'message' => 'Invalid key or unavailable subscription.'], 401); }
         } else {
-            // Resolve the registered company before controllers read tenant-specific settings.
-            if ($request->is('login') && $request->isMethod('POST') && is_string($request->input('email'))) {
-                $email = strtolower(trim($request->input('email')));
-                $request->merge(['email' => $email]);
-                $matches = Tenant::whereRaw('LOWER(owner_email) = ?', [$email])->whereNotIn('status', ['provisioning', 'failed'])->limit(2)->get();
-                if ($matches->count() === 1) {
-                    $request->merge(['workspace' => $matches->first()->slug]);
-                } elseif ($matches->count() > 1) {
-                    // Existing duplicate owners can still sign in through their company link.
-                    $selected = $request->input('workspace');
-                    if (!$matches->contains('slug', $selected)) {
-                        throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'Please use your company sign-in link to access this account.']);
-                    }
-                }
+            $login = $request->is('login') && $request->isMethod('POST');
+            if ($login && is_string($request->input('email'))) {
+                $request->merge(['email' => strtolower(trim($request->input('email')))]);
             }
             $slug = $request->is('saas-files/*') ? $request->segment(2) : $request->input('workspace');
+            if ($login && $slug === '') $slug = null;
             if ($slug !== null && (!is_string($slug) || !preg_match('/\A[a-z0-9][a-z0-9-]{1,49}\z/', $slug))) { if ($request->is('login') && $request->isMethod('POST')) { return $this->failedLogin($request); } abort(404); }
-            $tenant = $slug !== null ? Tenant::where('slug', $slug)->first() : Tenant::find($request->session()->get('saas_tenant_id'));
-            $tenant ??= $slug === null ? Tenant::where('slug', 'main')->first() : null;
-            if (!$tenant || in_array($tenant->status, ['provisioning', 'failed'], true)) {
+            if ($login && $slug === null) {
+                $email = $request->input('email');
+                $password = $request->input('password');
+                if (!is_string($email) || strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)
+                    || !is_string($password) || $password === '') {
+                    return $this->failedLogin($request);
+                }
+                $limiter = new RateLimiter(app('cache')->store());
+                $tenant = $limiter->attempt('saas-public-login:'.$request->ip(), 15,
+                    fn () => $limiter->attempt('saas-public-login-email:'.hash('sha256', $email), 5,
+                        fn () => $this->findLoginWorkspace($context, $email, $password), 60), 60);
+            } else {
+                $tenant = $slug !== null ? Tenant::where('slug', $slug)->first() : Tenant::find($request->session()->get('saas_tenant_id'));
+                $tenant ??= $slug === null ? Tenant::where('slug', 'main')->first() : null;
+            }
+            if (!($tenant instanceof Tenant) || in_array($tenant->status, ['provisioning', 'failed'], true)) {
                 if ($request->is('login') && $request->isMethod('POST')) { return $this->failedLogin($request); }
                 abort(404);
             }
@@ -89,24 +95,41 @@ class InitializeSaasTenant
                 $request->session()->migrate(true);
                 $request->session()->put('saas_tenant_id', $tenant->id);
             }
-            if (!$supportAccess && $tenant->status === 'suspended' && !$request->is('login', 'logout', 'account/subscription*', 'email/*', 'password/*')) {
-                return $request->expectsJson() ? response()->json(['message' => 'This workspace is suspended.'], 403) : redirect('/account/subscription');
+            $planExpired = $tenant->subscription?->isExpired() === true;
+            if (($planExpired || (!$supportAccess && !$tenant->hasAccess()))
+                && !$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'account/subscription/stop-renewal', 'email/*', 'password/*')) {
+                if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
+                    if ($request->is('admin', 'admin/*') && $request->isMethod('GET')
+                        && !$request->expectsJson() && !$request->ajax() && $planExpired) {
+                        $context->activate($tenant);
+                        try {
+                            $user = Auth::guard('web')->user();
+                            if ($user && ($supportAccess || $user->hasVerifiedEmail())) {
+                                return $this->privateResponse(response()->view('saas.plan-expired', [
+                                    'subscriptionUrl' => tenant_route('saas.subscription'),
+                                    'exitClientUrl' => $supportAccess ? route('superadmin.exit-client') : null,
+                                ], 403));
+                            }
+                            if ($user) {
+                                return $this->privateResponse(redirect(tenant_route('verification.notice')));
+                            }
+                        } finally {
+                            $context->reset();
+                        }
+                    }
+                    $response = ($request->expectsJson() || $request->ajax())
+                        ? response()->json([
+                            'code' => $planExpired ? 'plan_expired' : 'workspace_unavailable',
+                            'message' => 'Renew your plan to regain access to AssistMyHR.',
+                            'renewal_url' => '/account/subscription',
+                        ], 403)
+                        : redirect('/account/subscription');
+                } else {
+                    $response = response('This workspace subscription is unavailable.', 410);
+                }
+
+                return $this->privateResponse($response);
             }
-         if (
-    !$supportAccess &&
-    !$tenant->hasAccess() &&
-    !$request->is(
-        'login',
-        'logout',
-        'account/subscription*',
-        'email/*',
-        'password/*'
-    )
-) {
-    return $request->is('admin*')
-        ? redirect('/account/subscription')
-        : response('This workspace subscription is unavailable.', 410);
-}
         }
         $context->activate($tenant);
         try {
@@ -125,14 +148,54 @@ class InitializeSaasTenant
                 // Serialize tenant writes so concurrent signups/imports cannot bypass model quotas.
                 return DB::connection('saas_landlord')->transaction(function () use ($tenant, $request, $next, $supportAccess) {
                     $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-                    if (!$supportAccess && !$request->is('login', 'logout', 'account/subscription*', 'email/*', 'password/*')) {
-                        abort_unless($locked->hasAccess(), 403, 'This subscription is unavailable.');
+                    if (!$request->is('login', 'logout', 'account/subscription', 'account/subscription/request-plan', 'account/subscription/checkout', 'account/subscription/confirm-payment', 'account/subscription/stop-renewal', 'email/*', 'password/*')) {
+                        $hasAccess = $supportAccess ? $locked->subscription?->isExpired() !== true : $locked->hasAccess();
+                        abort_unless($hasAccess, 403, 'This subscription is unavailable.');
                     }
                     return $this->privateResponse($next($request));
                 });
             }
             return $this->privateResponse($next($request));
         } finally { $context->reset(); }
+    }
+
+    private function findLoginWorkspace(TenantContext $context, string $email, string $password): ?Tenant
+    {
+        $connection = 'saas_login_lookup';
+        $configuration = 'database.connections.'.$connection;
+        $previous = config($configuration);
+        $accounts = [];
+
+        try {
+            foreach (Tenant::whereNotIn('status', ['provisioning', 'failed'])->lazyById() as $tenant) {
+                try {
+                    config([$configuration => $context->connectionConfig($tenant)]);
+                    $hash = DB::connection($connection)->table('users')
+                        ->whereRaw('LOWER(email) = ?', [$email])->value('password');
+                } catch (QueryException|\PDOException $exception) {
+                    Log::warning('Workspace database unavailable during public login lookup.', [
+                        'tenant_id' => $tenant->id,
+                        'code' => $exception->getCode(),
+                    ]);
+                    continue;
+                } finally {
+                    DB::purge($connection);
+                }
+                if (is_string($hash) && $hash !== '') {
+                    $accounts[] = [$tenant, $hash];
+                }
+            }
+        } finally {
+            config([$configuration => $previous]);
+        }
+
+        if (count($accounts) < 2) {
+            return $accounts[0][0] ?? null;
+        }
+
+        $matches = array_values(array_filter($accounts, fn ($account) => Hash::check($password, $account[1])));
+
+        return count($matches) === 1 ? $matches[0][0] : null;
     }
 
     private function smsWebhookTenant(Request $request): Tenant|\Symfony\Component\HttpFoundation\Response
@@ -175,7 +238,7 @@ class InitializeSaasTenant
         $message = 'The email address or password is incorrect.';
         $response = $request->expectsJson()
             ? response()->json(['message' => $message, 'errors' => ['email' => [$message]]], 422)
-            : redirect()->route('login')->withErrors(['email' => $message])->withInput($request->only('email'));
+            : redirect()->route('login')->withErrors(['email' => $message])->withInput($request->only('email', 'workspace'));
         return $this->privateResponse($response);
     }
     private function privateResponse($response)

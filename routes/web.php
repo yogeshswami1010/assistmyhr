@@ -71,6 +71,7 @@ Route::post('/zoom-webhook', [ZoomWebhookController::class, 'index'])
     ->name('zoom-webhook');
 Route::post('/telnyx-webhook', TelnyxWebhookController::class)
     ->name('telnyx-webhook');
+
 Route::post('/zoho-sign-webhook', \App\Http\Controllers\ZohoSignWebhookController::class)
     ->name('zoho-sign.webhook');
 
@@ -80,14 +81,23 @@ require __DIR__.'/website.php';
 Route::middleware(RequireTenantFeature::class.':consortium_registration')->group(function () {
     Route::get('/consortium-registration', [ConsortiumRegistrationController::class, 'create'])
         ->name('consortium-registration.create');
+    Route::get('/consortium-registration/token', [ConsortiumRegistrationController::class, 'token'])
+        ->middleware('throttle:30,1')
+        ->name('consortium-registration.token');
     Route::post('/consortium-registration', [ConsortiumRegistrationController::class, 'store'])
         ->middleware('throttle:10,1')
         ->name('consortium-registration.store');
+    Route::post('/consortium-registration/embed', [ConsortiumRegistrationController::class, 'storeEmbed'])
+        ->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class)
+        ->middleware(['signed:relative', 'throttle:10,1'])
+        ->name('consortium-registration.embed');
 });
 
 Route::get('/jobs-widget/{integration}', \App\Http\Controllers\Front\JobsWidgetController::class)->middleware('throttle:60,1')->name('jobs.widget');
 Route::get('/job-feeds/jooble.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'jooble'])->middleware('throttle:60,1')->name('jobs.feeds.jooble');
 Route::get('/job-feeds/assistmyhr.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'assistMyHr'])->middleware('throttle:60,1')->name('jobs.feeds.assistmyhr');
+Route::get('/job-feeds/jobillico.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'jobillico'])->middleware('throttle:60,1')->name('jobs.feeds.jobillico');
+Route::get('/job-feeds/talent.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'talent'])->middleware('throttle:60,1')->name('jobs.feeds.talent');
 Route::get('/job-feeds/postjobfree.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'postJobFree'])->middleware('throttle:60,1')->name('jobs.feeds.postjobfree');
 
 Route::name('jobs.')
@@ -306,6 +316,7 @@ Route::middleware('auth')->group(function () {
             Route::post('jobs/send-emails',            [AdminJobsController::class, 'sendEmails'])->name('jobs.sendEmails');
             Route::get('jobs/send-email',              [AdminJobsController::class, 'sendEmail'])->name('jobs.sendEmail');
             Route::post('jobs/update-visibility',      [AdminJobsController::class, 'updateVisibility'])->name('jobs.updateVisibility');
+            Route::post('jobs/whatjobs-preview', [AdminJobsController::class, 'whatJobsPreview'])->name('jobs.whatjobs-preview');
             Route::resource('jobs', AdminJobsController::class);
 
             // Job Applications — SPECIFIC routes FIRST (no wildcards)
@@ -370,6 +381,8 @@ Route::middleware('auth')->group(function () {
             // Archive / Candidate Database cascade routes
             Route::get('applications-archive/get-locations', [AdminApplicationArchiveController::class, 'getLocations'])
                 ->name('applications-archive.get-locations');
+            Route::get('applications-archive/get-jobs', [AdminApplicationArchiveController::class, 'getJobs'])
+                ->name('applications-archive.get-jobs');
 
             // Applications Archive
             Route::get('applications-archive/data',            [AdminApplicationArchiveController::class, 'data'])->name('applications-archive.data');
@@ -381,10 +394,12 @@ Route::middleware('auth')->group(function () {
             Route::get('job-onboard/data',              [AdminJobOnboardController::class, 'data'])->name('job-onboard.data');
             Route::get('job-onboard/send-offer/{id?}',  [AdminJobOnboardController::class, 'sendOffer'])->name('job-onboard.send-offer');
             Route::get('job-onboard/update-status/{id?}',[AdminJobOnboardController::class, 'updateStatus'])->name('job-onboard.update-status');
-            Route::prefix('document-sign')->name('document-sign.')->controller(\App\Http\Controllers\Admin\AdminOfferZohoSignController::class)->group(function () {
+            Route::prefix('document-sign')->name('document-sign.')->middleware(RequireTenantFeature::class.':document_sign')->controller(\App\Http\Controllers\Admin\AdminOfferZohoSignController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::post('clients', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'storeClient'])->name('clients.store');
                 Route::get('prepare', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'show'])->name('prepare');
+                Route::post('candidates/{id}', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'addCandidate'])->whereNumber('id')->name('candidates.add');
+                Route::delete('candidates/{id}', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'removeCandidate'])->whereNumber('id')->name('candidates.remove');
                 Route::post('prepare', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'store'])->name('store');
                 Route::post('documents/{id}/editor', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'editor'])->whereNumber('id')->name('documents.editor');
                 Route::post('documents/{id}/sync', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'sync'])->whereNumber('id')->name('documents.sync');
@@ -473,44 +488,45 @@ Route::middleware('auth')->group(function () {
 });
 Route::post('candidate-email-webhook', [\App\Http\Controllers\CandidateEmailWebhookController::class, '__invoke'])->name('candidate-email-webhook');
 
-// Route::get('/preview-client-review-email/{id}', function ($id) {
+Route::get('/preview-client-review-email/{id}', function ($id) {
 
-//     abort_unless(app()->environment('local'), 404);
+    abort_unless(app()->environment('local'), 404);
 
-//     $review = \App\CandidateClientReview::findOrFail($id);
+    $review = \App\CandidateClientReview::findOrFail($id);
 
-//     $message = \App\CandidateClientReviewMessage::where(
-//         'candidate_client_review_id', $review->id
-//     )
-//     ->where('direction', 'outbound')
-//     ->latest()
-//     ->firstOrFail();
+    $message = \App\CandidateClientReviewMessage::where(
+        'candidate_client_review_id', $review->id
+    )
+    ->where('direction', 'outbound')
+    ->latest()
+    ->firstOrFail();
 
-//     $sender = auth()->user() ?: \App\User::findOrFail(1);
+    $sender = auth()->user() ?: \App\User::findOrFail(1);
 
-//     $signature = \App\Services\CandidateEmailBody::render(
-//         '',
-//         $sender->email_signature,
-//         $sender->email_signature_image_url,
-//         $sender->email_signature_html
-//     );
+    $signature = \App\Services\CandidateEmailBody::render(
+        '',
+        $sender->email_signature,
+        $sender->email_signature_image_url,
 
-//     $application = \App\JobApplication::withTrashed()
-//         ->with('job.company')
-//         ->find($review->job_application_id);
+        $sender->email_signature_html
+    );
 
-//     $companyName = $application?->job?->company?->company_name
-//         ?: config('app.name');
+    $application = \App\JobApplication::withTrashed()
+        ->with('job.company')
+        ->find($review->job_application_id);
 
-//     return view('email.client-review-invitation', [
-//         'review' => $review,
-//         'bodyHtml' => \App\Services\ClientReviewContent::clean(
-//             (string) $message->body_html
-//         ),
-//         'reviewUrl' => app(\App\Services\CandidateClientReviewService::class)
-//             ->url($review),
-//         'signatureHtml' => $signature,
-//         'companyName' => $companyName,
-//     ]);
+    $companyName = $application?->job?->company?->company_name
+        ?: config('app.name');
 
-//     });
+    return view('email.client-review-invitation', [
+        'review' => $review,
+        'bodyHtml' => \App\Services\ClientReviewContent::clean(
+            (string) $message->body_html
+        ),
+        'reviewUrl' => app(\App\Services\CandidateClientReviewService::class)
+            ->url($review),
+        'signatureHtml' => $signature,
+        'companyName' => $companyName,
+    ]);
+
+    });

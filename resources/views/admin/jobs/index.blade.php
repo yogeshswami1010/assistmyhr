@@ -129,6 +129,7 @@
             <option value="closed">Closed</option>
             <option value="filled">Filled</option>
             <option value="on_hold">On Hold</option>
+            <option value="draft">{{ __('Draft') }}</option>
             <option value="expired">Expired</option>
         </select>
             <select id="jobsFilterLocation" class="rounded-lg border-[1.5px] border-[#E2DED8] bg-white py-2 pl-3 pr-9 text-[12.5px] font-[inherit] text-[#5A6478] outline-none focus:border-[#2563EB]" style="background-image:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%277%27 fill=%27none%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 stroke=%27%239CA3AF%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E');background-repeat:no-repeat;background-position:right 10px center;appearance:none;cursor:pointer;">
@@ -137,6 +138,10 @@
                     <option value="{{ $location->id }}">{{ ucwords($location->location) }}</option>
                 @endforeach
             </select>
+            <button id="jobsResetFilters" type="button"
+                class="whitespace-nowrap rounded-lg border border-[#E2DED8] bg-white px-3 py-2 text-[12.5px] font-semibold text-[#5A6478] transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500">
+                {{ __('Reset Filters') }}
+            </button>
             <div class="ml-auto flex items-center gap-1 text-[12px] text-[#8892A0]">
                 @lang('modules.jobCategoriesPage.showing')
                 <span class="mx-1 font-semibold text-[#1A1E2E]" id="jobsShowCount">0</span>
@@ -160,8 +165,8 @@
                         <th class="w-12 whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-bold uppercase tracking-wide text-[#8892A0]">#</th>
                         <th class="whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-bold uppercase tracking-wide text-[#8892A0]">@lang('modules.jobs.jobTitle')</th>
                         <th class="whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-bold uppercase tracking-wide text-[#8892A0]">
-                        Start Date
-                    </th>
+                            {{ __('Start Date') }}
+                        </th>
                         <th class="whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-bold uppercase tracking-wide text-[#8892A0]">@lang('app.company')</th>
                         <th class="whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-bold uppercase tracking-wide text-[#8892A0]">@lang('modules.dashboard.totalOpenings')</th>
                         <th class="whitespace-nowrap px-4 py-2.5 text-left text-[10.5px] font-bold uppercase tracking-wide text-[#8892A0]">@lang('menu.locations')</th>
@@ -304,6 +309,7 @@
             closed: 'bg-[#F1F3F7] text-[#8892A0]',
             filled: 'bg-[#EFF6FF] text-[#2563EB]',
             on_hold: 'bg-[#FFF7ED] text-[#EA580C]',
+            draft: 'bg-slate-100 text-slate-700',
             expired: 'bg-[#FEF2F2] text-[#DC2626]'
         };
 
@@ -312,6 +318,7 @@
             closed: I18N.closed,
             filled: I18N.filled,
             on_hold: I18N.onHold,
+            draft: @json(__('Draft')),
             expired: I18N.expired
         };
 
@@ -323,29 +330,22 @@
             + style + '">' + esc(label) + '</span>';
     }
 
-    function updateKpisFromJobs() {
-    document.getElementById('statTotal').textContent =
-        JOBS.length.toLocaleString();
+    function updateKpisFromJobs(jobs) {
+        let open = 0;
+        let closed = 0;
+        let openings = 0;
 
-    document.getElementById('statOpen').textContent =
-        JOBS.filter(function (j) {
-            return j.status === 'open';
-        }).length.toLocaleString();
+        for (const job of jobs) {
+            if (job.status === 'open') open++;
+            if (job.status === 'closed') closed++;
+            openings += Number(job.openings) || 0;
+        }
 
-    document.getElementById('statInactive').textContent =
-        JOBS.filter(function (j) {
-            return j.status === 'closed';
-        }).length.toLocaleString();
-
-    var openings = 0;
-
-    JOBS.forEach(function (j) {
-        openings += Number(j.openings) || 0;
-    });
-
-    document.getElementById('statOpenings').textContent =
-        openings.toLocaleString();
-}
+        document.getElementById('statTotal').textContent = jobs.length.toLocaleString();
+        document.getElementById('statOpen').textContent = open.toLocaleString();
+        document.getElementById('statInactive').textContent = closed.toLocaleString();
+        document.getElementById('statOpenings').textContent = openings.toLocaleString();
+    }
 
     function renderTable() {
         const data = getFiltered();
@@ -353,7 +353,7 @@
         const empty = document.getElementById('jobsEmptyState');
         document.getElementById('jobsShowCount').textContent = data.length;
         document.getElementById('jobsTotalCount').textContent = JOBS.length;
-        updateKpisFromJobs();
+        updateKpisFromJobs(data);
 
         if (!data.length) {
             tbody.innerHTML = '';
@@ -377,21 +377,12 @@
             html += '<td class="px-4 py-3 align-middle text-[12.5px] font-semibold text-[#C4CBD4]">' + String(i + 1).padStart(2, '0') + '</td>';
             html += '<td class="px-4 py-3 align-middle">'
                 + '<a href="' + esc(j.editUrl) + '" class="text-[13.5px] font-bold leading-snug text-[#1A1E2E] hover:text-[#2563EB] transition-colors">' + esc(j.title) + '</a>';
-          html += '<div class="mt-1 flex flex-wrap items-center gap-2">';
-html += '<span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] font-semibold" style="background:' + c.bg + ';color:' + c.tc + '">' + esc(j.category) + '</span>';
-html += '<span class="text-[11px] font-semibold text-[#B0B8C4]">' + esc(j.jobType) + '</span></div></td>';
-
-html += '<td class="px-4 py-3 align-middle text-[12px] font-medium text-[#5A6478]">';
-html += esc(j.startDate
-    ? new Date(j.startDate).toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-    })
-    : '—');
-html += '</td>';
-
-html += '<td class="px-4 py-3 align-middle">';
+            html += '<div class="mt-1 flex flex-wrap items-center gap-2">';
+            html += '<span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] font-semibold" style="background:' + c.bg + ';color:' + c.tc + '">' + esc(j.category) + '</span>';
+            html += '<span class="text-[11px] font-semibold text-[#B0B8C4]">' + esc(j.jobType) + '</span></div></td>';
+            html += '<td class="px-4 py-3 align-middle whitespace-nowrap text-[12px] font-medium text-[#5A6478]">'
+                + esc(j.startDate || '—') + '</td>';
+            html += '<td class="px-4 py-3 align-middle">';
             html += '<div class="text-[11.5px] font-semibold text-[#3D4A5C]">' + esc(j.company) + '</div>';
             if (j.companyLocation) {
                 html += '<div class="mt-0.5 flex items-center gap-1 text-[11px] text-[#B0B8C4]">';
@@ -458,6 +449,19 @@ if (canCopy) {
     document.getElementById('jobsFilterCompany')?.addEventListener('change', renderTable);
     document.getElementById('jobsFilterStatus')?.addEventListener('change', renderTable);
     document.getElementById('jobsFilterLocation')?.addEventListener('change', renderTable);
+
+    document.getElementById('jobsResetFilters')?.addEventListener('click', function () {
+        for (const id of ['jobsTableSearch', 'jobsFilterCompany', 'jobsFilterStatus', 'jobsFilterLocation']) {
+            document.getElementById(id).value = '';
+        }
+
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('company')) {
+            url.searchParams.delete('company');
+            window.history.replaceState(window.history.state, '', url);
+        }
+        renderTable();
+    });
 
     document.getElementById('jobsMasterCb')?.addEventListener('change', function () {
         const data = getFiltered();

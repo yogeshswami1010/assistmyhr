@@ -135,7 +135,7 @@ class GoogleRegistrationController extends Controller
             return redirect(tenant_route('verification.notice'));
         }
 
-        return redirect(tenant_route($tenant->hasAccess() ? 'admin.dashboard' : 'saas.subscription'));
+        return redirect(tenant_route($tenant->hasAccess() || $tenant->subscription?->isExpired() ? 'admin.dashboard' : 'saas.subscription'));
     }
 
     private function failed(\Throwable $exception, string $returnRoute)

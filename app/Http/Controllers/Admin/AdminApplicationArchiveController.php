@@ -11,6 +11,7 @@ use App\Job;
 use App\JobLocation;
 use App\Company;
 use App\Question;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Maatwebsite\Excel\Excel as ExcelExcel;
@@ -33,7 +34,8 @@ class AdminApplicationArchiveController extends AdminBaseController
         $this->companies = Company::select('id', 'company_name')->orderBy('company_name')->get();
         $this->jobs      = Job::select('id', 'title')->orderBy('title')->get();
         $this->locations = JobLocation::select('id', 'location')->orderBy('location')->get();
-        $this->statuses = ApplicationStatus::whereNotNull('job_id')->select('id', 'job_id', 'status')->orderBy('position')->get();
+        $this->statuses = ApplicationStatus::select('id', 'status')->orderBy('position')->orderBy('id')->get()
+            ->unique(fn ($status) => mb_strtolower(trim($status->status)));
 
 
         $this->questions = Question::select('id', 'question')->orderBy('question')->get();
@@ -41,10 +43,8 @@ class AdminApplicationArchiveController extends AdminBaseController
         return view('admin.applications-archive.index', $this->data);
     }
 
-    public function data(Request $request)
+    private function candidateQuery(Request $request, ?string $legacySkill = null): Builder
     {
-        abort_if(! $this->user->cans('view_job_applications'), 403);
-
         $jobApplications = JobApplication::withTrashed()
             ->whereNull('moved_to_trash_at')
             ->with([
@@ -54,9 +54,10 @@ class AdminApplicationArchiveController extends AdminBaseController
             ])
             ->orderBy('created_at', 'desc');  
         // ── Skill filter ───────────────────────────────────────────────
-        if ($request->filled('skill')) {
+        $skillFilter = trim((string) $request->input('skill', $legacySkill));
+        if ($skillFilter !== '' && !in_array($skillFilter, ['all', 'undefined'], true)) {
             $skill = Skill::select('id', 'name')
-                ->where('name', 'LIKE', '%' . strtolower($request->skill) . '%')
+                ->where('name', 'LIKE', '%' . strtolower($skillFilter) . '%')
                 ->first();
 
             if ($skill) {
@@ -84,6 +85,13 @@ class AdminApplicationArchiveController extends AdminBaseController
             $jobApplications->where('location_id', $request->location);
         }
 
+        $statusName = mb_strtolower(trim($request->string('status_name')->toString()));
+        if ($statusName !== '') {
+            $jobApplications->whereHas('status', fn ($query) => $query->whereRaw('LOWER(TRIM(status)) = ?', [$statusName]));
+        } elseif ($request->filled('status') && $request->status !== 'all') {
+            $jobApplications->where('status_id', $request->status);
+        }
+
         // ── Question / answer filter ──────────────────────────────────
         if ($request->filled('questions') && $request->questions !== 'all') {
             $jobApplications->whereHas('answers', function ($q) use ($request) {
@@ -103,7 +111,14 @@ class AdminApplicationArchiveController extends AdminBaseController
             $jobApplications->whereDate('created_at', '<=', $request->end_date);
         }
 
-        return DataTables::of($jobApplications)
+        return $jobApplications;
+    }
+
+    public function data(Request $request)
+    {
+        abort_if(! $this->user->cans('view_job_applications'), 403);
+
+        return DataTables::of($this->candidateQuery($request))
 
         ->addColumn('select_orders', function ($row) {
             return '<input type="checkbox" name="check[]" class="checkBoxClass" value="'.$row->id.'">';
@@ -114,9 +129,12 @@ class AdminApplicationArchiveController extends AdminBaseController
                 ->map(fn($word) => ucfirst(strtolower($word)))
                 ->join(' ');
 
-            return '<a href="javascript:;" class="show-detail" data-row-id="'.$row->id.'">'
-                . $name .
-                '</a>';
+            $initial = mb_strtoupper(mb_substr($name, 0, 1));
+
+            return '<div class="ja-applicant">'
+                . '<span class="ja-applicant-avatar" aria-hidden="true">'.e($initial).'</span>'
+                . '<button type="button" class="show-detail ja-applicant-name" data-row-id="'.$row->id.'">'.e($name).'</button>'
+                . '</div>';
         })
 
         ->addColumn('title', function ($row) {
@@ -130,41 +148,39 @@ class AdminApplicationArchiveController extends AdminBaseController
         ->addColumn('status', function ($row) {
 
             if ($row->trashed()) {
-                return '<span class="label label-danger">Archived</span>';
+                return '<span class="ja-status-pill ja-status-red">'.e(__('Archived')).'</span>';
             }
 
             // Show actual status if assigned
             if ($row->status_id && $row->status) {
-                return '<span class="label label-success">'
-                    . e(ucfirst($row->status->status))
-                    . '</span>';
+                $stage = $row->status->status;
+                $tone = match (strtolower($stage)) {
+                    'applied' => 'blue',
+                    'interview' => 'amber',
+                    'hired' => 'green',
+                    'rejected' => 'red',
+                    default => 'neutral',
+                };
+
+                return '<span class="ja-status-pill ja-status-'.$tone.'">'.e(ucfirst($stage)).'</span>';
             }
 
             // Candidate with no status assigned
             if ($row->is_candidate) {
-                return '<span class="label">Internal</span>';
+                return '<span class="ja-status-pill ja-status-neutral">'.e(__('Internal')).'</span>';
             }
 
-            return '<span class="label label-default">No Status</span>';
+            return '<span class="ja-status-pill ja-status-neutral">'.e(__('No Status')).'</span>';
         })
 
         ->addColumn('action', function ($row) {
-
-            $buttons = '';
-
-            if ($this->user->cans('view_job_applications')) {
-                $buttons .= '
-                    <a href="javascript:;"
-                    class="btn btn-info btn-circle show-detail"
-                    data-row-id="'.$row->id.'">
-                        <i class="fa fa-search"></i>
-                    </a>';
+            if (! $this->user->cans('view_job_applications')) {
+                return '';
             }
 
-            return '
-                <div class="btn-group">
-                    '.$buttons.'
-                </div>';
+            return '<div class="flex justify-end"><button type="button" class="show-detail ja-act-btn inline-flex items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-700"'
+                . ' data-row-id="'.$row->id.'" aria-label="'.e(__('View profile')).'" title="'.e(__('View profile')).'">'
+                . '<i class="fa fa-eye" aria-hidden="true"></i></button></div>';
         })
 
         ->rawColumns([
@@ -228,13 +244,20 @@ class AdminApplicationArchiveController extends AdminBaseController
         return Reply::dataOnly(['status' => 'success', 'view' => $view]);
     }
 
-    public function export($skill)
+    public function export(Request $request, string $skill)
     {
-        $filters = ['skill' => $skill];
-        $data    = ['company' => $this->companyName];
+        abort_if(! $this->user->cans('view_job_applications'), 403);
+
+        $validated = $request->validate([
+            'selected_ids' => ['sometimes', 'required', 'string', 'regex:/\A[1-9][0-9]*(?:,[1-9][0-9]*)*\z/'],
+        ]);
+        $candidates = $this->candidateQuery($request, $skill);
+        if (isset($validated['selected_ids'])) {
+            $candidates->whereIn('job_applications.id', explode(',', $validated['selected_ids']));
+        }
 
         return Excel::download(
-            new JobApplicationArchiveExport($filters, $data),
+            new JobApplicationArchiveExport($candidates, $this->companyName),
             __('modules.applicationArchive.exportFileName') . '.xlsx',
             ExcelExcel::XLSX
         );
@@ -248,31 +271,23 @@ class AdminApplicationArchiveController extends AdminBaseController
 
         return Reply::success(__('messages.recordDeleted'));
     }
-        public function getLocations(Request $request)
+    public function getLocations(Request $request)
     {
-        $companyId = $request->input('companyId');
+        abort_unless($this->user->cans('view_job_applications'), 403);
 
-        // If specific company selected, only get locations linked to that company's jobs
-        if ($companyId && $companyId !== 'all' && $companyId !== '') {
-            $locationIds = \DB::table('job_job_locations')
-                ->join('jobs', 'jobs.id', '=', 'job_job_locations.job_id')
-                ->where('jobs.company_id', $companyId)
-                ->distinct()
-                ->pluck('job_job_locations.location_id');
+        $candidates = $this->candidateQuery($request)->reorder()->select('location_id');
+        $locations = JobLocation::whereIn('id', $candidates)->orderBy('location')->get(['id', 'location']);
 
-            $locations = JobLocation::whereIn('id', $locationIds)
-                ->orderBy('location')
-                ->get();
-        } else {
-            // No company filter - show all locations
-            $locations = JobLocation::orderBy('location')->get();
-        }
+        return response()->json(['locations' => $locations]);
+    }
 
-        $html = '<option value="all">' . __('modules.jobApplication.allLocation') . '</option>';
-        foreach ($locations as $location) {
-            $html .= '<option value="' . $location->id . '">' . ucfirst($location->location) . '</option>';
-        }
+    public function getJobs(Request $request)
+    {
+        abort_unless($this->user->cans('view_job_applications'), 403);
 
-        return response()->json(['locations' => $html]);
+        $candidates = $this->candidateQuery($request)->reorder()->select('job_id');
+        $jobs = Job::whereIn('id', $candidates)->orderBy('title')->get(['id', 'title']);
+
+        return response()->json(['jobs' => $jobs]);
     }
 }

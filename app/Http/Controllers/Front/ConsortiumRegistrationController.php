@@ -8,18 +8,48 @@ use App\Http\Controllers\Controller;
 use App\Services\ResumePdfConverter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 class ConsortiumRegistrationController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
-        return view('front.consortium-registration');
+        $embedAction = $request->boolean('embed') ? $this->embedAction() : null;
+        $response = response()->view('front.consortium-registration', compact('embedAction'))
+            ->header('Cache-Control', 'private, no-store');
+
+        if ($embedAction) {
+            $response->header('Content-Security-Policy', "frame-ancestors 'self' https://consortiumstaffing.ca https://www.consortiumstaffing.ca");
+            $response->header('Referrer-Policy', 'no-referrer');
+        }
+
+        return $response;
+    }
+
+    private function embedAction(): string
+    {
+        return URL::temporarySignedRoute('consortium-registration.embed', now()->addHours(4), tenant_parameters(), false);
+    }
+
+    public function token(Request $request): JsonResponse
+    {
+        return response()->json($request->boolean('embed')
+            ? ['action' => $this->embedAction()]
+            : ['token' => $request->session()->token()])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
     {
         $this->persist($request);
+        if ($request->expectsJson()) {
+            $request->session()->flash('registration_success', true);
+
+            return response()->json(['redirect' => tenant_route('consortium-registration.create', [], false)]);
+        }
+
         return back()->with('registration_success', true);
     }
 
@@ -40,6 +70,13 @@ class ConsortiumRegistrationController extends Controller
             'message' => 'Registration submitted successfully.',
             'registration_id' => $registration->id,
         ]), $request);
+    }
+
+    public function storeEmbed(Request $request): JsonResponse
+    {
+        $this->persist($request);
+
+        return response()->json(['submitted' => true]);
     }
 
     private function persist(Request $request): ConsortiumRegistration
@@ -85,11 +122,24 @@ class ConsortiumRegistrationController extends Controller
                 // Converted Word files expose a .pdf client name, ensuring the
                 // stored hash, download name, and ATS preview all use PDF.
                 $data['resume_original_name'] = $resume->getClientOriginalName();
-                $data['resume_file'] = Files::uploadLocalOrS3($resume, 'registration-resumes');
             } catch (\Throwable $exception) {
                 report($exception);
                 throw ValidationException::withMessages([
                     'resume' => 'The Word resume could not be converted to PDF. Please upload a valid DOC, DOCX, or PDF file.',
+                ]);
+            }
+
+            try {
+                $data['resume_file'] = Files::uploadLocalOrS3($resume, 'registration-resumes');
+                $disk = Storage::disk(config('filesystems.default') === 'local' ? 'local' : 's3');
+                $path = 'registration-resumes/'.$data['resume_file'];
+                if (!$disk->exists($path) || $disk->size($path) === 0) {
+                    throw new \RuntimeException('The registration résumé was not written to storage.');
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
+                throw ValidationException::withMessages([
+                    'resume' => 'The résumé could not be saved. Please try uploading it again.',
                 ]);
             } finally {
                 $converter->cleanup($resume);

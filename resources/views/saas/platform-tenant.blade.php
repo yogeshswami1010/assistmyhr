@@ -104,7 +104,7 @@
 <section class="client-panel" role="tabpanel" id="client-panel-overview" aria-labelledby="client-tab-overview">
 @php($currentPlan = $tenant->subscription?->plan)
 <div class="co-grid">
-<div class="card co-account"><div class="co-heading"><span class="co-avatar" aria-hidden="true">{{ mb_substr($tenant->name,0,1) }}</span><div><h2>{{ $tenant->name }}</h2><span class="co-muted">Client account</span></div></div><dl class="co-details"><div><dt>Owner email</dt><dd>{{ $tenant->owner_email }}<br><span class="co-badge {{ $tenant->owner_email_verified ? 'active' : '' }}" style="margin-top:6px">{{ $tenant->owner_email_verified === null ? 'Verification unavailable' : ($tenant->owner_email_verified ? 'Email verified' : 'Email not verified') }}</span></dd></div><div><dt>Workspace</dt><dd>{{ $tenant->slug }}</dd></div><div><dt>Created</dt><dd>{{ $tenant->created_at?->format('d M Y') ?? 'Unavailable' }}</dd></div><div><dt>Account status</dt><dd><span class="co-badge {{ $tenant->status }}">{{ ucfirst($tenant->status) }}</span></dd></div></dl></div>
+<div class="card co-account"><div class="co-heading"><span class="co-avatar" aria-hidden="true">{{ mb_substr($tenant->name,0,1) }}</span><div><h2>{{ $tenant->name }}</h2><span class="co-muted">Client account</span></div></div><dl class="co-details"><div><dt>Owner email</dt><dd>{{ $tenant->owner_email }}<br><span class="co-badge {{ $tenant->owner_email_verified ? 'active' : '' }}" style="margin-top:6px">{{ $tenant->owner_email_verified === null ? 'Verification unavailable' : ($tenant->owner_email_verified ? 'Email verified' : 'Email not verified') }}</span></dd></div><div><dt>Workspace</dt><dd>{{ $tenant->slug }}</dd></div><div><dt>Database name</dt><dd>{{ $tenant->database_name ?: 'Not assigned' }}</dd></div><div><dt>Created</dt><dd>{{ $tenant->created_at?->format('d M Y') ?? 'Unavailable' }}</dd></div><div><dt>Account status</dt><dd><span class="co-badge {{ $tenant->status }}">{{ ucfirst($tenant->status) }}</span></dd></div></dl></div>
 <div class="card co-subscription"><div class="co-heading"><div><span class="co-eyebrow">CURRENT SUBSCRIPTION</span><h2>{{ $tenant->subscription?->status === 'trialing' ? '30-day free trial · 3 users' : ($currentPlan?->name ?? 'Unavailable') }}</h2></div><span class="co-badge {{ $tenant->subscription?->status }}">{{ ucfirst($tenant->subscription?->status ?? 'Unavailable') }}</span></div><div class="co-expiry"><span class="co-muted">Subscription expiry</span><strong>{{ $tenant->subscription?->expires_at?->format('d M Y') ?? 'No expiry' }}</strong>@if($tenant->subscription?->expires_at)<small class="co-muted">{{ $tenant->subscription->expires_at->format('H:i') }} UTC</small>@endif</div><button type="button" class="secondary" onclick="document.getElementById('client-tab-subscription').click()">Manage subscription &rarr;</button></div>
 </div>
 @if($usage)
@@ -170,7 +170,9 @@
 <section class="client-panel" role="tabpanel" id="client-panel-outlook" aria-labelledby="client-tab-outlook" hidden>
 @include('saas.platform-microsoft-inbox')
 </section>
-<section class="client-panel" role="tabpanel" id="client-panel-history" aria-labelledby="client-tab-history" hidden><div class="card"><h2>Audit history</h2>@include('saas.audit', ['logs'=>$logs])</div>
+<section class="client-panel" role="tabpanel" id="client-panel-history" aria-labelledby="client-tab-history" hidden>
+    @include('saas.platform-subscription-payments')
+    <div class="card"><h2>Audit history</h2>@include('saas.audit', ['logs'=>$logs])</div>
 </section>
 <section class="client-panel" role="tabpanel" id="client-panel-account" aria-labelledby="client-tab-account" hidden>@if(!in_array($tenant->status,['failed','provisioning']))<div class="grid"><div class="card"><h2>Workspace access</h2><form method="post" action="{{ route('superadmin.tenants.update', $tenant) }}">@csrf<input type="hidden" name="client_tab" value="account"> @method('PUT')<label class="bs-set-lbl">Status</label><select class="bs-f-sel" name="status"><option value="active" @selected($tenant->status==='active')>Active</option><option value="suspended" @selected($tenant->status==='suspended')>Suspended</option></select><label class="bs-set-lbl">Reason</label><textarea class="bs-f-textarea" name="reason" required maxlength="1000"></textarea><button>Update access</button></form></div><div class="card"><h2>Approve owner email</h2><p class="muted">Use only after independently confirming the owner's identity if email delivery is unavailable.</p><form method="post" action="{{ route('superadmin.tenants.verify-owner',$tenant) }}">@csrf<input type="hidden" name="client_tab" value="account"><label class="bs-set-lbl">Verification reason</label><textarea class="bs-f-textarea" name="reason" required maxlength="1000"></textarea><button class="secondary">Approve owner email</button></form></div></div>@endif
 @if($tenant->slug !== 'main' && $tenant->status !== 'provisioning')
@@ -353,7 +355,7 @@
     });
 
     // Restore previously selected tab
-    var initial = @json(old('client_tab', session('client_tab')));
+    var initial = @json(request()->has('payments_page') ? 'history' : old('client_tab', session('client_tab')));
 
     if (!initial) {
         try {

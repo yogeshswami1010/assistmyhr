@@ -72,7 +72,7 @@ Mail::assertSent(WebsiteEnquiryReceived::class, fn($mail) => $mail->enquiry->id 
 $invalidPayloads = [
     ['email' => "demo@example.test\r\nBcc: attacker@example.test"], ['email' => 'invalid'], ['kind' => 'admin'], ['kind' => null],
     ['topic' => 'Unsupported'], ['kind' => 'demo', 'topic' => 'Pricing'], ['website' => 'spam.example'],
-    ['name' => str_repeat('a', 151)], ['name' => []], ['message' => ''], ['message' => str_repeat('a', 10001)],
+    ['name' => str_repeat('a', 151)], ['name' => []], ['company' => ''], ['kind' => 'contact', 'message' => ''], ['message' => str_repeat('a', 10001)],
 ];
 foreach ($invalidPayloads as $index => $override) {
     check($enquiryHttp(array_replace($enquiryPayload, $override), true, '192.0.2.'.($index + 10))->getStatusCode() === 422, 'Malformed enquiry is rejected #'.$index);
@@ -88,7 +88,8 @@ Auth::guard('web')->login(App\User::findOrFail(1));
 $session->put('saas_tenant_id', $gamma->id);
 App\Saas\Tenant::whereKey($gamma->id)->update(['status' => 'suspended']);
 $context->reset();
-check($enquiryHttp(array_replace($enquiryPayload, ['email' => 'locked@example.test']), true, '192.0.2.60')->isOk(), 'Public enquiry works for an unverified suspended workspace');
+check($enquiryHttp(array_replace($enquiryPayload, ['email' => 'locked@example.test', 'message' => null]), true, '192.0.2.60')->isOk(), 'Demo without a message works for an unverified suspended workspace');
+check(WebsiteEnquiry::where('email', 'locked@example.test')->firstOrFail()->message === '', 'Optional demo message is stored without requiring a schema change');
 check($context->current() === null, 'Public submission never activates a tenant');
 $context->activate($gamma);
 check(!Schema::hasTable('saas_website_enquiries'), 'Enquiries are not copied into a tenant database');
@@ -133,10 +134,12 @@ check($response->isOk() && str_contains($response->getContent(), '&lt;script&gt;
 check($contactEnquiry->fresh()->read_at !== null, 'Opening enquiry details marks it read');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries?kind=contact&unread=1', 'GET');
 check(!str_contains($response->getContent(), 'contact@example.test'), 'Unread filter excludes a message already opened');
+$response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries?q=mail-failure%40example.test', 'GET');
+check($response->isOk() && str_contains($response->getContent(), 'mail-failure@example.test') && !str_contains($response->getContent(), 'contact@example.test'), 'Inbox search filters by sender email');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries/'.$failedEnquiry->id, 'GET');
 check(str_contains($response->getContent(), 'Email not sent') && str_contains($response->getContent(), 'request is saved'), 'Admin sees failed notification status beside saved request details');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin', 'GET');
-check(str_contains($response->getContent(), 'Recent demo requests and contact messages') && str_contains($response->getContent(), 'Open enquiries inbox'), 'Super admin dashboard includes recent website submissions');
+check(str_contains($response->getContent(), 'Unread website enquiries') && !str_contains($response->getContent(), 'Recent website enquiries'), 'Super admin dashboard shows the unread count without a recent submissions table');
 check(str_contains($response->headers->get('Cache-Control'), 'no-store'), 'Private enquiry pages are not publicly cached');
 
 // Rerunning the central migration from tenant maintenance must preserve the inbox.

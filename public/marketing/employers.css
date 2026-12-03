@@ -1,0 +1,45 @@
+.employer-page { color:#142c4d; background:#fff; line-height:1.65; }
+.employer-wrap { width:min(calc(100% - 48px), 1200px); margin-inline:auto; }
+.employer-hero { padding:23px 0 clamp(45px,7vw,90px); background:radial-gradient(ellipse at 85% 45%, #dfebff 0, transparent 65%), #f4f8ff; }
+.employer-breadcrumb { display:flex; align-items:center; gap:10px; margin-bottom:clamp(26px,4.5vw,62px); color:#435e80; font-size:13px; }
+.employer-breadcrumb a { color:#174fae; text-decoration:underline; text-underline-offset:3px; }
+.employer-hero-grid, .employer-insight-grid { display:grid; grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr); align-items:center; gap:clamp(24px,5vw,66px); }
+.employer-hero h1 { margin:0 0 20px; font-size:clamp(38px,5.5vw,70px); line-height:1.06; letter-spacing:-.052em; }
+.employer-hero h1 span { color:#205ac2; }
+.employer-hero-copy > p { max-width:43ch; margin:0 0 25px; color:#3b5677; font-size:clamp(16px,1.7vw,20px); }
+.employer-actions { display:flex; flex-wrap:wrap; gap:11px; }
+.employer-page a.employer-button { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:46px; padding:10px 17px; border:1px solid #245dcc; border-radius:9px; background:#245dcc; color:#fff; font-size:14px; font-weight:750; text-decoration:none; }
+.employer-page a.employer-button:hover { background:#174598; }
+.employer-page a.employer-button-secondary { border-color:#8aadda; background:#fff; color:#164991; }
+.employer-page a.employer-button-secondary:hover { background:#edf5ff; }
+.employer-page a:focus-visible, .employer-page summary:focus-visible { outline:3px solid #4b8cf5; outline-offset:4px; }
+.employer-screen { min-width:0; margin:0; padding:10px; border:1px solid #dce6f6; border-radius:15px; background:#fff; box-shadow:0 16px 36px #183d7520; }
+.employer-screen img { display:block; width:100%; height:auto; border:1px solid #e2ebf7; border-radius:8px; }
+.employer-screen figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; padding:9px 4px 2px; color:#395575; font-size:13px; }
+.employer-screen figcaption a, .employer-page a.employer-text-link, .employer-faq p a { color:#174fae; text-decoration:underline; text-underline-offset:3px; }
+.employer-section, .employer-insight { padding-block:clamp(34px,6vw,76px); }
+.employer-page h2 { margin:0 0 14px; font-size:clamp(24px,3.6vw,44px); line-height:1.13; letter-spacing:-.035em; }
+.employer-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:22px 0 0; padding:0; list-style:none; }
+.employer-steps li { padding:19px; border:1px solid #dce7f5; border-radius:12px; background:#f8fbff; }
+.employer-steps li > span { color:#205ac2; font-weight:800; font-size:13px; }
+.employer-steps h3 { margin:5px 0 7px; font-size:17px; line-height:1.25; }
+.employer-steps p, .employer-insight p, .employer-setup p, .employer-faq p { margin:0; color:#3b5677; }
+.employer-insight { background:#f1f6ff; }
+.employer-insight p, .employer-setup p { max-width:48ch; margin-bottom:14px; }
+.employer-getting-started, .employer-guide-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(14px,3vw,30px); align-items:start; }
+.employer-setup { padding:clamp(18px,3vw,34px); border:1px solid #dce7f5; border-radius:13px; background:#f8fbff; }
+.employer-getting-started h2, .employer-resources h2 { font-size:clamp(22px,2.9vw,34px); }
+.employer-faq details { margin-top:10px; border:1px solid #dce7f5; border-radius:10px; }
+.employer-faq summary { padding:13px 15px; cursor:pointer; font-weight:750; }
+.employer-faq p { padding:0 15px 15px; }
+.employer-resources { background:#f4f8ff; }
+.employer-guide-grid a { display:flex; justify-content:space-between; align-items:center; gap:14px; height:100%; padding:16px 18px; border:1px solid #dce7f5; border-radius:10px; background:#fff; color:#174681; font-weight:750; }
+.employer-guide-grid a:hover { border-color:#86a9db; }
+.employer-demo { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:clamp(22px,4vw,42px); background:#10264b; color:#fff; border-radius:15px; }
+.employer-demo h2 { margin:0; color:#fff; }
+@media(max-width:900px) { .employer-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) {
+    .employer-wrap { width:calc(100% - 32px); }
+    .employer-hero-grid, .employer-insight-grid, .employer-getting-started, .employer-guide-grid { grid-template-columns:1fr; }
+}
+@media(max-width:400px) { .employer-steps { grid-template-columns:1fr; } }

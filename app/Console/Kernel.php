@@ -30,11 +30,15 @@ class Kernel extends ConsoleKernel
     {
         if (config('saas.enabled')) {
             $schedule->command('saas:maintenance minute')->everyMinute()->withoutOverlapping();
+            if (config('helcim.auto_renewal')) {
+                $schedule->command('saas:renew-subscriptions')->everyMinute()->withoutOverlapping();
+            }
             $schedule->command('saas:maintenance daily')->dailyAt('02:00')->withoutOverlapping();
             return;
         }
         $schedule->command('candidate-emails:import-replies')->everyMinute()->withoutOverlapping();
         $schedule->command('client-reviews:notify')->everyMinute()->withoutOverlapping();
+        $schedule->command('whatjobs:sync')->everyMinute()->withoutOverlapping();
         // Moved to routes/console.php
     }
 

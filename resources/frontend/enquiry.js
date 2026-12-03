@@ -57,6 +57,9 @@ contactForm.addEventListener('submit', async event => {
     if (!response.ok || result.success !== true) {
       throw new Error(result.message || 'Unable to send your enquiry. Please try again.');
     }
+    if (payload.kind === 'demo') {
+      (window.dataLayer ||= []).push({ event: 'demo_request_success' });
+    }
     const successMessage = payload.kind === 'demo'
       ? 'Thank you! Your demo request has been submitted successfully. Our team will contact you shortly.'
       : 'Thank you! Your message has been submitted successfully. Our team will get back to you shortly.';

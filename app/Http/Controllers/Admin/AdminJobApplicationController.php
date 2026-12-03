@@ -113,7 +113,7 @@ class AdminJobApplicationController extends AdminBaseController
 
             // Filter  by Location
             if ($request->location != 'all' && $request->location != '') {
-                $q->where('job_applications.location_id', '=', $request->location);
+                $q->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
             }
 
             // Filter  by question
@@ -179,7 +179,7 @@ class AdminJobApplicationController extends AdminBaseController
 
                 // Filter  by Location
                 if ($request->location != 'all' && $request->location != '') {
-                    $r->where('job_applications.location_id', '=', $request->location);
+                    $r->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
                 }
 
                 if ($request->questions != 'all' && $request->questions != '') {
@@ -255,10 +255,9 @@ class AdminJobApplicationController extends AdminBaseController
 
         $this->jobs = Job::activeJobs();
 
-        $this->locations = JobJobLocation::select('job_job_locations.*')
-            ->with(['job', 'location_data'])
-            ->join('jobs', 'jobs.id', 'job_job_locations.job_id')
-            ->get();
+        $this->locations = JobJobLocation::with(['job:id,title', 'location:id,location'])
+            ->get()
+            ->filter(fn (JobJobLocation $assignment) => $assignment->job !== null && $assignment->location !== null);
 
         $this->gender = [
             'male' => __('modules.front.male'),
@@ -366,6 +365,7 @@ class AdminJobApplicationController extends AdminBaseController
             'job_applications.job_id',
             'job_applications.status_id',
             'job_applications.full_name',
+            'job_applications.job_board_source',
             'job_applications.skills',
             'job_applications.location_id',   // ← this was the ambiguous one
             'job_applications.created_at'
@@ -411,14 +411,20 @@ class AdminJobApplicationController extends AdminBaseController
             });
         }
 
-        // Filter by status
-        if ($request->filled('status_name')) {
-            $statusName = mb_strtolower(trim($request->status_name));
+        // Global stages can have a different ID in every job pipeline.
+        $statusId = filter_var($request->input('status'), FILTER_VALIDATE_INT);
+        $statusName = mb_strtolower(trim($request->string('status_name')->toString()));
+        if ($statusName === '' && $statusId > 0) {
+            $globalStatus = ApplicationStatus::global()->whereKey($statusId)->value('status');
+            $statusName = mb_strtolower(trim($globalStatus ?? ''));
+        }
+
+        if ($statusName !== '') {
             $jobApplications->whereHas('status', function ($query) use ($statusName) {
                 $query->whereRaw('LOWER(TRIM(status)) = ?', [$statusName]);
             });
-        } elseif ($request->status != 'all' && $request->status != '') {
-            $jobApplications = $jobApplications->where('status_id', $request->status);
+        } elseif ($statusId > 0) {
+            $jobApplications->where('job_applications.status_id', $statusId);
         }
 
         // Filter By jobs
@@ -446,7 +452,7 @@ class AdminJobApplicationController extends AdminBaseController
         // Filter by location
        
         if ($request->location != 'all' && $request->location != '') {
-            $jobApplications = $jobApplications->where('job_applications.location_id', $request->location);
+            $jobApplications = $jobApplications->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
         }
 
         if ($request->questions != 'all' && $request->questions != '' && ($request->question_value == '' || is_null($request->question_value))) {
@@ -497,70 +503,52 @@ class AdminJobApplicationController extends AdminBaseController
         $appliedStatus  = $actionStatuses->first();
 
         $canEdit   = $this->user->cans('edit_job_applications');
-        $canView   = $this->user->cans('view_job_applications');
-        $canDelete = $this->user->role_id === 1; // admin only
-
         return DataTables::of($jobApplications)
-                ->addColumn('action', function ($row) use ($nextMap, $rejectedStatus, $appliedStatus, $canEdit, $canView, $canDelete) {
-                $parts = [];
+            ->addColumn('action', function ($row) use ($nextMap, $rejectedStatus, $appliedStatus, $canEdit) {
+                $actions = collect();
                 $statusSlug = strtolower($row->status?->status ?? '');
 
                 if ($canEdit) {
+                    if (isset($nextMap[$statusSlug]) && $statusSlug !== 'rejected') {
+                        $next = $nextMap[$statusSlug];
+                        $actions->push(['id' => $next['id'], 'label' => __('Move to :stage', ['stage' => $next['label']])]);
+                    }
 
-                // "Next stage" quick button — derived from the job's pipeline order
-                if (isset($nextMap[$statusSlug]) && $statusSlug !== 'rejected') {
-                    $nextLabel = $nextMap[$statusSlug]['label'];
-                    $nextId    = $nextMap[$statusSlug]['id'];
-                    $parts[] = '<button type="button" onclick="jaMoveOne(' . $row->id . ',' . $nextId . ')" class="ja-act-btn move" title="Move to ' . $nextLabel . '">' . $nextLabel . ' <i class="fa fa-arrow-right" style="font-size:10px;margin-left:2px;"></i></button>';
+                    if (!in_array($statusSlug, ['rejected', 'hired'])) {
+                        foreach ($row->job?->statuses ?? [] as $stage) {
+                            if ($stage->id != $row->status_id) {
+                                $actions->push(['id' => $stage->id, 'label' => ucfirst($stage->status), 'color' => $stage->color]);
+                            }
+                        }
+                        if ($rejectedStatus) {
+                            $actions->push(['id' => $rejectedStatus->id, 'label' => __('Reject'), 'color' => '#dc2626']);
+                        }
+                    } elseif ($statusSlug === 'rejected' && $appliedStatus) {
+                        $actions->push(['id' => $appliedStatus->id, 'label' => __('Restore to Applied')]);
+                    }
                 }
 
-                // Each applicant can only move within their own job's pipeline.
-                if (!in_array($statusSlug, ['rejected', 'hired'])) {
-                    $stages = ($row->job?->statuses ?? collect())
-                        ->where('id', '!=', $row->status_id)
-                        ->map(fn ($stage) => ['id' => $stage->id, 'label' => ucfirst($stage->status), 'color' => $stage->color])
-                        ->values();
-                    $dropdownId   = 'ja-move-drop-' . $row->id;
-                    $dropdownHtml = '<div class="ja-move-wrap" style="position:relative;display:inline-flex;">';
-                    $dropdownHtml .= '<button type="button" class="ja-act-btn" onclick="jaToggleDrop(\'' . $dropdownId . '\', this)" title="Move to stage" style="padding:5px 8px;border-radius:8px;"><i class="fa fa-chevron-down" style="font-size:10px;"></i></button>';
-                    $dropdownHtml .= '<div id="' . $dropdownId . '" class="ja-move-drop"'
-                        . ' data-app-id="' . $row->id . '"'
-                        . ' data-stages="' . e($stages->toJson()) . '"'
-                        . ' style="display:none;position:fixed;background:#fff;border:1.5px solid #E2DED8;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.13);z-index:99999;min-width:160px;max-height:220px;overflow-y:auto;">'
-                        . '</div></div>';
-                    $parts[] = $dropdownHtml;
+                $profile = '<button type="button" class="show-detail ja-act-btn" data-row-id="' . $row->id . '"'
+                    . ' aria-label="' . e(__('View profile')) . '" title="' . e(__('View profile')) . '"><i class="fa fa-eye" aria-hidden="true"></i></button>';
+                $menu = '';
+                if ($actions->isNotEmpty()) {
+                    $id = 'ja-move-drop-' . $row->id;
+                    $menu = '<div class="ja-move-wrap">'
+                        . '<button type="button" class="ja-act-btn" aria-controls="' . $id . '" aria-expanded="false"'
+                        . ' aria-label="' . e(__('More actions')) . '" title="' . e(__('More actions')) . '"><i class="fa fa-ellipsis-h" aria-hidden="true"></i></button>'
+                        . '<div id="' . $id . '" class="ja-move-drop" data-app-id="' . $row->id . '"'
+                        . ' data-stages="' . e($actions->unique('id')->values()->toJson()) . '" style="display:none"></div></div>';
                 }
 
-                // Reject button
-                if (!in_array($statusSlug, ['rejected', 'hired']) && $rejectedStatus) {
-                    $parts[] = '<button type="button" onclick="jaMoveOne(' . $row->id . ',' . $rejectedStatus->id . ')" class="ja-act-btn reject" title="Reject"><i class="fa fa-times"></i></button>';
-                }
-
-                // Restore button for rejected
-                if ($statusSlug === 'rejected' && $appliedStatus) {
-                    $parts[] = '<button type="button" onclick="jaMoveOne(' . $row->id . ',' . $appliedStatus->id . ')" class="ja-act-btn restore" title="Restore to Applied"><i class="fa fa-undo"></i></button>';
-                }
-                }
-
-                // View detail (sidebar) — always shown
-                $parts[] = '<a href="javascript:;" class="show-detail ja-act-btn" data-row-id="' . $row->id . '" title="View profile"><i class="fa fa-eye"></i></a>';
-
-                return '<div class="ja-row-actions">' . implode('', $parts) . '</div>';
+                return '<div class="ja-row-actions">' . $profile . $menu . '</div>';
             })
             ->editColumn('full_name', function ($row) {
                 $name = ucwords($row->full_name);
-                $job  = \App\Support\CandidateJobLabel::html($row->job);
-                $loc  = ucwords($row->location?->location ?? '—');
-                return '
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-[13px] flex-shrink-0">'
-                            . strtoupper(substr($row->full_name, 0, 1)) .
-                        '</div>
-                        <div>
-                            <a href="javascript:;" class="show-detail block text-[13.5px] font-semibold text-[#1A1E2E] hover:text-blue-600" data-row-id="' . $row->id . '">' . $name . '</a>
-                            <span class="text-[11.5px] text-[#8892A0]">' . $job . ' &middot; ' . $loc . '</span>
-                        </div>
-                    </div>';
+                return '<div class="ja-applicant">'
+                    . '<span class="ja-applicant-avatar" aria-hidden="true">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>'
+                    . '<div><button type="button" class="show-detail ja-applicant-name" data-row-id="' . $row->id . '">' . e($name) . '</button>'
+                    . ($row->job_board_source_label ? '<span class="block text-xs text-slate-600">' . e($row->job_board_source_label) . '</span>' : '')
+                    . '</div></div>';
             })
             ->editColumn('title', function ($row) {
                 return \App\Support\CandidateJobLabel::html($row->job);
@@ -572,9 +560,20 @@ class AdminJobApplicationController extends AdminBaseController
                 if ((bool) $row->is_knockout) {
                     return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-white" style="background:#dc2626"><i class="fa fa-user-times" style="font-size:10px"></i> Knockout</span>';
                 }
-                $color = $row->status?->color ?? '#6B7280';
-                $label = ucwords(str_replace('_', ' ', $row->status?->status ?? ''));
-                return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-white" style="background:' . $color . '">' . $label . '</span>';
+                $status = $row->status?->status ?? '';
+                $tone = match (strtolower($status)) {
+                    'applied' => 'blue',
+                    'interview' => 'amber',
+                    'hired' => 'green',
+                    'rejected' => 'red',
+                    default => 'neutral',
+                };
+                $label = ucwords(str_replace('_', ' ', $status));
+                $color = $row->status?->color ?? '';
+                $accent = $tone === 'neutral' && preg_match('/^#[0-9a-f]{6}$/i', $color)
+                    ? ' style="--ja-stage-accent:' . $color . '"'
+                    : '';
+                return '<span class="ja-status-pill ja-status-' . $tone . '"' . $accent . '>' . e($label) . '</span>';
             })
             ->orderColumn('created_at', 'job_applications.created_at $1')  // ← add this
             ->rawColumns(['action', 'full_name', 'status', 'title'])
@@ -697,7 +696,7 @@ class AdminJobApplicationController extends AdminBaseController
             $countQuery->where('job_applications.job_id', $jobs);
         }
         if ($location !== 'all' && $location !== '') {
-            $countQuery->where('job_applications.location_id', $location);
+            $countQuery->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $location));
         }
         if ($questions !== 'all' && $questions !== '') {
             $countQuery->whereHas('job.questions', function ($q) use ($questions) {
@@ -751,7 +750,7 @@ class AdminJobApplicationController extends AdminBaseController
             $koQuery->where('job_applications.job_id', $jobs);
         }
         if ($location !== 'all' && $location !== '') {
-            $koQuery->where('job_applications.location_id', $location);
+            $koQuery->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $location));
         }
 
         $koCount = $koQuery->count('job_applications.id');
@@ -1296,7 +1295,7 @@ class AdminJobApplicationController extends AdminBaseController
         return Reply::success(__('messages.recordDeleted'));
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $this->application = JobApplication::withTrashed()
             // Do not hydrate CV search/index payloads for the profile drawer.
@@ -1305,8 +1304,9 @@ class AdminJobApplicationController extends AdminBaseController
                 'id', 'full_name', 'email', 'phone', 'address', 'gender', 'dob',
                 'country', 'state', 'city', 'photo', 'skills', 'skype_id',
                 'cover_letter', 'job_id', 'status_id', 'location_id',
-                'candidate_origin', 'origin_user_id',
-                'is_marketing', 'marketing_label', 'is_temp_staffing', 'temp_staffing_at', 'temp_staffing_by', 'created_at', 'updated_at',
+                'candidate_origin', 'origin_user_id', 'job_board_source',
+                'is_marketing', 'marketing_label', 'is_temp_staffing', 'temp_staffing_at', 'temp_staffing_by',
+                'created_at', 'updated_at', 'deleted_at',
             ])
             ->with([
                 'originUser:id,name',
@@ -1337,6 +1337,28 @@ class AdminJobApplicationController extends AdminBaseController
                 $query->where('job_application_id', $this->application->id);
             })
             ->first();
+
+        $this->registrationResumeUrl = null;
+        $this->registrationResumeMissing = false;
+        $registrationId = $request->integer('registration_profile');
+        if ($registrationId > 0 && $this->user->cans('view_job_applications')
+            && app(\App\Saas\TenantContext::class)->featureEnabled('consortium_registration')) {
+            $registration = ConsortiumRegistration::query()
+                ->whereKey($registrationId)
+                ->whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim((string) $this->application->email))])
+                ->first();
+            $resume = $this->application->documents->firstWhere('name', 'Resume');
+            if ($registration?->resume_file && (!$resume || !Storage::exists('documents/'.$this->application->id.'/'.$resume->hashname))) {
+                if ($registration->locateResume()) {
+                    $this->registrationResumeUrl = tenant_route('admin.consortium-registrations.resume', [
+                        'registration' => $registration->id,
+                        'inline' => 1,
+                    ]);
+                } else {
+                    $this->registrationResumeMissing = true;
+                }
+            }
+        }
 
         // Rendering every skill as an <option> and initializing Select2 on it
         // blocks the browser when the skills catalogue is large. The profile
@@ -1646,8 +1668,8 @@ class AdminJobApplicationController extends AdminBaseController
         // The unfiltered view uses the global labels only. Selecting a job
         // replaces these with that job's fully dynamic pipeline via AJAX.
         $this->boardColumns = ApplicationStatus::whereNull('job_id')->orderBy('position')->get();
-        $this->locations = JobLocation::all();
-        $this->jobs = Job::all();
+        $this->locations = $this->jobFilterLocations();
+        $this->jobs = Job::with('jobLocation')->get();
         $this->skills = Skill::all();
         $this->questions = Question::all();
         $this->companies = Company::all();
@@ -2557,8 +2579,7 @@ class AdminJobApplicationController extends AdminBaseController
 
         // Filter  by Location
         if ($request->location != 'all' && $request->location != '') {
-            $applications->leftJoin('jobs', 'jobs.id', 'job_applications.job_id')
-                ->where('jobs.location_id', '=', $request->location);
+            $applications->whereHas('job', fn ($jobs) => $this->filterJobsByLocation($jobs, $request->location));
         }
 
         if ($request->questions != 'all' && $request->questions != '') {
@@ -2613,67 +2634,50 @@ class AdminJobApplicationController extends AdminBaseController
         }
 
         if ($locationId && $locationId != 'all' && $locationId != '') {
-            $query->where(function ($locationQuery) use ($locationId) {
-                $locationQuery->whereIn('id', function ($sub) use ($locationId) {
-                    $sub->select('job_id')
-                        ->from('job_job_locations')
-                        ->where('location_id', $locationId);
-                })->orWhereIn('id', function ($sub) use ($locationId) {
-                    $sub->select('job_id')
-                        ->from('job_applications')
-                        ->where('is_candidate', 0)
-                        ->where('location_id', $locationId);
-                });
-            });
+            $this->filterJobsByLocation($query, $locationId);
         }
 
-        $jobs = $query->get();
+        $jobs = $query->with('jobLocation')->get();
 
         $html = '<option value="all">'.__('modules.jobApplication.allJobs').'</option>';
         foreach ($jobs as $job) {
-            $html .= '<option title="'.ucfirst($job->title).'" value="'.$job->id.'">'.ucfirst($job->title).'</option>';
+            $title = e(ucfirst($job->title));
+            $locationIds = $job->jobLocation->pluck('id')->sort()->implode(',') ?: $job->location_id;
+            $html .= '<option title="'.$title.'" value="'.$job->id.'" data-company-id="'.$job->company_id
+                .'" data-location-ids="'.$locationIds.'">'.$title.'</option>';
         }
 
         return Reply::dataOnly(['jobs' => $html]);
     }
 
-        public function getLocations(Request $request)
+    private function filterJobsByLocation($jobs, $locationId): void
+    {
+        $jobs->where(function ($query) use ($locationId) {
+            $query->whereHas('jobLocation', fn ($locations) => $locations->whereKey($locationId))
+                ->orWhere(fn ($legacy) => $legacy->whereDoesntHave('jobLocation')->where('jobs.location_id', $locationId));
+        });
+    }
+
+    private function jobFilterLocations($companyId = null)
+    {
+        $jobs = Job::query()->when(filled($companyId) && $companyId !== 'all',
+            fn ($query) => $query->where('jobs.company_id', $companyId));
+
+        return JobLocation::query()->where(function ($locations) use ($jobs) {
+            $locations->whereIn('id', JobJobLocation::select('location_id')->whereIn('job_id', (clone $jobs)->select('jobs.id')))
+                ->orWhereIn('id', (clone $jobs)->whereDoesntHave('jobLocation')->select('jobs.location_id'));
+        })->orderBy('location')->get();
+    }
+
+    public function getLocations(Request $request)
     {
         $companyId = $request->input('companyId');
 
-        // If specific company selected, only get locations linked to that company's jobs
-        if ($companyId && $companyId !== 'all' && $companyId !== '') {
-            $mappedLocationIds = DB::table('job_job_locations')
-                ->join('jobs', 'jobs.id', '=', 'job_job_locations.job_id')
-                ->where('jobs.company_id', $companyId)
-                ->distinct()
-                ->pluck('job_job_locations.location_id');
-
-            $applicationLocationIds = DB::table('job_applications')
-                ->join('jobs', 'jobs.id', '=', 'job_applications.job_id')
-                ->where('jobs.company_id', $companyId)
-                ->where('job_applications.is_candidate', 0)
-                ->whereNotNull('job_applications.location_id')
-                ->distinct()
-                ->pluck('job_applications.location_id');
-
-            $locationIds = $mappedLocationIds
-                ->merge($applicationLocationIds)
-                ->filter()
-                ->unique()
-                ->values();
-
-            $locations = JobLocation::whereIn('id', $locationIds)
-                ->orderBy('location')
-                ->get();
-        } else {
-            // No company filter - show all locations
-            $locations = JobLocation::orderBy('location')->get();
-        }
+        $locations = $this->jobFilterLocations($companyId);
 
         $html = '<option value="all">' . __('modules.jobApplication.allLocation') . '</option>';
         foreach ($locations as $location) {
-            $html .= '<option value="' . $location->id . '">' . ucfirst($location->location) . '</option>';
+            $html .= '<option value="' . $location->id . '">' . e(ucfirst($location->location)) . '</option>';
         }
 
         return response()->json(['locations' => $html]);
@@ -3429,6 +3433,11 @@ public function aiSearchResults(Request $request)
     $query = CandidateSearchText::normalize((string) $request->input('query', ''));
     $location = CandidateSearchText::normalize((string) $request->input('location', ''));
     $minExp = (float) $request->input('min_experience', 0);
+    $experienceFilters = $request->validate([
+        'required_experience' => ['nullable', 'numeric', 'min:0', 'max:100'],
+    ]);
+    $requiredExperience = (float) ($experienceFilters['required_experience'] ?? 0);
+    $minExp = $requiredExperience ?: $minExp;
     $requiredCodes = CandidateSearchText::codes($query);
     $searchTerms = CandidateSearchText::terms(array_merge($terms, $roles, [$query]));
     $roleTerms = $roles ?: $searchTerms;
@@ -3469,6 +3478,10 @@ public function aiSearchResults(Request $request)
     if ($onlyApplicants) {
         $applicantsQuery->where('job_applications.is_candidate', 0);
     }
+    if ($requiredExperience > 0) {
+        $applicantsQuery->whereNotNull('job_applications.cv_indexed_at')
+            ->where('job_applications.cv_experience_years', '>=', $requiredExperience);
+    }
 
     // Score in chunks before ranking: literal SQL filters would discard typo/spacing matches.
     $applicants = $applicantsQuery->lazyById(250, 'job_applications.id', 'id');
@@ -3477,16 +3490,34 @@ public function aiSearchResults(Request $request)
     $locLower = $location !== '' ? strtolower($location) : '';
 
     $results = $applicants->map(function ($app) use ($searchTerms, $roleTerms, $allSkillsMap, $locLower, $minExp, $requiredCodes) {
+        $hasStructured = !empty($app->cv_indexed_at);
+        $experienceYears = $hasStructured && $app->cv_experience_years !== null
+            ? (float) $app->cv_experience_years
+            : null;
+        if ($locLower !== '') {
+            $locationText = implode(' ', [
+                $app->cv_location_text, $app->city, $app->state, $app->country, $app->location?->location, $app->address,
+            ]);
+            if (CandidateSearchText::strength($locationText, $locLower) === 0.0) {
+                return null;
+            }
+        }
+
         $score         = 0;
         $matchedSkills = [];
         $allSkills     = [];
+        $roleMatch     = null;
         $cvJobTitles   = array_values(array_filter(array_map('trim', explode(',', (string) $app->cv_job_titles))));
         $cvSkillsList  = array_values(array_filter(array_map('trim', explode(',', (string) $app->cv_skills_text))));
-        $hasStructured = !empty($app->cv_indexed_at);
 
-        $evidence = implode(' ', array_merge([$app->cv_text ?? '', $app->cv_job_titles ?? '', $app->cv_skills_text ?? '', $app->full_name], array_map(fn ($id) => $allSkillsMap[(int) $id] ?? '', (array) $app->skills)));
-        foreach ($requiredCodes as $code) {
-            if (!CandidateSearchText::strength($evidence, $code)) return null;
+        if ($requiredCodes) {
+            $evidence = CandidateSearchText::normalize(implode(' ', array_merge(
+                [$app->cv_text ?? '', $app->cv_job_titles ?? '', $app->cv_skills_text ?? '', $app->full_name],
+                array_map(fn ($id) => $allSkillsMap[(int) $id] ?? '', (array) $app->skills)
+            )));
+            foreach ($requiredCodes as $code) {
+                if (!CandidateSearchText::normalizedStrength($evidence, $code)) return null;
+            }
         }
 
         // ── Role / job title match — strongest signal, up to 45 pts ──
@@ -3496,6 +3527,7 @@ public function aiSearchResults(Request $request)
                 foreach ($cvJobTitles as $title) {
                     if (($strength = CandidateSearchText::strength($title, $term)) > 0) {
                         $score += 45 * $strength;
+                        $roleMatch = $title;
                         $roleMatched = true;
                         break 2;
                     }
@@ -3505,9 +3537,11 @@ public function aiSearchResults(Request $request)
         // Also check the resume headline text even when structured, and always
         // as a fallback when CV hasn't been AI-indexed yet.
         if (!$roleMatched) {
+            $cvText = CandidateSearchText::normalize((string) $app->cv_text);
             foreach ($roleTerms as $term) {
-                if (($strength = CandidateSearchText::strength((string) $app->cv_text, $term)) > 0) {
+                if (($strength = CandidateSearchText::normalizedStrength($cvText, CandidateSearchText::normalize($term))) > 0) {
                     $score += 18 * $strength;
+                    $roleMatch = $term;
                     $roleMatched = true;
                     break;
                 }
@@ -3553,25 +3587,14 @@ public function aiSearchResults(Request $request)
         // Location/experience must not create a match without relevant candidate evidence.
         if ($score <= 0) return null;
 
-        // ── Location — up to 20 pts, ONLY when a location was actually requested ──
         if ($locLower !== '') {
-            $locationHaystack = strtolower(trim(
-                ($app->cv_location_text ?? '') . ' ' . $app->city . ' ' . $app->state . ' ' . $app->country
-                . ' ' . ($app->location?->location ?? '') . ' ' . $app->address
-            ));
-            if (CandidateSearchText::strength($locationHaystack, $locLower) > 0) {
-                $score += 20;
-            } else {
-                // Location was explicitly asked for and this person doesn't match it —
-                // retain the explicit location restriction, with typo-tolerant matching.
-                return null;
-            }
+            $score += 20;
         }
 
         // ── Experience — up to 20 pts, ONLY when a minimum was actually requested ──
         if ($minExp > 0) {
-            if ($hasStructured && $app->cv_experience_years !== null) {
-                $years = (float) $app->cv_experience_years;
+            if ($experienceYears !== null) {
+                $years = $experienceYears;
                 if ($years >= $minExp) {
                     $score += 20;
                 } elseif ($years >= max(0, $minExp - 1)) {
@@ -3610,6 +3633,10 @@ public function aiSearchResults(Request $request)
             'status_color'   => $app->status?->color ?? '#6b7280',
             'score'          => $score,
             'matched_skills' => array_values(array_unique($matchedSkills)),
+            'matched_role'   => $roleMatch,
+            'matched_codes'  => $requiredCodes,
+            'location_matched' => $locLower !== '',
+            'experience_years' => $experienceYears,
             'all_skills'     => array_values(array_unique($allSkills)),
             'has_cv'         => $hasStructured,
             'is_candidate'   => (bool) $app->is_candidate,

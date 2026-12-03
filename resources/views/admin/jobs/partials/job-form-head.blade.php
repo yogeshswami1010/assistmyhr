@@ -1,6 +1,13 @@
 <link rel="stylesheet" href="{{ asset('assets/node_modules_files/select2/dist/css/select2.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/node_modules_files/bootstrap-material-datetimepicker/css/bootstrap-material-datetimepicker.css') }}">
 <style>
+    @media (min-width: 768px) {
+        .job-type-code-positions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .job-address-grid { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1200px) {
+        .job-address-grid { grid-template-columns: 2fr 1fr 1fr 1fr; }
+    }
     #createForm .job-rich-editor-editor ol { list-style-type: decimal; padding-left: 1.5rem; }
     #createForm .job-rich-editor-editor ul { list-style-type: disc; padding-left: 1.5rem; }
     #createForm .job-rich-editor-editor h2 { font-size: 1.5em; font-weight: 700; margin: 0.75em 0 0.4em; }
@@ -35,6 +42,37 @@
         box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
         outline: none !important;
     }
+    .job-company-field, .job-select-with-add { position: relative; }
+    .job-form-page #createForm .job-select-with-add select.job-form-sel.form-control:not([multiple]) {
+        padding-right: 4.5rem !important;
+    }
+    .job-select-add {
+        position: absolute;
+        inset: 0 1.75rem 0 auto;
+        margin-block: auto;
+        display: block;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        border: 0;
+        border-radius: 0.5rem;
+        color: #2563eb;
+        background: #eff6ff;
+    }
+    .job-select-add::before, .job-select-add::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 1px;
+        background: currentColor;
+    }
+    .job-select-add::before { width: 8px; height: 1.5px; }
+    .job-select-add::after { width: 1.5px; height: 8px; }
+    .job-form-page #createForm button .fa-plus { font-size: 0.5625rem; }
+    .job-select-add:hover { background: #dbeafe; }
+    .job-select-add:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 
     /* Date inputs — same footprint as selects */
     .job-form-page #createForm #date-start.form-control,

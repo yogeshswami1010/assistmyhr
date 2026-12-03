@@ -28,3 +28,9 @@
     </div>
 </section>
 @endsection
+
+@push('scripts')
+@if(session()->pull('trial_signup_success'))
+    <script>(window.dataLayer ||= []).push({ event: 'trial_signup_success' });</script>
+@endif
+@endpush

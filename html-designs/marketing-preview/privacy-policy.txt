@@ -150,7 +150,6 @@ Where these features process personal information, Assist My HR will implement a
 AI-generated outputs may contain errors, omissions, or inaccuracies. Customers should independently assess their suitability and ensure that recruitment decisions are fair, appropriate, and compliant with applicable employment and human rights legislation.
 Where automated processing produces decisions subject to specific legal transparency or individual rights requirements, Assist My HR and its customers must address those requirements according to their respective responsibilities.
 AI training: Whether customer recruitment information is used to train or improve AI models must be expressly disclosed and supported by the actual product configuration, provider agreements, and applicable legal permissions.
-Implementation note: This section must be revised before publication to reflect the AI features actually deployed by Assist My HR.
 7. DATA OWNERSHIP AND CUSTOMER RESPONSIBILITIES
 Assist My HR recognizes the importance of customer control over recruitment records.
 As between Assist My HR and its customers, customers retain their contractual rights in candidate information and other recruitment data submitted to the Platform.
@@ -215,11 +214,6 @@ The jurisdictions in which information is stored or accessed will depend on the 
 Personal information processed outside Canada may be subject to the laws of the jurisdiction where it is stored or accessed, including lawful access requests by public authorities.
 Where cross-border processing occurs, Assist My HR will assess applicable legal requirements and implement appropriate contractual, technical, and organizational protections.
 Where required by law, additional notices, assessments, or consent procedures will be implemented.
-Hosting disclosure to be completed:
-Primary data hosting location: [To Be Confirmed]
-Backup storage location: [To Be Confirmed]
-Cloud hosting provider: [To Be Confirmed]
-Countries from which support personnel may access data: [To Be Confirmed]
 Assist My HR will not represent that all candidate information remains in Canada unless that statement is supported by its actual infrastructure and access arrangements.
 11. DATA RETENTION
 Assist My HR retains personal information only for as long as necessary for identified purposes, subject to applicable legal, operational, and contractual requirements.

@@ -30,7 +30,7 @@ window.matchMedia('(max-width: 1340px)').addEventListener('change', closeHeaderM
 
 function navigate() {
   closeHeaderMenu();
-  const requested = location.hash.slice(1) || 'home';
+  const requested = location.hash.slice(1) || document.body.dataset.marketingPage || 'home';
   if (requested === 'signin' || requested === 'signup') {
     location.replace(requested === 'signin' ? '/login' : '/register');
     return;
@@ -40,14 +40,21 @@ function navigate() {
   const scrollTarget = document.getElementById(target === 'modules' ? 'why-features' : target);
   const parentView = scrollTarget?.closest('.view');
   const page = parentView?.id || target;
-  const selected = views.some(view => view.id === page) ? page : 'home';
+  const pagePath = { home: '/', 'why-choose-us': '/why-choose-us', 'request-demo': '/request-demo', pricing: '/pricing' };
+  const legacyPage = target.startsWith('why-') || target === 'modules' ? 'why-choose-us'
+    : target.startsWith('pricing-') ? 'pricing' : target;
+  if (!scrollTarget && Object.hasOwn(pagePath, legacyPage) && legacyPage !== document.body.dataset.marketingPage) {
+    location.replace(pagePath[legacyPage] + (legacyPage === target ? '' : '#' + (target === 'modules' ? 'why-features' : target)));
+    return;
+  }
+  const selected = views.some(view => view.id === page) ? page : (document.body.dataset.marketingPage || 'home');
   views.forEach(view => view.hidden = view.id !== selected);
   const pageTitles = { home: 'Applicant Tracking System', 'why-choose-us': 'Why choose us?', pricing: 'Pricing', 'request-demo': 'Request a demo', contact: 'Contact us' };
-  document.title = 'AssistMyHR – ' + pageTitles[selected];
+  document.title = selected === 'home' ? 'Applicant Tracking Software Canada | AssistMyHR' : 'AssistMyHR – ' + pageTitles[selected];
   document.body.classList.toggle('is-home', selected === 'home');
   document.body.classList.toggle('is-light', selected !== 'home');
   document.querySelectorAll('nav a, .header-login, .header-trial').forEach(link => {
-    const active = link.hash === '#' + target || (link.hash === '#home' && selected === 'home') || (link.hash === '#why-choose-us' && selected === 'why-choose-us') || (link.classList.contains('header-pricing') && selected === 'pricing');
+    const active = (link.getAttribute('href') === pagePath[selected]) || link.hash === '#' + target || (link.hash === '#home' && selected === 'home') || (link.hash === '#why-choose-us' && selected === 'why-choose-us') || (link.classList.contains('header-pricing') && selected === 'pricing');
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -119,6 +126,9 @@ contactForm.addEventListener('submit', async event => {
     const result = await response.json();
     if (!response.ok || result.success !== true) {
       throw new Error(result.message || 'Unable to send your enquiry. Please try again.');
+    }
+    if (payload.kind === 'demo') {
+      (window.dataLayer ||= []).push({ event: 'demo_request_success' });
     }
     const successMessage = payload.kind === 'demo'
       ? 'Thank you! Your demo request has been submitted successfully. Our team will contact you shortly.'

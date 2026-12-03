@@ -20,12 +20,13 @@ class WebsiteEnquiryController extends Controller
             'name' => ['required', 'string', 'max:150', 'not_regex:/[\r\n\x00]/'],
             'email' => ['required', 'string', 'email', 'max:254', 'not_regex:/[\r\n\x00]/'],
             'phone' => ['nullable', 'string', 'max:60', 'not_regex:/[\r\n\x00]/'],
-            'company' => ['nullable', 'string', 'max:200', 'not_regex:/[\r\n\x00]/'],
+            'company' => [$request->input('kind') === 'demo' ? 'required' : 'nullable', 'string', 'max:200', 'not_regex:/[\r\n\x00]/'],
             'topic' => ['required', Rule::in($request->input('kind') === 'demo' ? ['Live demo'] : WebsiteEnquiry::TOPICS)],
-            'message' => ['required', 'string', 'max:10000', 'not_regex:/\x00/'],
+            'message' => [$request->input('kind') === 'demo' ? 'nullable' : 'required', 'string', 'max:10000', 'not_regex:/\x00/'],
             'website' => ['nullable', 'string', 'max:0'],
         ]);
         unset($data['website']);
+        $data['message'] = $data['message'] ?? '';
         $data['email'] = strtolower(trim($data['email']));
         $enquiry = WebsiteEnquiry::create($data);
         $notifier->send($enquiry);

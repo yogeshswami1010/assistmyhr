@@ -15,6 +15,10 @@
         <div class="pricing-price">
             <strong>{{ $publishedPlan->currency }} {{ number_format($publishedPlan->price, 2) }}</strong>
             <div><span>per user / {{ $publishedPlan->durationDays() }} days</span></div>
+            @if($publishedPlan->durationDays() === 365)
+                <div><span>{{ $publishedPlan->currency }} {{ number_format($publishedPlan->price / 12, 2, '.', ',') }}/month equivalent</span></div>
+                <div><span>Billed annually at {{ $publishedPlan->currency }} {{ number_format($publishedPlan->price, 2) }} per user for 365 days.</span></div>
+            @endif
         </div>
         <ul class="published-plan-limits">
             @foreach(['max_jobs'=>'Stored jobs','max_candidates'=>'Candidates','storage_mb'=>'Storage'] as $field=>$label)
@@ -28,3 +32,4 @@
 @endforelse
 </div>
 <p class="published-trial">{{ $pricing['trial_days'] }}-day free trial · Up to {{ \App\Saas\Subscription::TRIAL_USER_LIMIT }} users, including the account owner · No credit card required</p>
+<p class="published-trial">Count the workspace owner and each team member with a workspace account when choosing your paid seats.</p>

@@ -1,14 +1,81 @@
 @extends('saas.platform-layout')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
-<style>.platform-content .plans-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:26px}.platform-content .plans-toolbar p{margin:0;max-width:700px}.platform-content .plans-toolbar button{margin:0;white-space:nowrap}.platform-content .plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}.platform-content .plan-card{display:flex;flex-direction:column;margin:0;padding:28px;min-width:0}.platform-content .plan-card h2{font-size:21px;margin:20px 0 10px}.platform-content .plan-price{font-size:34px;font-weight:800;letter-spacing:-1px;margin:8px 0;overflow-wrap:anywhere}.platform-content .plan-price small{font-size:12px;font-weight:600;color:#8892a0;letter-spacing:0}.platform-content .plan-status{display:flex;flex-wrap:wrap;gap:8px}.platform-content .plan-chip{font-size:10px;font-weight:700;padding:5px 9px;border-radius:8px;background:#ecfdf5;color:#047857}.platform-content .plan-chip.private{background:#f3f4f6;color:#6b7280}.platform-content .plan-chip.disabled{background:#fff1f2;color:#be123c}.platform-content .plan-features{list-style:none;padding:18px 0;margin:18px 0 0;border-top:1px solid #f0eee9;flex:1}.platform-content .plan-features li{display:flex;justify-content:space-between;gap:15px;color:#5a6478;font-size:12px;padding:10px 0}.platform-content .plan-features strong{color:#1a1e2e}.platform-content .plan-card button{width:100%}.platform-content .plan-dialog{width:min(700px,calc(100% - 32px));max-height:90vh;padding:26px;border:1px solid #e8e6e1;border-radius:20px;color:#1a1e2e;overflow:auto;box-shadow:0 25px 80px #10213f30}.platform-content .plan-dialog::backdrop{background:#10213f80;backdrop-filter:blur(3px)}.platform-content .dialog-header{display:flex;justify-content:space-between;align-items:center;gap:15px}.platform-content .dialog-header h2{font-size:20px;margin:0}.platform-content .dialog-header button{margin:0;background:#f3f4f6;color:#5a6478;padding:8px 12px}.platform-content .plan-empty{padding:40px;text-align:center}@media(max-width:640px){.platform-content .plans-toolbar{flex-direction:column;align-items:flex-start}.platform-content .plan-dialog{padding:20px}}</style>
+@include('saas.platform-directory-styles')
+<style>
+.platform-content .plans-toolbar { margin-bottom:16px; }
+.platform-content .plans-toolbar button { margin:0; }
+.platform-content .plans-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:16px; }
+.platform-content .plan-card { display:flex; flex-direction:column; margin:0; min-width:0; border-color:#dfe5ee; }
+.platform-content .plan-card h2 { font-size:18px; margin:0; overflow-wrap:anywhere; }
+.platform-content .plan-status { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+.platform-content .plan-price { margin:0; font-size:28px; line-height:1.25; font-weight:750; overflow-wrap:anywhere; }
+.platform-content .plan-price small { font-size:12px; color:#475569; }
+.platform-content .plan-features { flex:1; list-style:none; padding:0; margin:0; border-top:1px solid #e2e8f0; }
+.platform-content .plan-features li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; color:#475569; font-size:12px; }
+.platform-content .plan-features strong { color:#17233b; text-align:right; }
+.platform-content .plan-actions { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding-top:12px; }
+.platform-content .plan-actions button { margin:0; }
+.platform-content .plan-actions .plan-delete { background:transparent; color:#a12c37; padding-inline:8px; }
+.platform-content .plan-actions .plan-delete:hover { background:#fff1f2; }
+.platform-content .plan-dialog { position:fixed; inset:0; margin:auto; width:min(700px,calc(100% - 32px)); max-height:90vh; padding:24px; border:1px solid #dfe5ee; border-radius:18px; color:#1a1e2e; overflow:auto; box-shadow:0 25px 80px #10213f30; }
+.platform-content .plan-dialog::backdrop { background:#10213f80; }
+.platform-content .dialog-header { display:flex; justify-content:space-between; align-items:center; gap:15px; }
+.platform-content .dialog-header h2 { font-size:20px; margin:0; }
+.platform-content .dialog-header button { margin:0; background:#f1f5f9; color:#475569; padding:8px 12px; }
+.platform-content .plan-empty { padding:36px; text-align:center; }
+</style>
 @endpush
 @section('platform-content')
+<section class="card platform-directory plans-toolbar" aria-labelledby="plan-catalog-title">
+    <div class="platform-directory-header">
+        <div class="directory-title">
+            <span class="directory-icon" aria-hidden="true"><x-ra-sidebar-icon name="jobs" /></span>
+            <div><h2 id="plan-catalog-title">Plan catalog</h2><p>Edits also apply to clients already assigned to the plan.</p></div>
+        </div>
+        <button type="button" data-plan-open="plan-new">+ Create plan</button>
+    </div>
+</section>
+<div class="plans-grid">
+    @forelse($plans as $plan)
+        <article class="card plan-card">
+            <h2>{{ $plan->name }}</h2>
+            <div class="plan-status">
+                <span @class(['platform-directory-badge', 'is-positive' => $plan->enabled, 'is-warning' => !$plan->enabled])>{{ $plan->enabled ? 'Enabled' : 'Disabled' }}</span>
+                <span class="platform-directory-badge">{{ $plan->public ? 'Public plan' : 'Private plan' }}</span>
+            </div>
+            <p class="plan-price"><small>{{ $plan->currency }}</small> {{ number_format($plan->price, 2) }}</p>
+            <p class="muted">Per user for {{ $plan->durationDays() }} days</p>
+            <ul class="plan-features">
+                <li><span>Team members</span><strong>Per approved user seat</strong></li>
+                @foreach(['max_jobs' => 'Stored jobs', 'max_candidates' => 'Candidates', 'storage_mb' => 'Storage'] as $field => $label)
+                    <li><span>{{ $label }}</span><strong>{{ $plan->$field === null ? 'Unlimited' : number_format($plan->$field).($field === 'storage_mb' ? ' MB' : '') }}</strong></li>
+                @endforeach
+            </ul>
+            <div class="plan-actions">
+                <button class="secondary" type="button" data-plan-open="plan-{{ $plan->id }}">Edit plan</button>
+                <form method="post" action="{{ route('superadmin.plans.destroy', $plan) }}" onsubmit="return confirm('Delete this plan? Plans assigned to clients or trials cannot be deleted.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="plan-delete">Delete plan</button>
+                </form>
+            </div>
+        </article>
+    @empty
+        <div class="card plan-empty"><h2>No plans yet</h2></div>
+    @endforelse
+</div>
 
-<div class="plans-toolbar"><p class="muted">Manage client plans and capacity limits. Plan changes also apply to clients already assigned to that plan. Billing is managed manually.</p><button type="button" data-plan-open="plan-new">+ Create plan</button></div>
-<div class="plans-grid">@forelse($plans as $plan)<article class="card plan-card"><div class="plan-status"><span class="plan-chip {{ $plan->enabled ? '' : 'disabled' }}">{{ $plan->enabled ? 'Enabled' : 'Disabled' }}</span><span class="plan-chip private">{{ $plan->public ? 'Public plan' : 'Private plan' }}</span></div><h2>{{ $plan->name }}</h2><p class="plan-price"><small>{{ $plan->currency }}</small> {{ number_format($plan->price,2) }}</p><p class="muted">Price per user / {{ $plan->durationDays() }} days</p><ul class="plan-features"><li><span>Team members</span><strong>Per approved user seat</strong></li>@foreach(['max_jobs'=>'Stored jobs','max_candidates'=>'Candidates','storage_mb'=>'Storage'] as $field=>$label)<li><span>{{ $label }}</span><strong>{{ $plan->$field === null ? 'Unlimited' : number_format($plan->$field).($field==='storage_mb' ? ' MB' : '') }}</strong></li>@endforeach</ul><button class="secondary" type="button" data-plan-open="plan-{{ $plan->id }}">Edit plan</button><form method="post" action="{{ route('superadmin.plans.destroy', $plan) }}" onsubmit="return confirm('Delete this plan? Plans assigned to clients or trials cannot be deleted.')">@csrf @method('DELETE')<button type="submit" class="secondary">Delete plan</button></form></article>@empty<div class="card plan-empty"><h2>No plans yet</h2><p class="muted">Create your first client subscription plan to get started.</p></div>@endforelse</div>
-@foreach($plans as $plan)<dialog class="plan-dialog" id="plan-{{ $plan->id }}" aria-labelledby="plan-title-{{ $plan->id }}"><div class="dialog-header"><h2 id="plan-title-{{ $plan->id }}">Edit {{ $plan->name }}</h2><button type="button" data-plan-close aria-label="Close plan editor">✕</button></div><form method="post" action="{{ route('superadmin.plans.update',$plan) }}">@include('saas.plan-form',['plan'=>$plan])</form></dialog>@endforeach
-
-<dialog class="plan-dialog" id="plan-new" aria-labelledby="plan-title-new"><div class="dialog-header"><h2 id="plan-title-new">Create plan</h2><button type="button" data-plan-close aria-label="Close plan editor">✕</button></div><form method="post" action="{{ route('superadmin.plans.store') }}">@include('saas.plan-form',['plan'=>null])</form></dialog>
+@foreach($plans as $plan)
+    <dialog class="plan-dialog" id="plan-{{ $plan->id }}" aria-labelledby="plan-title-{{ $plan->id }}">
+        <div class="dialog-header"><h2 id="plan-title-{{ $plan->id }}">Edit {{ $plan->name }}</h2><button type="button" data-plan-close aria-label="Close plan editor">&times;</button></div>
+        <form method="post" action="{{ route('superadmin.plans.update', $plan) }}">@include('saas.plan-form', ['plan' => $plan])</form>
+    </dialog>
+@endforeach
+<dialog class="plan-dialog" id="plan-new" aria-labelledby="plan-title-new">
+    <div class="dialog-header"><h2 id="plan-title-new">Create plan</h2><button type="button" data-plan-close aria-label="Close plan editor">&times;</button></div>
+    <form method="post" action="{{ route('superadmin.plans.store') }}">@include('saas.plan-form', ['plan' => null])</form>
+</dialog>
 @endsection
 @push('footer-script')
 <script>

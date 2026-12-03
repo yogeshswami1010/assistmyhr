@@ -230,6 +230,16 @@ check($response->isRedirect()&&str_ends_with($response->headers->get('Location')
 $beta->status='active';$beta->save();Subscription::where('tenant_id',$beta->id)->update(['expires_at'=>now()->subDay()]);
 $response=$middleware->handle(middlewareRequest('/jobs?workspace=beta',$session),fn()=>throw new RuntimeException('Expired public jobs reached ATS'));
 check($response->getStatusCode()===410,'Expired public jobs blocked');
+$blocked=fn()=>throw new RuntimeException('Expired workspace request reached an ATS controller');
+foreach (['/admin/dashboard', '/admin/job-applications/1', '/admin/jobs'] as $page) {
+    $response=$middleware->handle(middlewareRequest($page.'?workspace=beta',$session),$blocked);
+    check($response->isRedirect('/account/subscription'),'Expired workspace pages redirect to renewal');
+}
+$ajax=middlewareRequest('/admin/job-applications/1?workspace=beta',$session);
+$ajax->headers->set('Accept','application/json');
+$response=$middleware->handle($ajax,$blocked);
+check($response->getStatusCode()===403 && $response->getData(true)['code']==='plan_expired'
+    && $response->getData(true)['renewal_url']==='/account/subscription','Expired workspace AJAX cannot read applicant profiles and can switch to the lock screen');
 App\Saas\ApiKey::create(['tenant_id'=>$alpha->id,'integration_id'=>1,'token_hash'=>hash('sha256','ALPHA-KEY')]);
 $r=middlewareRequest('/api/jobs',$session);$r->headers->set('Authorization','Bearer ALPHA-KEY');
 $response=$middleware->handle($r,function(){check(app(TenantContext::class)->current()->slug==='alpha','API key selects correct client');check(DB::table('jobs')->count()===2,'API database isolated');return response()->json([]);});
@@ -241,8 +251,21 @@ check(DB::table('jobs')->value('title')==='Original private job','Original ATS d
 // Exercise actual controller actions and render their complete Blade pages.
 $platform=new App\Http\Controllers\Saas\PlatformController;
 $request=middlewareRequest('/superadmin',$session);Auth::guard('platform')->login($admin);
-$directoryHtml=$platform->dashboard()->render();
-check(str_contains($directoryHtml,'Client overview')&&str_contains($directoryHtml,'Access Client Account')&&str_contains($directoryHtml,route('superadmin.tenants.login-as',$alpha)),'Platform client directory includes direct account access');
+$dashboard=$platform->dashboard();
+$subscriptions=Subscription::all();
+check($dashboard->getData()['activeSubscriptions']===$subscriptions->filter(fn($subscription)=>$subscription->status==='active' && $subscription->hasAccess())->count(),'Dashboard counts current active subscriptions');
+check($dashboard->getData()['expired']===$subscriptions->filter(fn($subscription)=>$subscription->isExpired())->count(),'Dashboard counts expired subscriptions');
+$dashboardHtml=$dashboard->render();
+foreach (['active'=>'activeSubscriptions', 'expired'=>'expired', 'trialing'=>'activeTrials'] as $status=>$metric) {
+    check(str_contains($dashboardHtml, route('superadmin.clients', ['subscription'=>$status])), 'Dashboard links to subscription filter '.$status);
+    $filtered=$platform->clients(middlewareRequest('/superadmin/clients?subscription='.$status,$session));
+    check($filtered->getData()['clients']->total()===$dashboard->getData()[$metric], 'Client filter agrees with dashboard metric '.$metric);
+}
+check(str_contains($dashboardHtml,'Super admin dashboard')&&str_contains($dashboardHtml,'Recently created clients')&&str_contains($dashboardHtml,route('superadmin.clients')),'Platform dashboard links to the dedicated client directory');
+$directory=$platform->clients(middlewareRequest('/superadmin/clients?q='.$alpha->slug,$session));
+check($directory->getData()['clients']->pluck('id')->all()===[$alpha->id],'Client directory searches workspaces on the server');
+$directoryHtml=$directory->render();
+check(str_contains($directoryHtml,'Access Client Account')&&str_contains($directoryHtml,route('superadmin.tenants.login-as',$alpha)),'Platform client directory includes direct account access');
 $clientHtml=$platform->tenant($alpha)->render();
 check(str_contains($clientHtml,'Extend subscription manually')&&str_contains($clientHtml,'Access Client Account')&&str_contains($clientHtml,route('superadmin.tenants.login-as',$alpha)),'Client management page includes account access');
 check(str_contains($platform->plans()->render(),'Create plan'),'Plan editor renders');
@@ -255,11 +278,15 @@ try{$platform->createAdmin($adminRequest);throw new RuntimeException('Admin crea
 $adminRequest->merge(['current_password'=>'long-admin-password']);$platform->createAdmin($adminRequest);
 $secondAdmin=PlatformAdmin::where('email','second@example.test')->firstOrFail();
 check(Hash::check('second-admin-password',$secondAdmin->password),'New super admin password hashed');
-check(AuditLog::where('action','admin.created')->exists(),'Super admin creation audited');
+$creationLog=AuditLog::where('action','admin.created')->firstOrFail();
+check((int) $creationLog->admin_id===(int) $admin->id && (int) $creationLog->after['id']===(int) $secondAdmin->id,'Admin creation identifies both actor and affected account');
+check(array_keys($creationLog->after)===['id','name','email'],'Admin creation audit stores only account identity');
 try{$platform->createAdmin($adminRequest);throw new RuntimeException('Duplicate administrator accepted');}catch(Illuminate\Validation\ValidationException $e){check(isset($e->errors()['email']),'Duplicate super admin email rejected');}
 $profileRequest=Request::create('https://ats.example.test/superadmin/profile','PUT',['name'=>'Updated platform owner','email'=>'OWNER@example.test','current_password'=>'long-admin-password']);
 $profileRequest->setLaravelSession($session);$platform->updateProfile($profileRequest);
 check($admin->fresh()->email==='owner@example.test','Profile updates own normalized email');
+$profileLog=AuditLog::where('action','admin.profile_updated')->firstOrFail();
+check($profileLog->before['email']==='platform@example.test' && $profileLog->after['email']==='owner@example.test','Profile audit preserves the old and new account details');
 $passwordRequest=Request::create('https://ats.example.test/superadmin/profile/password','PUT',['current_password'=>'long-admin-password','password'=>'replacement-admin-password','password_confirmation'=>'replacement-admin-password']);
 $passwordRequest->setLaravelSession($session);$platform->updatePassword($passwordRequest);
 check(Hash::check('replacement-admin-password',$admin->fresh()->password),'Own password changes securely');
@@ -273,6 +300,19 @@ $platform->loginAsClient($supportRequest,$alpha->fresh());
 check((int)$session->get('support_access.tenant_id')===(int)$alpha->id,'Support session is bound to selected client');
 $supportResponse=$middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha',$session),function()use($alpha){check(Auth::guard('web')->user()->email===$alpha->owner_email,'Support logs in as correct client owner');return response('Support dashboard');});
 check($supportResponse->getStatusCode()===200,'Super admin support reaches client dashboard');
+$supportPlan = Subscription::where('tenant_id', $alpha->id)->firstOrFail();
+$supportPlanExpiry = $supportPlan->expires_at;
+$supportPlan->update(['expires_at' => now()->subSecond()]);
+$supportResponse = $middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha', $session), $blocked);
+check($supportResponse->getStatusCode() === 403
+    && str_contains($supportResponse->getContent(), 'Plan expired')
+    && str_contains($supportResponse->getContent(), 'Return to Super Admin'), 'Expired support sessions see the centered lock screen');
+$supportAjax = middlewareRequest('/admin/job-applications/1?workspace=alpha', $session);
+$supportAjax->headers->set('X-Requested-With', 'XMLHttpRequest');
+$supportResponse = $middleware->handle($supportAjax, $blocked);
+check($supportResponse->getStatusCode() === 403 && $supportResponse->getData(true)['code'] === 'plan_expired',
+    'Expired support sessions cannot open profiles behind the lock screen');
+$supportPlan->update(['expires_at' => $supportPlanExpiry]);
 $platform->exitClient($supportRequest);
 check(!$session->has('support_access')&&!$session->has(Auth::guard('web')->getName()),'Exiting clears client authentication');
 check(Auth::guard('platform')->check(),'Exit preserves super admin authentication');
@@ -330,16 +370,47 @@ $session->put('saas_tenant_id', $alpha->id);
 $session->regenerateToken();
 $loginToken=$session->token();
 $previousLoginSessionId=$session->getId();
-$loginRequest=Request::create('https://ats.example.test/login','POST',['email'=>'GAMMA@example.test','password'=>$data['password'],'workspace'=>'main']);
+$loginRequest=Request::create('https://ats.example.test/login','POST',['email'=>'GAMMA@example.test','password'=>$data['password']]);
 $loginRequest->setLaravelSession($session);$app->instance('request',$loginRequest);
 $response=$middleware->handle($loginRequest,function($request)use($gamma,$loginToken,$previousLoginSessionId){
     check($request->session()->token()===$loginToken,'Changing workspace preserves CSRF token until validation');
     check($request->session()->getId()!==$previousLoginSessionId,'Changing workspace still rotates session identifier');
-    check(app(TenantContext::class)->current()->id===$gamma->id,'Email selects owner workspace even with stale hidden workspace');
+    check(app(TenantContext::class)->current()->id===$gamma->id,'Email selects the owner workspace from the public sign-in page');
     check(Auth::guard('web')->attempt(['email'=>$request->input('email'),'password'=>$request->input('password')]),'Owner can authenticate with email and password');
     return response('Signed in');
 });
 check($response->isOk(),'Email-only workspace login succeeds');
+touch($temp.'/unavailable-login.sqlite');
+$unavailableLoginWorkspace=Tenant::create([
+    'uuid'=>(string) Illuminate\Support\Str::uuid(),
+    'slug'=>'unavailable-login',
+    'name'=>'Unavailable login workspace',
+    'owner_email'=>'unavailable@example.test',
+    'database_name'=>$temp.'/unavailable-login.sqlite',
+    'database_driver'=>'sqlite',
+    'status'=>'active',
+]);
+$teamLogin=Request::create('https://ats.example.test/login','POST',['email'=>'second@example.test','password'=>'password']);
+$teamLogin->setLaravelSession($session);$app->instance('request',$teamLogin);
+$response=$middleware->handle($teamLogin,function($request)use($alpha){
+    check(app(TenantContext::class)->current()->id===$alpha->id,'Public sign-in discovers a team member workspace');
+    check(Auth::guard('web')->attempt($request->only('email','password')),'Team member can authenticate using the public login');
+    return response('Signed in');
+});
+check($response->isOk(),'Team member public login succeeds when another workspace database is unavailable');
+$unavailableLoginWorkspace->delete();
+$sharedLogin=Request::create('https://ats.example.test/login','POST',['email'=>'same@example.test','password'=>'old-password']);
+$sharedLogin->setLaravelSession($session);$app->instance('request',$sharedLogin);
+$response=$middleware->handle($sharedLogin,function($request)use($main){
+    check(app(TenantContext::class)->current()->id===$main->id,'Password identifies the workspace when email addresses overlap');
+    check(Auth::guard('web')->attempt($request->only('email','password')),'The normal guard still authenticates the selected workspace account');
+    return response('Signed in');
+});
+check($response->isOk(),'Public login succeeds when exactly one workspace password matches');
+$ambiguousLogin=Request::create('https://ats.example.test/login','POST',['email'=>'same@example.test','password'=>$data['password']]);
+$ambiguousLogin->setLaravelSession($session);$app->instance('request',$ambiguousLogin);
+$response=$middleware->handle($ambiguousLogin,fn()=>throw new RuntimeException('Ambiguous login selected a workspace'));
+check($response->isRedirect(),'Public login does not choose between identical credentials');
 foreach(['missing-workspace','INVALID WORKSPACE'] as $badWorkspace){
     $badLogin=Request::create('https://ats.example.test/login','POST',['email'=>'unknown@example.test','password'=>'wrong-password','workspace'=>$badWorkspace]);
     $badLogin->setLaravelSession($session);$app->instance('request',$badLogin);$app['url']->setRequest($badLogin);

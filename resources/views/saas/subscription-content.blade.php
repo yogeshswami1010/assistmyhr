@@ -30,8 +30,31 @@
 .subscription-page .renewal-message label { margin:0 0 5px; }
 .subscription-page .renewal-message textarea { min-height:64px; resize:vertical; }
 .subscription-page .button { margin:0; }
+.subscription-page .subscription-checkout { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,360px); align-items:start; gap:24px; padding:24px; margin-bottom:14px; }
+.checkout-details { display:grid; gap:16px; }
+.checkout-details h2 { font-size:20px; }
+.checkout-seats { width:100%; max-width:240px; }
+.subscription-page .checkout-seats label { display:block; margin:0 0 6px; }
+.subscription-page .checkout-seats input { margin:0; }
+.checkout-auto-renew { padding-top:14px; border-top:1px solid #e1e7f0; }
+.subscription-page .checkout-auto-renew label { display:flex; align-items:flex-start; gap:9px; margin:0 0 4px; }
+.subscription-page .checkout-auto-renew input { width:auto; margin:3px 0 0; accent-color:#2563eb; }
+.subscription-page .checkout-auto-renew p { margin-inline-start:22px; font-size:13px; }
+.checkout-total { display:grid; gap:12px; padding:18px; background:#f5f8ff; border:1px solid #dce6f8; border-radius:12px; }
+.checkout-total-label { color:#475569; font-size:13px; font-weight:700; }
+.checkout-total-amount { display:block; color:#10264b; font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.checkout-breakdown { color:#475569; font-size:13px; }
+.subscription-page .checkout-total .button { width:100%; }
+.subscription-page .checkout-total .button:disabled { opacity:.65; cursor:not-allowed; }
+.subscription-page .checkout-provider { text-align:center; color:#475569; font-size:12px; }
+.checkout-status { color:#334155; font-size:13px; overflow-wrap:anywhere; }
+.checkout-status:empty { display:none; }
 .subscription-page .recent-request { margin-top:10px; padding-top:10px; border-top:1px solid #e1e7f0; white-space:pre-wrap; overflow-wrap:anywhere; }
 @media (max-width:800px) { .subscription-grid { grid-template-columns:1fr; } }
+@media (max-width:650px) {
+    .subscription-page .subscription-checkout { grid-template-columns:1fr; gap:16px; padding:16px; }
+    .checkout-seats { max-width:none; }
+}
 @media (max-width:480px) { .subscription-metrics,.subscription-features { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>
 
@@ -39,39 +62,57 @@
     $subscription = $tenant->subscription;
     $plan = $subscription?->plan;
     $hasAccess = $tenant->hasAccess();
-    $canRequest = auth()->user()->cans('manage_settings') && $plans->isNotEmpty();
+    $canManageBilling = auth()->user()->cans('manage_settings');
+    $canRequest = $canManageBilling && $plans->isNotEmpty();
+    $inSupportMode = session()->has('support_access');
+    $showCheckout = $canRequest && $subscription && $tenant->status === 'active' && config('helcim.api_token');
     $selectedPlan = old('plan_id', $plans->firstWhere('id', $plan?->id)?->id ?? $plans->first()?->id);
 @endphp
 
 <header class="subscription-header">
     <div>
-        <p class="muted">Manage your plan, review usage and request a renewal or plan change.</p>
+        <p class="muted">Manage your subscription and review workspace usage.</p>
         <h1>Workspace: <span>{{ $tenant->name }}</span></h1>
     </div>
  
 </header>
 
+@php
+    $expired = $subscription?->status === 'expired' || ($subscription?->expires_at && !$subscription->expires_at->isFuture());
+    $planStatus = $expired ? 'Expired' : ($hasAccess ? ucfirst($subscription->status) : 'Paused');
+@endphp
 <section class="subscription-summary" aria-label="Current plan">
     <span class="summary-chip">{{ $subscription?->status === 'trialing' ? 'TRIAL PERIOD' : 'CURRENT PLAN' }}</span>
     <strong>{{ $subscription?->status === 'trialing' ? '30-day free trial · Up to 3 users' : ($plan?->name ?? 'No plan') }}</strong>
-    <span class="summary-chip {{ $hasAccess ? 'summary-active' : 'summary-paused' }}">{{ ucfirst($subscription?->status ?? 'Unavailable') }}</span>
-    <span>{{ $subscription?->expires_at ? 'Expires '.$subscription->expires_at->format('d M Y') : 'No expiry' }}</span>
+    <span class="summary-chip {{ $hasAccess ? 'summary-active' : 'summary-paused' }}">{{ $subscription ? $planStatus : 'Unavailable' }}</span>
+    <span>{{ $subscription?->expires_at ? ($expired ? 'Expired ' : 'Expires ').$subscription->expires_at->format('d M Y') : 'No expiry' }}</span>
 </section>
 @if(!$hasAccess)
-    <div class="notice error" role="status">Your subscription has expired or access is paused. Select a plan below and send a renewal request to restore access after administrator approval.</div>
+    <div class="notice error" role="status">
+        <strong>{{ $expired ? 'Your plan has expired.' : 'Workspace access is paused.' }}</strong>
+        @if($canRequest)
+            @if($showCheckout)
+                {{ $inSupportMode ? 'The client can renew this plan from their own session.' : 'Select a plan below and pay by card to renew your access.' }}
+            @else
+                Select a plan below and request renewal to restore ATS access after approval.
+            @endif
+        @else
+            Ask your workspace administrator to request renewal so your team can regain ATS access.
+        @endif
+    </div>
 @endif
 
 <div class="subscription-grid">
     <section class="subscription-card" aria-labelledby="billing-title">
         <h2 id="billing-title">{{ $subscription?->status === 'trialing' ? 'Upgrade your trial' : 'Choose your billing' }}</h2>
         @if($subscription?->status === 'trialing')
-            <p class="billing-note">Your trial includes up to 3 users for 30 days. You can request a paid plan anytime. Your account stays on trial until super admin approves the upgrade.</p>
+            <p class="billing-note">Your trial includes up to 3 users for 30 days. {{ $showCheckout ? 'You can purchase a paid plan anytime.' : 'You can request a paid plan anytime.' }}</p>
         @endif
-        <p class="muted">Select a plan and duration for your renewal or change request.</p>
+        <p class="muted">Select a plan for your workspace.</p>
         @forelse($plans as $availablePlan)
             <label class="billing-option">
                 <input type="radio" name="plan_id" value="{{ $availablePlan->id }}" @checked((string) $selectedPlan === (string) $availablePlan->id)
-                    data-unit-price="{{ $availablePlan->price }}" data-currency="{{ $availablePlan->currency }}" data-duration="{{ $availablePlan->durationDays() }}"
+                    data-plan-name="{{ $availablePlan->name }}" data-unit-price="{{ $availablePlan->price }}" data-currency="{{ $availablePlan->currency }}" data-duration="{{ $availablePlan->durationDays() }}"
                     @if($canRequest) form="subscription-request" required @else disabled @endif>
                 <strong>{{ $availablePlan->name }}</strong>
                 <strong class="billing-price">{{ $availablePlan->currency }} {{ number_format($availablePlan->price, 2) }}<small> per user / {{ $availablePlan->durationDays() }} days</small></strong>
@@ -108,33 +149,98 @@
 </div>
 
 @if($canRequest)
-    <form id="subscription-request" class="subscription-card subscription-renewal" method="post" action="{{ tenant_route('saas.request-plan') }}" aria-labelledby="renewal-title">
+    <form id="subscription-request" class="subscription-card {{ $showCheckout ? 'subscription-checkout' : 'subscription-renewal' }}" method="post"
+        action="{{ tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-labelledby="renewal-title">
         @csrf
-        <div>
-            <h2 id="renewal-title">Request a renewal or plan change</h2>
-            <p class="muted">Select your plan and total user seats, including the owner. Super admin reviews your request. Access and extra seats are enabled after approval; no payment is collected here.</p>
-            <label for="seat-count">Total user seats</label>
-            <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
-            <p id="subscription-total" role="status" aria-live="polite"></p>
+        <div class="{{ $showCheckout ? 'checkout-details' : '' }}">
+            <div>
+                <h2 id="renewal-title">{{ $showCheckout ? 'Subscription checkout' : 'Request a renewal or plan change' }}</h2>
+                <p class="muted">Include the workspace owner in your seat count.</p>
+            </div>
+            <div class="{{ $showCheckout ? 'checkout-seats' : '' }}">
+                <label for="seat-count">Total user seats</label>
+                <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
+            </div>
+            @if($showCheckout && config('helcim.auto_renewal'))
+                <div class="checkout-auto-renew">
+                    <label for="subscription-auto-renew">
+                        <input type="checkbox" id="subscription-auto-renew" aria-describedby="subscription-renewal-terms" @disabled($inSupportMode)>
+                        Automatically renew using this card
+                    </label>
+                    <p id="subscription-renewal-terms" class="muted">The same total is charged each term, starting when this paid term ends. You can turn this off from this page.</p>
+                </div>
+            @endif
+            @unless($showCheckout)
+                <p id="subscription-total" role="status"></p>
+            @endunless
         </div>
-        <div class="renewal-message">
-            <label for="reason">Describe your request</label>
-            <textarea id="reason" name="reason" required maxlength="1000" placeholder="Renew my subscription, change plans, add users…">{{ old('reason') }}</textarea>
-        </div>
-        <button class="button" type="submit">{{ $hasAccess ? 'Send request →' : 'Request renewal →' }}</button>
+        @if($showCheckout)
+            <div class="checkout-total">
+                <div role="status" aria-atomic="true">
+                    <span class="checkout-total-label">Total due today</span>
+                    <strong id="subscription-total" class="checkout-total-amount"></strong>
+                    <p id="subscription-breakdown" class="checkout-breakdown"></p>
+                </div>
+                <button class="button" type="submit" id="subscription-pay" data-confirm="{{ tenant_route('saas.billing.confirm') }}" @disabled($inSupportMode)>
+                    {{ $subscription->status === 'trialing' ? 'Buy plan' : 'Pay by card' }}
+                </button>
+                <p class="checkout-provider">{{ $inSupportMode ? 'The client can pay from their own account.' : 'Secure checkout powered by Helcim' }}</p>
+                <p id="subscription-payment-status" class="checkout-status" role="status"></p>
+            </div>
+        @else
+            <div class="renewal-message">
+                <label for="reason">Describe your request</label>
+                <textarea id="reason" name="reason" required maxlength="1000" placeholder="Renew my subscription, change plans, add users…">{{ old('reason') }}</textarea>
+            </div>
+            <button class="button" type="submit">{{ $hasAccess ? 'Send request →' : 'Request renewal →' }}</button>
+        @endif
     </form>
+@endif
+
+@if(($billingRenewal ?? null) && $canManageBilling)
+    <section class="subscription-card">
+        <h2>Automatic renewal</h2>
+        @if($subscription?->expires_at && $billingRenewal->attempted_expiry?->eq($subscription->expires_at))
+            <p>The last renewal attempt has not been confirmed. Contact support before paying again.</p>
+        @elseif(config('helcim.auto_renewal') && $tenant->status === 'active' && $subscription?->expires_at
+            && (int) $billingRenewal->consentPayment?->plan_id === (int) $subscription->plan_id
+            && $billingRenewal->consentPayment?->seat_count === $subscription->seat_count)
+            <p>Scheduled for {{ $subscription->expires_at->format('d M Y H:i') }} UTC.</p>
+        @else
+            <p>Automatic renewal is paused.</p>
+        @endif
+        @unless($inSupportMode)
+            <form method="post" action="{{ tenant_route('saas.billing.stop-renewal') }}">
+                @csrf
+                <button class="button" type="submit">Turn off automatic renewal</button>
+            </form>
+        @endunless
+    </section>
 @endif
 
 <script>
 (() => {
     const seats = document.getElementById('seat-count');
     const total = document.getElementById('subscription-total');
+    const breakdown = document.getElementById('subscription-breakdown');
     if (!seats || !total) return;
     const update = () => {
         const plan = document.querySelector('input[name="plan_id"]:checked');
-        if (!plan || !seats.validity.valid) { total.textContent = 'Choose a plan and a valid number of seats.'; return; }
-        const amount = Number(plan.dataset.unitPrice) * Number(seats.value);
-        total.textContent = `${seats.value} users × ${plan.dataset.currency} ${Number(plan.dataset.unitPrice).toFixed(2)} = ${plan.dataset.currency} ${amount.toFixed(2)} per ${plan.dataset.duration} days. Pending super admin approval.`;
+        if (!plan || !seats.validity.valid) {
+            total.textContent = breakdown ? '—' : 'Choose a plan and a valid number of seats.';
+            if (breakdown) breakdown.textContent = 'Choose a plan and a valid number of seats.';
+            return;
+        }
+        const { planName, unitPrice, currency, duration } = plan.dataset;
+        const amount = Number(unitPrice) * Number(seats.value);
+        const formatted = `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const seatsLabel = Number(seats.value) === 1 ? 'seat' : 'seats';
+        if (breakdown) {
+            total.textContent = formatted;
+            breakdown.textContent = `${planName} · ${seats.value} ${seatsLabel} · ${duration} days`;
+        } else {
+            total.textContent = `${formatted} for ${seats.value} ${seatsLabel} per ${duration} days.`;
+        }
     };
     seats.addEventListener('input', update);
     document.querySelectorAll('input[name="plan_id"]').forEach(input => input.addEventListener('change', update));
@@ -142,13 +248,16 @@
 })();
 </script>
 
-<section class="subscription-card">
-    <label for="company-login">Your company login link</label>
-    <input id="company-login" readonly value="{{ route('saas.workspace', $tenant->slug) }}">
-    @if(isset($requests) && $requests->isNotEmpty())
-        <h2 class="mt-4">Your recent requests</h2>
+@if($showCheckout && !$inSupportMode)
+    <script defer src="https://secure.helcim.app/helcim-pay/services/start.js"></script>
+    <script defer src="{{ asset('js/subscription-payment.js') }}"></script>
+@endif
+
+@if(!$showCheckout && isset($requests) && $requests->isNotEmpty())
+    <section class="subscription-card">
+        <h2>Your recent requests</h2>
         @foreach($requests as $sent)
             <div class="recent-request"><small>{{ $sent->created_at }} UTC · Sent@if(isset($sent->after['duration_days'])) · {{ $sent->after['duration_days'] }} days@endif</small>@if(isset($sent->after['seat_count']))<p>{{ $sent->after['seat_count'] }} users · {{ $sent->after['currency'] ?? '' }} {{ $sent->after['total_price'] ?? '' }} total requested</p>@endif<p>{{ $sent->reason }}</p></div>
         @endforeach
-    @endif
-</section>
+    </section>
+@endif

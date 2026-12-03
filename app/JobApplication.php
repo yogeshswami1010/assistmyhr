@@ -33,6 +33,25 @@ class JobApplication extends Model
 
     protected $appends = ['resume_url', 'photo_url'];
 
+    private const JOB_BOARD_LABELS = [
+        'jooble' => 'Jooble',
+        'jobxoom' => 'Jobxoom',
+        'postjobfree' => 'PostJobFree',
+        'talent' => 'Talent.com',
+        'whatjobs' => 'WhatJobs',
+        'jobillico' => 'Jobillico',
+    ];
+
+    public static function jobBoardSource(mixed $source): ?string
+    {
+        return is_string($source) && isset(self::JOB_BOARD_LABELS[$source]) ? $source : null;
+    }
+
+    public function getJobBoardSourceLabelAttribute(): ?string
+    {
+        return self::JOB_BOARD_LABELS[$this->job_board_source] ?? null;
+    }
+
 
     public function originUser() { return $this->belongsTo(User::class, 'origin_user_id'); }
     public function profileActivities() { return $this->hasMany(CandidateProfileActivity::class)->latest('id'); }
@@ -107,6 +126,13 @@ class JobApplication extends Model
     public function signingDocuments()
     {
         return $this->hasMany(CandidateSigningDocument::class);
+    }
+
+    public function scopeInDocumentSign($query)
+    {
+        return $query->where(fn ($candidate) => $candidate
+            ->whereNotNull('document_sign_added_at')
+            ->orWhereHas('signingDocuments'));
     }
 
     public function latestSigningDocument()

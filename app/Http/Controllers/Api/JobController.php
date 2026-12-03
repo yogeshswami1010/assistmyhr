@@ -47,23 +47,11 @@ class JobController extends Controller
         return Job::published()
             ->when(!$allJobs, fn ($query) => $query->where('company_id', (int) $companyId))
             ->whereHas('company', fn ($query) => $query->where('status', 'active'))
-            ->with(['company', 'category', 'jobType', 'workExperience', 'jobLocation', 'currency']);
+            ->with(['company', 'category', 'jobType', 'workExperience', 'jobLocation', 'location', 'currency']);
     }
 
     private function formatJob(Job $job): array
     {
-        $salary = null;
-        if ($job->show_salary) {
-            $symbol = $job->currency?->currency_symbol ?? '';
-            $salary = match ($job->pay_type) {
-                'Range' => $symbol.number_format($job->starting_salary).' - '.$symbol.number_format($job->maximum_salary),
-                'Maximum' => $symbol.number_format($job->maximum_salary),
-                default => $symbol.number_format($job->starting_salary),
-            };
-            if ($job->pay_according) {
-                $salary .= ' / '.$job->pay_according;
-            }
-        }
         $location = $job->jobLocation->first();
 
         // Whitelist public fields rather than serialize ATS models.
@@ -74,11 +62,11 @@ class JobController extends Controller
             'slug' => $job->slug,
             'description' => trim(html_entity_decode(strip_tags($job->job_description ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
             'requirements' => trim(html_entity_decode(strip_tags($job->job_requirement ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
-            'location' => $job->jobLocation->pluck('location')->implode(', '),
+            'location' => $job->publicLocationLabel(),
             'category' => $job->category?->name ?? '',
             'company' => $job->company?->show_in_frontend === 'true' ? $job->company->company_name : '',
             'job_type' => $job->jobType?->job_type ?? '',
-            'salary' => $salary,
+            'salary' => $job->publicSalaryLabel(),
             'experience' => $job->work_experience_label,
             'start_date' => $job->start_date?->format('Y-m-d'),
             'end_date' => $job->end_date?->format('Y-m-d'),

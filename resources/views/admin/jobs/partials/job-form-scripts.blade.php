@@ -1,6 +1,8 @@
 @php
     $isEdit = $isEdit ?? false;
-    $jobFormSaveUrl = $isEdit ? route('admin.jobs.update', $job->id) : route('admin.jobs.store');
+    $jobFormSaveUrl = $isEdit
+        ? tenant_route('admin.jobs.update', ['job' => $job->id], false)
+        : tenant_route('admin.jobs.store', [], false);
 @endphp
 @push('footer-script')
     <script src="{{ asset('assets/node_modules_files/select2/dist/js/select2.full.min.js') }}" type="text/javascript"></script>
@@ -132,9 +134,10 @@
                 });
             }
 
-            $('#category_id').change(function () {
+            $('#category_id').on('change', function (event, draftFields) {
                 var id = $(this).val();
-                var url = "{{ route('admin.job-categories.getSkills', ':id') }}".replace(':id', id);
+                var url = @json(tenant_route('admin.job-categories.getSkills', ['categoryId' => 'CATEGORY_ID'], false))
+                    .replace('CATEGORY_ID', encodeURIComponent(id));
                 var selectedQuestions = $('#job-questions-box input[name="question[]"]:checked').map(function () {
                     return $(this).val();
                 }).get();
@@ -152,6 +155,9 @@
                                     checkboxClass: 'icheckbox_flat-blue',
                                 });
                             }
+                        }
+                        if (draftFields) {
+                            restoreJobDraftFields(draftFields, '#job_skills, #job-questions-box input');
                         }
                         reinitJobSkillsSelect2();
                         jobFormPreviewRefresh();
@@ -258,6 +264,8 @@
                 $i.val(v).trigger('change');
             });
 
+            @include('admin.jobs.partials.job-form-autosave')
+
             $(document).ready(function () {
                 jobRichInitEditor('job_description_editor', 'job_description');
                 jobRichInitEditor('job_requirement_editor', 'job_requirement');
@@ -266,7 +274,7 @@
                 jobFormPreviewRefresh();
 
                 $('#addJobType').click(function () {
-                    var url = "{{ route('admin.job-type.create') }}";
+                    var url = @json(tenant_route('admin.job-type.create', [], false));
                     $('#job-aux-modal-title').text(@json(__('modules.jobs.jobType')));
                     $.ajaxModal('#addDepartmentModal', url);
                 });
@@ -312,29 +320,36 @@
                         $('#add-work-experience-inline').trigger('click');
                     }
                 });
+                initJobDraftAutosave();
             });
 
-            $('#save-form').click(function () {
+            let savingJob = false;
+            $('#save-form, #save-draft').click(function () {
+                if (savingJob) {
+                    return;
+                }
+                const saveDraft = this.id === 'save-draft';
+                if (document.getElementById('location_new')?.dataset.locationLookupPending) {
+                    return;
+                }
                 jobRichSyncAll();
-                var serialized = $('#createForm').serializeArray();
-                var requestPayload = {};
-                serialized.forEach(function (item) {
-                    if (Object.prototype.hasOwnProperty.call(requestPayload, item.name)) {
-                        if (!Array.isArray(requestPayload[item.name])) {
-                            requestPayload[item.name] = [requestPayload[item.name]];
-                        }
-                        requestPayload[item.name].push(item.value);
-                    } else {
-                        requestPayload[item.name] = item.value;
-                    }
-                });
-                console.log('save-form request payload:', requestPayload);
+                savingJob = true;
                 $.easyAjax({
                     url: jobFormSaveUrl,
+                    sessionExpiredMessage: @json(__('Your session could not be verified. Copy any unsaved changes, then sign in again and reopen this job.')),
                     container: '#createForm',
                     type: 'POST',
                     redirect: true,
-                    data: $('#createForm').serialize(),
+                    data: $('#createForm').serialize() + (saveDraft ? '&save_as_draft=1' : ''),
+                    success: function (response) {
+                        if (response.status === 'success') {
+                            clearJobDraftAutosave();
+                        }
+                    },
+                    complete: function () {
+                        savingJob = false;
+                        $.easyUnblockUI('#createForm');
+                    },
                 });
             });
 
