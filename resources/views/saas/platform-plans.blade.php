@@ -1,5 +1,5 @@
 @extends('saas.platform-layout')
-@section('page-subtitle', 'Manage subscription prices, duration and capacity for client workspaces.')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
 @include('saas.platform-directory-styles')
 <style>

@@ -1,5 +1,5 @@
 @extends('saas.platform-layout')
-@section('page-subtitle', 'Review demo requests and contact messages from the website.')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
 @include('saas.enquiry-styles')
 @endpush

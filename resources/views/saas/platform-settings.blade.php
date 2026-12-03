@@ -1,5 +1,5 @@
 @extends('saas.platform-layout')
-@section('page-subtitle', 'Configure public signup and platform-wide calling and SMS.')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
 @include('saas.platform-directory-styles')
 @endpush

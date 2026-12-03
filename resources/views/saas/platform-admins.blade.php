@@ -1,5 +1,5 @@
 @extends('saas.platform-layout')
-@section('page-subtitle', 'Review platform administrators and manage who has full platform access.')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
 @include('saas.platform-directory-styles')
 @endpush

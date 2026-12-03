@@ -1,5 +1,5 @@
 @extends('saas.platform-layout')
-@section('page-subtitle', 'Review client requests for plan changes and subscription renewals.')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
 @include('saas.platform-directory-styles')
 @endpush

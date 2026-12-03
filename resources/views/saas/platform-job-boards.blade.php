@@ -1,5 +1,5 @@
 @extends('saas.platform-layout')
-@section('page-subtitle', 'Shared XML feeds for jobs selected by your workspaces.')
+@section('hide-ra-page-header', 'true')
 
 @section('platform-content')
 <div class="grid">
