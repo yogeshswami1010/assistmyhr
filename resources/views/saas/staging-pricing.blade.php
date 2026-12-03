@@ -138,6 +138,9 @@
 .preview-table tbody th { font-weight:550; }
 .preview-table thead,.preview-table-group { background:#edf3fc; color:#204779; }
 .preview-table tbody tr:last-child :is(th,td) { border-bottom:0; }
+.preview-feature-icon { font:750 18px/1 system-ui,sans-serif; }
+.preview-feature-included { color:#16734d; }
+.preview-feature-excluded { color:#b42318; }
 .preview-comparison { margin-top:12px; }
 .preview-comparison summary { padding:11px 0; cursor:pointer; color:#194da8; font-size:14px; font-weight:700; }
 .preview-tax-note { margin:14px 0 0; color:var(--muted); font-size:12px; }
@@ -227,7 +230,7 @@
                                     <tr>
                                         <th scope="row">{{ $feature }}</th>
                                         @foreach(array_slice($comparisonHighlights[$feature], $offset, 2) as $value)
-                                            <td>{{ is_int($value) ? number_format($value) : match ($value) { 'Yes' => 'Included', 'No' => 'Not included', default => $value } }}</td>
+                                            @include('saas.staging-pricing-feature-value', ['value' => $value])
                                         @endforeach
                                     </tr>
                                 @endforeach
@@ -249,7 +252,7 @@
                                             <tr>
                                                 <th scope="row">{{ $feature }}</th>
                                                 @foreach(array_slice($values, $offset, 2) as $value)
-                                                    <td>{{ is_int($value) ? number_format($value) : match ($value) { 'Yes' => 'Included', 'No' => 'Not included', default => $value } }}</td>
+                                                    @include('saas.staging-pricing-feature-value', ['value' => $value])
                                                 @endforeach
                                             </tr>
                                         @endforeach
