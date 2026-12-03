@@ -9,7 +9,7 @@
 .pd-stat:first-child .pd-value { color:#fff; }
 .pd-stat:first-child .pd-label { color:#d4e0f4; }
 .pd-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; flex:none; color:#1d4ed8; background:#eff6ff; }
-.pd-icon svg { width:21px; height:21px; }
+.pd-icon svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
 .pd-stat:first-child .pd-icon { background:#263c60; color:#fff; }
 .pd-stat.is-positive .pd-icon { color:#047857; background:#ecfdf5; }
 .pd-stat.is-warning .pd-icon { color:#be123c; background:#fff1f2; }
