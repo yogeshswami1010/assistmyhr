@@ -6,6 +6,12 @@
 .subscription-page p { margin:0; }
 .subscription-header,.subscription-summary,.subscription-renewal { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .subscription-header { justify-content:space-between; }
+.subscription-workspace-details { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+.subscription-workspace-details > div { min-width:0; padding:7px 12px; border:1px solid #dce6f5; border-radius:8px; background:#fff; }
+.subscription-workspace-details dt { color:#475569; font-size:11px; font-weight:600; }
+.subscription-workspace-details dd { margin:2px 0 0; color:#10264b; font-size:13px; font-weight:750; }
+.subscription-workspace-details .subscription-package { border-color:#cadcfb; background:#edf4ff; }
+.subscription-workspace-details .subscription-package dd { color:#2047a0; }
 .subscription-summary { background:#10264b; color:#fff; padding:13px 16px; border-radius:10px; margin:16px 0; }
 .subscription-summary .summary-chip { background:#eff6ff; color:#2047a0; border-radius:20px; padding:4px 10px; font-size:11px; font-weight:800; }
 .subscription-summary .summary-active { background:#dcfce7; color:#166534; }
@@ -74,7 +80,16 @@
         <p class="muted">Manage your subscription and review workspace usage.</p>
         <h1>Workspace: <span>{{ $tenant->name }}</span></h1>
     </div>
- 
+    <dl class="subscription-workspace-details" aria-label="Workspace details">
+        <div>
+            <dt>Team type</dt>
+            <dd>{{ \App\Saas\Tenant::WORKSPACE_CATEGORIES[$tenant->workspace_category] ?? 'Not specified' }}</dd>
+        </div>
+        <div class="subscription-package">
+            <dt>Package</dt>
+            <dd>{{ ucfirst($tenant->package_tier ?? \App\Saas\Tenant::DEFAULT_PACKAGE) }}</dd>
+        </div>
+    </dl>
 </header>
 
 @php

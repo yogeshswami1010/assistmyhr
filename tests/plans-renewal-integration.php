@@ -53,6 +53,12 @@ $controller->savePlan(Request::create('/','PUT',array_replace($data,['name'=>'Qu
 check($plan->fresh()->durationDays()===95,'Duration and name can be edited');
 foreach ([0,3651,'invalid'] as $days) { rejected(fn()=>$controller->savePlan(Request::create('/','POST',array_replace($data,['duration_days'=>$days]))),'Invalid duration rejected'); }
 $tenant=Tenant::create(['uuid'=>'test-uuid','slug'=>'test','name'=>'Client','owner_email'=>'client@example.test','database_name'=>'unused','status'=>'active']);
+(require $root.'/database/migrations/2026_12_03_000001_add_workspace_packages_to_saas_tenants.php')->up();
+check($tenant->fresh()->package_tier===Tenant::DEFAULT_PACKAGE && $tenant->fresh()->workspace_category===null,'Existing workspaces receive the Professional default without a presumed team type');
+$newTenant=new Tenant(['uuid'=>'new-uuid','slug'=>'new-test','name'=>'New client','owner_email'=>'new@example.test','database_name'=>'unused-new','status'=>'active']);
+$newTenant->workspace_category='corporate-hr';
+$newTenant->save();
+check($newTenant->fresh()->package_tier===Tenant::DEFAULT_PACKAGE && $newTenant->fresh()->workspace_category==='corporate-hr','New workspaces receive Professional and retain their selected team type');
 $subscription=Subscription::create(['tenant_id'=>$tenant->id,'plan_id'=>null,'status'=>'trialing','starts_at'=>now(),'expires_at'=>now()->addDays(14)]);
 $change=Request::create('/','POST',['plan_id'=>$plan->id,'seat_count'=>3,'reason'=>'Paid activation']);
 rejected(fn()=>(new SubscriptionService)->extend($tenant,$admin,['days'=>30,'reason'=>'No plan selected']),'Standalone trial requires a paid plan for activation');
@@ -197,7 +203,7 @@ $google = new class {
 \Illuminate\Support\Facades\Log::swap(new class { public function warning($message, $context = []) {} });
 PlatformSetting::updateOrCreate(['key'=>'signup_enabled'], ['value'=>'1']);
 $oauth = new App\Http\Controllers\Auth\GoogleRegistrationController;
-$oauthRequest = Request::create('https://example.test/auth/google/signup');
+$oauthRequest = Request::create('https://example.test/auth/google/signup?workspace_category=corporate-hr');
 $oauthRequest->setLaravelSession($session);
 check(str_ends_with($oauth->start($oauthRequest)->getTargetUrl(), '/register') && !$session->has('google_signup_pending'),'Missing Google configuration returns to signup');
 config(['services.google'=>['client_id'=>'test-id','client_secret'=>'test-secret','redirect'=>'https://example.test/auth/google/callback']]);
@@ -211,8 +217,15 @@ $app->instance(App\Saas\TenantContext::class, new class extends App\Saas\TenantC
 $callbackResponse = (new App\Http\Middleware\InitializeSaasTenant)->handle($callbackRequest, $oauth->callback(...));
 check(str_ends_with($callbackResponse->getTargetUrl(), '/register'),'Google signup callback runs without a tenant');
 $signup = new App\Http\Controllers\Saas\SignupController;
-$googleProfile = $signup->form($oauthRequest)->getData()['googleProfile'];
+$googleForm = Request::create('https://example.test/register');
+$googleForm->setLaravelSession($session);
+$signupData = $signup->form($googleForm)->getData();
+$googleProfile = $signupData['googleProfile'];
 check($googleProfile['email']==='registrant@example.test' && $googleProfile['subject']==='signup-subject' && !$session->has('google_signup_pending'),'Verified Google identity reaches the workspace form');
+check($signupData['workspaceCategory']==='corporate-hr','Google round-trip preserves the team type for the free trial');
+$directForm = Request::create('https://example.test/register?workspace_category=staffing-agencies');
+$directForm->setLaravelSession($session);
+check($signup->form($directForm)->getData()['workspaceCategory']==='staffing-agencies','Pricing link selection takes precedence when starting a new signup');
 $tampered = Request::create('/register', 'POST', ['email'=>'other@example.test']);
 $tampered->setLaravelSession($session);
 rejected(fn()=>$signup->store($tampered),'Google signup still requires workspace details and consent');

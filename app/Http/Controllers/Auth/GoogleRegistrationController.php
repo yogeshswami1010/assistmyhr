@@ -18,6 +18,12 @@ class GoogleRegistrationController extends Controller
     public function start(Request $request)
     {
         abort_unless(config('saas.enabled') && PlatformSetting::valueFor('signup_enabled', '0') === '1', 403);
+        $category = Tenant::normalizeWorkspaceCategory($request->query('workspace_category'));
+        if ($category === null) {
+            $request->session()->forget('signup_workspace_category');
+        } else {
+            $request->session()->put('signup_workspace_category', $category);
+        }
         return $this->redirectToGoogle($request, 'register');
     }
 

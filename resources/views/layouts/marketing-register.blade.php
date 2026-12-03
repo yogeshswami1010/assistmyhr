@@ -26,7 +26,7 @@
                 <div class="registration-notice registration-error" role="alert">
                     Please check the highlighted fields below.
                     @foreach($errors->getMessages() as $field => $messages)
-                        @if(!in_array($field, ['company_name', 'slug', 'name', 'email', 'password', 'password_confirmation']))
+                        @if(!in_array($field, ['workspace_category', 'company_name', 'slug', 'name', 'email', 'password', 'password_confirmation']))
                             @foreach($messages as $message)
                                 <div>{{ $message }}</div>
                             @endforeach

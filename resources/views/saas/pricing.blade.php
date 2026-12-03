@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="/marketing/pricing.css?v=dff621b9a33d">
 @endpush
 @section('content')
+@if(app()->environment('staging') || request()->getHost() === 'staging.assistmyhr.com')
+@include('saas.staging-pricing')
+@else
 <section class="pricing-page" id="pricing" aria-labelledby="pricing-hero-title">
   <div class="pricing-hero">
     <div class="pricing-hero-inner">
@@ -205,6 +208,7 @@
     </div>
   </div>
 </section>
+@endif
 @endsection
 @push('scripts')
 <script defer src="/marketing/pricing.js?v=dff621b9a33d"></script>
