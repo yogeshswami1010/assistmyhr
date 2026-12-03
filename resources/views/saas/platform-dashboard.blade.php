@@ -3,7 +3,10 @@
 <style>
 .pd-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:22px; }
 .pd-stat { display:flex; align-items:center; gap:14px; min-width:0; padding:20px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; }
+.platform-content a.pd-stat { text-decoration:none; }
+.pd-stat:focus-visible { outline:2px solid #2563eb; outline-offset:3px; }
 .pd-stat:first-child { background:#112240; border-color:#112240; }
+.pd-stat:hover { border-color:#2563eb; box-shadow:0 3px 12px rgb(37 99 235 / 14%); }
 .pd-stat:first-child .pd-value { color:#fff; }
 .pd-stat:first-child .pd-label { color:#d4e0f4; }
 .pd-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; flex:none; color:#1d4ed8; background:#eff6ff; }
@@ -13,6 +16,8 @@
 .pd-stat.is-warning .pd-icon { color:#be123c; background:#fff1f2; }
 .pd-value { display:block; color:#17233b; font-size:28px; line-height:1.15; font-weight:750; font-variant-numeric:tabular-nums; }
 .pd-label { display:block; margin-top:4px; color:#475569; font-size:13px; font-weight:600; }
+.pd-stat-arrow { margin-left:auto; color:#475569; }
+.pd-stat:first-child .pd-stat-arrow { color:#d4e0f4; }
 .pd-panels { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:18px; align-items:start; }
 .pd-panel { min-width:0; }
 .pd-panel-header { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px 16px; margin-bottom:16px; }
@@ -28,23 +33,24 @@
 @section('platform-content')
 @php
     $metrics = [
-        ['Total clients', $total, 'company', ''],
-        ['Active subscriptions', $activeSubscriptions, 'jobs', 'is-positive'],
-        ['Expired subscriptions', $expired, 'interview-schedule', 'is-warning'],
-        ['Active trials', $activeTrials, 'job-onboard', 'is-positive'],
-        ['Total client requests', $totalRequests, 'job-applications', ''],
-        ['Unread website enquiries', $newEnquiryCount, 'job-alert', ''],
+        ['Total clients', $total, 'company', '', route('superadmin.clients')],
+        ['Active subscriptions', $activeSubscriptions, 'jobs', 'is-positive', route('superadmin.clients', ['subscription' => 'active'])],
+        ['Expired subscriptions', $expired, 'interview-schedule', 'is-warning', route('superadmin.clients', ['subscription' => 'expired'])],
+        ['Active trials', $activeTrials, 'job-onboard', 'is-positive', route('superadmin.clients', ['subscription' => 'trialing'])],
+        ['Total client requests', $totalRequests, 'job-applications', '', route('superadmin.requests')],
+        ['Unread website enquiries', $newEnquiryCount, 'job-alert', '', route('superadmin.enquiries', ['unread' => 1])],
     ];
 @endphp
 <div class="pd-summary" aria-label="Platform statistics">
-    @foreach($metrics as [$label, $value, $icon, $tone])
-        <div class="pd-stat {{ $tone }}">
+    @foreach($metrics as [$label, $value, $icon, $tone, $url])
+        <a class="pd-stat {{ $tone }}" href="{{ $url }}">
             <span class="pd-icon" aria-hidden="true"><x-ra-sidebar-icon :name="$icon" /></span>
             <div>
                 <span class="pd-value">{{ number_format($value) }}</span>
                 <span class="pd-label">{{ $label }}</span>
             </div>
-        </div>
+            <span class="pd-stat-arrow" aria-hidden="true">&rarr;</span>
+        </a>
     @endforeach
 </div>
 

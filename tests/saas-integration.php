@@ -256,6 +256,11 @@ $subscriptions=Subscription::all();
 check($dashboard->getData()['activeSubscriptions']===$subscriptions->filter(fn($subscription)=>$subscription->status==='active' && $subscription->hasAccess())->count(),'Dashboard counts current active subscriptions');
 check($dashboard->getData()['expired']===$subscriptions->filter(fn($subscription)=>$subscription->isExpired())->count(),'Dashboard counts expired subscriptions');
 $dashboardHtml=$dashboard->render();
+foreach (['active'=>'activeSubscriptions', 'expired'=>'expired', 'trialing'=>'activeTrials'] as $status=>$metric) {
+    check(str_contains($dashboardHtml, route('superadmin.clients', ['subscription'=>$status])), 'Dashboard links to subscription filter '.$status);
+    $filtered=$platform->clients(middlewareRequest('/superadmin/clients?subscription='.$status,$session));
+    check($filtered->getData()['clients']->total()===$dashboard->getData()[$metric], 'Client filter agrees with dashboard metric '.$metric);
+}
 check(str_contains($dashboardHtml,'Super admin dashboard')&&str_contains($dashboardHtml,'Recently created clients')&&str_contains($dashboardHtml,route('superadmin.clients')),'Platform dashboard links to the dedicated client directory');
 $directory=$platform->clients(middlewareRequest('/superadmin/clients?q='.$alpha->slug,$session));
 check($directory->getData()['clients']->pluck('id')->all()===[$alpha->id],'Client directory searches workspaces on the server');

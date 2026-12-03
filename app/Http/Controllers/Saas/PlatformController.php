@@ -144,13 +144,12 @@ class PlatformController extends Controller
     public function dashboard()
     {
         $asOf = now();
-        $currentSubscriptions = Subscription::where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $asOf));
         $requests = AuditLog::where('action', 'subscription.change_requested');
         return $this->platformView('saas.platform-dashboard', [
             'total' => Tenant::count(),
-            'activeSubscriptions' => (clone $currentSubscriptions)->where('status', 'active')->count(),
-            'activeTrials' => (clone $currentSubscriptions)->where('status', 'trialing')->count(),
-            'expired' => Subscription::where('status', 'expired')->orWhere('expires_at', '<=', $asOf)->count(),
+            'activeSubscriptions' => Subscription::withDashboardStatus('active', $asOf)->count(),
+            'activeTrials' => Subscription::withDashboardStatus('trialing', $asOf)->count(),
+            'expired' => Subscription::withDashboardStatus('expired', $asOf)->count(),
             'totalRequests' => $requests->count(),
             'latestClients' => Tenant::with('subscription.plan')->latest()->orderByDesc('id')->limit(5)->get(),
             'latestAdminActivity' => AuditLog::with(['admin', 'tenant'])->whereNotNull('admin_id')->latest('id')->limit(5)->get(),
@@ -164,6 +163,7 @@ class PlatformController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:254'],
             'status' => ['nullable', Rule::in(array_keys($statuses))],
+            'subscription' => ['nullable', Rule::in(array_keys(Subscription::DASHBOARD_STATUSES))],
         ]);
         $search = trim($filters['q'] ?? '');
         $query = Tenant::with('subscription.plan')->latest()->orderByDesc('id');
@@ -175,12 +175,17 @@ class PlatformController extends Controller
         if (!empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
+        if (!empty($filters['subscription'])) {
+            $asOf = now();
+            $query->whereHas('subscription', fn ($subscription) => $subscription->withDashboardStatus($filters['subscription'], $asOf));
+        }
         $clients = $query->paginate(20)->withQueryString();
         foreach ($clients as $client) {
             $client->setAttribute('owner_email_verified', $this->ownerEmailVerified($client));
         }
         return $this->platformView('saas.platform-clients', [
-            'pageTitle' => 'Clients', 'clients' => $clients, 'statuses' => $statuses, 'filters' => $filters,
+            'pageTitle' => 'Clients', 'clients' => $clients, 'statuses' => $statuses,
+            'subscriptionStatuses' => Subscription::DASHBOARD_STATUSES, 'filters' => $filters,
         ]);
     }
 

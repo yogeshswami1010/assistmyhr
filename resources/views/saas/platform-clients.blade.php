@@ -22,6 +22,14 @@
                 @endforeach
             </select>
         </label>
+        <label><span>Subscription status</span>
+            <select name="subscription">
+                <option value="">All subscriptions</option>
+                @foreach($subscriptionStatuses as $value => $label)
+                    <option value="{{ $value }}" @selected(($filters['subscription'] ?? '') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
         <div class="platform-directory-actions"><button type="submit">Apply filters</button><a href="{{ route('superadmin.clients') }}">Reset</a></div>
     </form>
     <div class="scroll">
