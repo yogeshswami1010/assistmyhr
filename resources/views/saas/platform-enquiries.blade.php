@@ -16,7 +16,7 @@
             Unread <span class="enquiry-view-count">{{ number_format($newEnquiryCount) }}</span>
         </a>
     </nav>
-    <form method="get" action="{{ route('superadmin.enquiries') }}" class="enquiry-filterbar">
+    <form method="get" action="{{ route('superadmin.enquiries') }}" class="platform-filter-bar enquiry-filterbar">
         @if($unreadOnly)<input type="hidden" name="unread" value="1">@endif
         <label class="enquiry-search">
             <span>Search enquiries</span>
@@ -33,7 +33,7 @@
                 <option value="contact" @selected(($filters['kind'] ?? '') === 'contact')>Contact enquiries</option>
             </select>
         </label>
-        <div class="enquiry-filter-actions">
+        <div class="platform-filter-actions">
             <button type="submit">Apply filters</button>
             @if($searchFilters)<a href="{{ $resetUrl }}">Clear filters</a>@endif
         </div>

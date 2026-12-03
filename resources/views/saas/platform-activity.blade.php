@@ -12,7 +12,7 @@
         </div>
         <span class="platform-directory-count">{{ number_format($logs->total()) }} {{ $logs->total() === 1 ? 'event' : 'events' }}</span>
     </div>
-    <form class="platform-directory-filters" method="get" action="{{ route('superadmin.activity') }}">
+    <form class="platform-filter-bar platform-directory-filters" method="get" action="{{ route('superadmin.activity') }}">
         <label>
             <span>Performed by</span>
             <select name="admin_id">
@@ -22,7 +22,7 @@
                 @endforeach
             </select>
         </label>
-        <div class="platform-directory-actions">
+        <div class="platform-filter-actions">
             <button type="submit">Apply filter</button>
             @if($adminId)<a href="{{ route('superadmin.activity') }}">Clear filter</a>@endif
         </div>

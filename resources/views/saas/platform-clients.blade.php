@@ -13,7 +13,7 @@
         </div>
         <span class="platform-directory-count">{{ number_format($clients->total()) }} {{ \Illuminate\Support\Str::plural('client', $clients->total()) }}</span>
     </div>
-    <form method="get" action="{{ route('superadmin.clients') }}" class="platform-directory-filters">
+    <form method="get" action="{{ route('superadmin.clients') }}" class="platform-filter-bar platform-directory-filters">
         <label class="platform-directory-search">
             <span>Search clients</span>
             <span class="directory-search-field"><x-ra-sidebar-icon name="zoom" /><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Client name, workspace or owner email" maxlength="254"></span>
@@ -34,7 +34,7 @@
                 @endforeach
             </select>
         </label>
-        <div class="platform-directory-actions">
+        <div class="platform-filter-actions">
             <button type="submit">Apply filters</button>
             @if($hasFilters)<a href="{{ route('superadmin.clients') }}">Clear filters</a>@endif
         </div>
