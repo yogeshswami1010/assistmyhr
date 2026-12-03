@@ -198,7 +198,11 @@ fs.writeFileSync(path.join(root, 'resources/views/saas/pricing.blade.php'), `{{-
 <link rel="stylesheet" href="${publicUrl('pricing.css')}">
 @endpush
 @section('content')
+@if(app()->environment('staging') || request()->getHost() === 'staging.assistmyhr.com')
+@include('saas.staging-pricing')
+@else
 ${pricingView}
+@endif
 @endsection
 @push('scripts')
 <script defer src="${publicUrl('pricing.js')}"></script>
