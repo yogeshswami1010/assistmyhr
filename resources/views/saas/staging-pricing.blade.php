@@ -85,9 +85,15 @@
 <style>
 .staging-pricing { --ink:#132744; --muted:#4d6280; --blue:#2258bc; --border:#d7e2f0; --surface:#fff; background:#f5f8fc; color:var(--ink); }
 .staging-pricing .preview-shell { width:min(100% - 40px, 1024px); margin:auto; }
-.staging-pricing .preview-hero { padding:clamp(45px,7vw,78px) 0 38px; background:#112544; color:#fff; }
-.preview-hero h1 { margin:0 0 12px; font-size:clamp(32px,5vw,52px); line-height:1.12; letter-spacing:-.04em; }
-.preview-hero p { margin:0; max-width:580px; color:#d5e2f7; line-height:1.6; }
+.staging-pricing .preview-hero {
+    padding:clamp(32px,5vw,64px) 0 clamp(26px,4vw,48px);
+    border-bottom:1px solid var(--border);
+    background:radial-gradient(ellipse at top, #e8f1ff, #f5f8fc 72%);
+    text-align:center;
+}
+.preview-hero h1 { margin:0; color:var(--ink); font-size:clamp(34px,5vw,56px); line-height:1.1; letter-spacing:-.045em; text-wrap:balance; }
+.preview-hero h1 span { color:var(--blue); }
+.preview-hero p { margin:12px auto 0; max-width:530px; color:var(--muted); font-size:clamp(14px,1.6vw,16px); line-height:1.6; text-wrap:balance; }
 .preview-body { padding:24px 0 64px; }
 .preview-controls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:20px; margin-bottom:24px; }
 .preview-controls fieldset { min-width:0; border:0; padding:0; margin:0; }
@@ -144,8 +150,8 @@
 <section class="staging-pricing" id="pricing" aria-labelledby="preview-pricing-title">
     <header class="preview-hero">
         <div class="preview-shell">
-            <h1 id="preview-pricing-title">AssistMyHR pricing</h1>
-            <p>Choose your team type and compare the features, limits, and pricing for Standard and Professional.</p>
+            <h1 id="preview-pricing-title">Pricing for <span>your hiring team</span></h1>
+            <p>Compare Standard and Professional plans for staffing agencies and corporate HR teams.</p>
         </div>
     </header>
 
