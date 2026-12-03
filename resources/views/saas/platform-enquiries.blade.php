@@ -2,24 +2,48 @@
 @section('page-subtitle', 'Review demo requests and contact messages from the website.')
 @push('head-script')
 @include('saas.enquiry-styles')
-@include('saas.platform-directory-styles')
 @endpush
 @section('platform-content')
-<section class="card platform-directory" aria-labelledby="website-inbox-title">
-    <div class="platform-directory-header">
-        <div>
-            <h2 id="website-inbox-title">Enquiry inbox</h2>
-            <p>{{ number_format($enquiries->total()) }} {{ \Illuminate\Support\Str::plural('result', $enquiries->total()) }}</p>
+@php
+    $unreadOnly = ($filters['unread'] ?? '') === '1';
+    $searchFilters = array_filter(IlluminateSupportArr::only($filters, ['q', 'kind']), fn ($value) => $value !== null && $value !== '');
+    $resetUrl = route('superadmin.enquiries', $unreadOnly ? ['unread' => 1] : []);
+@endphp
+<section class="card enquiry-inbox" aria-label="Enquiry inbox">
+    <nav class="enquiry-views" aria-label="Inbox views">
+        <a href="{{ route('superadmin.enquiries', $searchFilters) }}" @if(!$unreadOnly) aria-current="page" @endif>All enquiries</a>
+        <a href="{{ route('superadmin.enquiries', $searchFilters + ['unread' => 1]) }}" @if($unreadOnly) aria-current="page" @endif>
+            Unread <span class="enquiry-view-count">{{ number_format($newEnquiryCount) }}</span>
+        </a>
+    </nav>
+    <form method="get" action="{{ route('superadmin.enquiries') }}" class="enquiry-filterbar">
+        @if($unreadOnly)<input type="hidden" name="unread" value="1">@endif
+        <label class="enquiry-search">
+            <span>Search enquiries</span>
+            <span class="enquiry-search-field">
+                <x-ra-sidebar-icon name="zoom" />
+                <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name, email, company or topic" maxlength="254">
+            </span>
+        </label>
+        <label>
+            <span>Request type</span>
+            <select name="kind">
+                <option value="">All request types</option>
+                <option value="demo" @selected(($filters['kind'] ?? '') === 'demo')>Demo requests</option>
+                <option value="contact" @selected(($filters['kind'] ?? '') === 'contact')>Contact enquiries</option>
+            </select>
+        </label>
+        <div class="enquiry-filter-actions">
+            <button type="submit">Apply filters</button>
+            @if($searchFilters)<a href="{{ $resetUrl }}">Clear filters</a>@endif
         </div>
-        <a class="platform-directory-badge is-positive" href="{{ route('superadmin.enquiries', ['unread' => 1]) }}">{{ number_format($newEnquiryCount) }} unread</a>
-    </div>
-    <form method="get" action="{{ route('superadmin.enquiries') }}" class="platform-directory-filters">
-        <label class="platform-directory-search"><span>Search enquiries</span><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name, email, company or topic" maxlength="254"></label>
-        <label><span>Request type</span><select name="kind"><option value="">All requests</option><option value="demo" @selected(($filters['kind'] ?? '') === 'demo')>Demo requests</option><option value="contact" @selected(($filters['kind'] ?? '') === 'contact')>Contact enquiries</option></select></label>
-        <label><span>Read status</span><select name="unread"><option value="">All messages</option><option value="1" @selected(($filters['unread'] ?? '') === '1')>Unread only</option></select></label>
-        <div class="platform-directory-actions"><button type="submit">Apply filters</button><a href="{{ route('superadmin.enquiries') }}">Reset</a></div>
     </form>
-    @include('saas.enquiry-table', ['enquiryEmptyMessage' => array_filter($filters) ? 'No enquiries match these filters.' : 'No website enquiries yet.'])
-    @if($enquiries->hasPages())<div class="platform-directory-footer">{{ $enquiries->links() }}</div>@endif
+    @include('saas.enquiry-table', ['enquiryEmptyMessage' => $searchFilters ? 'No enquiries match these filters.' : ($unreadOnly ? 'No unread enquiries.' : 'No website enquiries yet.')])
+    @if($enquiries->total())
+        <footer class="enquiry-inbox-footer">
+            <span>Showing {{ $enquiries->firstItem() ?? 0 }}–{{ $enquiries->lastItem() ?? 0 }} of {{ number_format($enquiries->total()) }} enquiries</span>
+            @if($enquiries->hasPages()){{ $enquiries->links() }}@endif
+        </footer>
+    @endif
 </section>
 @endsection
