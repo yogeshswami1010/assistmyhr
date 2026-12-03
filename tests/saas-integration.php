@@ -251,8 +251,13 @@ check(DB::table('jobs')->value('title')==='Original private job','Original ATS d
 // Exercise actual controller actions and render their complete Blade pages.
 $platform=new App\Http\Controllers\Saas\PlatformController;
 $request=middlewareRequest('/superadmin',$session);Auth::guard('platform')->login($admin);
-$directoryHtml=$platform->dashboard()->render();
-check(str_contains($directoryHtml,'Client overview')&&str_contains($directoryHtml,'Access Client Account')&&str_contains($directoryHtml,route('superadmin.tenants.login-as',$alpha)),'Platform client directory includes direct account access');
+$dashboard=$platform->dashboard();
+$subscriptions=Subscription::all();
+check($dashboard->getData()['activeSubscriptions']===$subscriptions->filter(fn($subscription)=>$subscription->status==='active' && $subscription->hasAccess())->count(),'Dashboard counts current active subscriptions');
+check($dashboard->getData()['expired']===$subscriptions->filter(fn($subscription)=>$subscription->isExpired())->count(),'Dashboard counts expired subscriptions');
+$directoryHtml=$dashboard->render();
+check(str_contains($directoryHtml,'Super admin dashboard')&&str_contains($directoryHtml,'Recently created clients')&&str_contains($directoryHtml,'Total client requests'),'Platform dashboard renders statistics and recent clients');
+check(str_contains($directoryHtml,'Access Client Account')&&str_contains($directoryHtml,route('superadmin.tenants.login-as',$alpha)),'Platform client directory includes direct account access');
 $clientHtml=$platform->tenant($alpha)->render();
 check(str_contains($clientHtml,'Extend subscription manually')&&str_contains($clientHtml,'Access Client Account')&&str_contains($clientHtml,route('superadmin.tenants.login-as',$alpha)),'Client management page includes account access');
 check(str_contains($platform->plans()->render(),'Create plan'),'Plan editor renders');

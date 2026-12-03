@@ -26,7 +26,7 @@ class PlatformController extends Controller
     private function platformView(string $view, array $data = [])
     {
         $brand = (object) ['company_name' => 'AssistMyHR', 'logo_url' => asset('logo.webp'), 'favicon_url' => asset('favicon/assistmyhr.svg')];
-        $titles = ['saas.platform-profile' => 'My profile', 'saas.platform-admins' => 'Super admins', 'saas.platform-dashboard' => 'Client overview', 'saas.platform-plans' => 'Subscription plans', 'saas.platform-settings' => 'Signup and trial settings', 'saas.platform-tenant' => $data['tenant']->name ?? 'Client details'];
+        $titles = ['saas.platform-profile' => 'My profile', 'saas.platform-admins' => 'Super admins', 'saas.platform-dashboard' => 'Super admin dashboard', 'saas.platform-plans' => 'Subscription plans', 'saas.platform-settings' => 'Signup and trial settings', 'saas.platform-tenant' => $data['tenant']->name ?? 'Client details'];
         return view($view, $data + ['platformLayout' => true, 'platformAdmin' => Auth::guard('platform')->user(),
             'pageTitle' => $titles[$view] ?? 'Super admin login', 'companyName' => 'AssistMyHR',
             'companySetting' => $brand, 'setting' => $brand, 'frontTheme' => (object) ['primary_color' => '#2563eb']]);
@@ -143,15 +143,23 @@ class PlatformController extends Controller
     }
     public function dashboard()
     {
-        $tenants = Tenant::with('subscription.plan')->latest()->paginate(20);
+        $clients = Tenant::with('subscription.plan')->latest()->orderByDesc('id');
+        $tenants = (clone $clients)->paginate(20)->fragment('clients');
         foreach ($tenants as $tenant) {
             $tenant->setAttribute('owner_email_verified', $this->ownerEmailVerified($tenant));
         }
+        $asOf = now();
+        $currentSubscriptions = Subscription::where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $asOf));
+        $requests = AuditLog::where('action', 'subscription.change_requested');
         return $this->platformView('saas.platform-dashboard', [
-            'total' => Tenant::count(), 'active' => Tenant::where('status', 'active')->count(),
-            'suspended' => Tenant::where('status', 'suspended')->count(),
-            'expired' => Subscription::whereNotNull('expires_at')->where('expires_at', '<=', now())->count(),
+            'total' => $tenants->total(),
+            'activeSubscriptions' => (clone $currentSubscriptions)->where('status', 'active')->count(),
+            'activeTrials' => (clone $currentSubscriptions)->where('status', 'trialing')->count(),
+            'expired' => Subscription::where('status', 'expired')->orWhere('expires_at', '<=', $asOf)->count(),
+            'totalRequests' => $requests->count(),
             'tenants' => $tenants,
+            'latestClients' => $tenants->currentPage() === 1 ? $tenants->getCollection()->take(5) : $clients->limit(5)->get(),
+            'latestAdminActivity' => AuditLog::with(['admin', 'tenant'])->whereNotNull('admin_id')->latest('id')->limit(5)->get(),
             'newEnquiryCount' => WebsiteEnquiry::whereNull('read_at')->count(),
             'latestEnquiries' => WebsiteEnquiry::latest('id')->limit(5)->get(),
         ]);
