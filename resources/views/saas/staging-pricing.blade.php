@@ -114,7 +114,7 @@
 .preview-card-pro { border-top:4px solid var(--blue); padding-top:calc(clamp(18px,3vw,28px) - 3px); }
 .preview-card-heading { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
 .preview-card h3 { font-size:24px; margin:0; letter-spacing:-.025em; }
-.preview-popular { display:inline-flex; align-items:center; gap:5px; flex:none; padding:4px 10px; border-radius:999px; background:#7433e6; color:#fff; font-size:11px; font-weight:750; line-height:1.4; }
+.preview-popular { display:inline-flex; align-items:center; gap:5px; flex:none; margin-inline-start:auto; padding:4px 10px; border-radius:999px; background:var(--blue); color:#fff; font-size:11px; font-weight:750; line-height:1.4; }
 .preview-popular span { font-size:13px; line-height:1; }
 .preview-card-purpose { margin:5px 0 14px; color:var(--muted); font-size:14px; }
 .preview-rate { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin:0 0 14px; color:var(--muted); font-size:13px; }
