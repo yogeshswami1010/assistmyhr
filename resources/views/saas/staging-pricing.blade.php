@@ -11,7 +11,7 @@
     ];
     $comparison = [
         'Core recruitment' => [
-            'Active jobs per organization' => [10, 25, 10, 25],
+            'Active jobs per organization' => [15, 40, 15, 40],
             'Number of Users' => [3, 5, 3, 5],
             'Applicant tracking system' => ['Yes', 'Yes', 'Yes', 'Yes'],
             'Candidate profiles' => [5000, 10000, 5000, 10000],
