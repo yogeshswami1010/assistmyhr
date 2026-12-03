@@ -83,9 +83,9 @@
 
 @push('styles')
 <style>
-.staging-pricing { --ink:#132744; --muted:#4d6280; --blue:#2258bc; --border:#d7e2f0; --surface:#fff; background:#f5f8fc; color:var(--ink); }
-.staging-pricing .preview-shell { width:min(100% - 40px, 1024px); margin:auto; }
-.staging-pricing .preview-hero {
+.pricing-catalog { --ink:#132744; --muted:#4d6280; --blue:#2258bc; --border:#d7e2f0; --surface:#fff; background:#f5f8fc; color:var(--ink); }
+.pricing-catalog .preview-shell { width:min(100% - 40px, 1024px); margin:auto; }
+.pricing-catalog .preview-hero {
     padding:clamp(44px,6vw,80px) 0 clamp(38px,5vw,64px);
     border-bottom:1px solid var(--border);
     background:radial-gradient(ellipse at top, #e8f1ff, #f5f8fc 72%);
@@ -101,7 +101,7 @@
 .preview-options { display:inline-flex; flex-wrap:wrap; gap:3px; border:1px solid var(--border); padding:3px; border-radius:12px; background:#eaf0f9; }
 .preview-options label { display:block; position:relative; margin:0; padding:8px 12px; border-radius:8px; color:var(--ink); cursor:pointer; font-size:14px; font-weight:650; }
 .preview-options label:has(input:checked) { background:#fff; color:#194da8; box-shadow:0 1px 4px #19345222; }
-.preview-options label:has(input:focus-visible),.staging-pricing :is(a,summary):focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+.preview-options label:has(input:focus-visible),.pricing-catalog :is(a,summary):focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
 .preview-options input,.preview-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .preview-body:has(#preview-audience-staffing-agencies:checked) #preview-corporate-hr,
 .preview-body:has(#preview-audience-corporate-hr:checked) #preview-staffing-agencies,
@@ -145,7 +145,7 @@
 .preview-comparison summary { padding:11px 0; cursor:pointer; color:#194da8; font-size:14px; font-weight:700; }
 .preview-tax-note { margin:14px 0 0; color:var(--muted); font-size:12px; }
 @media (max-width:620px) {
-    .staging-pricing .preview-shell { width:calc(100% - 28px); }
+    .pricing-catalog .preview-shell { width:calc(100% - 28px); }
     .preview-cards { grid-template-columns:1fr; }
     .preview-controls { gap:12px; }
     .preview-table :is(th,td) { padding:8px; }
@@ -153,7 +153,7 @@
 </style>
 @endpush
 
-<section class="staging-pricing" id="pricing" aria-labelledby="preview-pricing-title">
+<section class="pricing-catalog" id="pricing" aria-labelledby="preview-pricing-title">
     <header class="preview-hero">
         <div class="preview-shell">
             <h1 id="preview-pricing-title">Pricing for <span>your hiring team</span></h1>
@@ -230,7 +230,7 @@
                                     <tr>
                                         <th scope="row">{{ $feature }}</th>
                                         @foreach(array_slice($comparisonHighlights[$feature], $offset, 2) as $value)
-                                            @include('saas.staging-pricing-feature-value', ['value' => $value])
+                                            @include('saas.pricing-feature-value', ['value' => $value])
                                         @endforeach
                                     </tr>
                                 @endforeach
@@ -252,7 +252,7 @@
                                             <tr>
                                                 <th scope="row">{{ $feature }}</th>
                                                 @foreach(array_slice($values, $offset, 2) as $value)
-                                                    @include('saas.staging-pricing-feature-value', ['value' => $value])
+                                                    @include('saas.pricing-feature-value', ['value' => $value])
                                                 @endforeach
                                             </tr>
                                         @endforeach

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Saas;
 
-use App\Saas\Plan;
 use App\Saas\PlatformSetting;
 use App\Saas\Tenant;
 use App\Saas\TenantContext;
@@ -18,11 +17,9 @@ class SignupController extends Controller
     public function pricing()
     {
         abort_unless(config('saas.enabled'), 404);
-        $plans = Plan::where('enabled', true)->where('public', true)
-            ->where('slug', '!=', 'existing-workspace')->orderBy('duration_days')->orderBy('price')->get();
         $pricing = ['trial_days' => \App\Saas\Subscription::TRIAL_DAYS];
 
-        return view('saas.pricing', compact('plans', 'pricing'));
+        return view('saas.pricing', compact('pricing'));
     }
     public function form(Request $request)
     {
