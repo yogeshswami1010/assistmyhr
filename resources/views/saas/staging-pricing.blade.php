@@ -86,7 +86,7 @@
 .staging-pricing { --ink:#132744; --muted:#4d6280; --blue:#2258bc; --border:#d7e2f0; --surface:#fff; background:#f5f8fc; color:var(--ink); }
 .staging-pricing .preview-shell { width:min(100% - 40px, 1024px); margin:auto; }
 .staging-pricing .preview-hero {
-    padding:clamp(32px,5vw,64px) 0 clamp(26px,4vw,48px);
+    padding:clamp(44px,6vw,80px) 0 clamp(38px,5vw,64px);
     border-bottom:1px solid var(--border);
     background:radial-gradient(ellipse at top, #e8f1ff, #f5f8fc 72%);
     text-align:center;
