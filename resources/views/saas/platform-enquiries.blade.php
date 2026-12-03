@@ -6,7 +6,7 @@
 @section('platform-content')
 @php
     $unreadOnly = ($filters['unread'] ?? '') === '1';
-    $searchFilters = array_filter(IlluminateSupportArr::only($filters, ['q', 'kind']), fn ($value) => $value !== null && $value !== '');
+    $searchFilters = array_filter(array_intersect_key($filters, ['q' => true, 'kind' => true]), fn ($value) => $value !== null && $value !== '');
     $resetUrl = route('superadmin.enquiries', $unreadOnly ? ['unread' => 1] : []);
 @endphp
 <section class="card enquiry-inbox" aria-label="Enquiry inbox">
