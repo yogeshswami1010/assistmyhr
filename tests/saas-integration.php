@@ -116,6 +116,8 @@ PlatformSetting::create(['key'=>'trial_plan_id','value'=>$plan->id]);PlatformSet
 $admin=PlatformAdmin::create(['name'=>'Platform owner','email'=>'platform@example.test','password'=>Hash::make('long-admin-password')]);
 $context=app(TenantContext::class);
 $main=Tenant::create(['uuid'=>(string) Illuminate\Support\Str::uuid(),'slug'=>'main','name'=>'Original','owner_email'=>'same@example.test','database_name'=>$temp.'/landlord.sqlite','database_driver'=>'sqlite','status'=>'active']);
+(require $root.'/database/migrations/2026_12_03_000001_add_workspace_packages_to_saas_tenants.php')->up();
+check($main->fresh()->package_tier===Tenant::DEFAULT_PACKAGE&&$main->fresh()->workspace_category===null,'Existing clients default to Professional without a presumed team type');
 $context->activate($main);
 check(config('mail.mailers.tenant.password')==='ORIGINAL-MAIL-SECRET'&&config('services.deepseek.key')==='PLATFORM-AI','Main ATS also uses saved client settings');
 $context->reset();
@@ -354,16 +356,18 @@ check(!App\Saas\ApiKey::where('token_hash',hash('sha256','ROTATED-KEY'))->exists
 $integration->delete();check(!App\Saas\ApiKey::where('token_hash',hash('sha256','NEW-KEY'))->exists(),'Deletion revokes central key');
 $context->reset();
 PlatformSetting::create(['key'=>'signup_enabled','value'=>'1']);
-$request=middlewareRequest('/register',$session);$signup=new App\Http\Controllers\Saas\SignupController;
-check(str_contains($signup->form()->render(),'Create your ATS workspace'),'Signup page renders');
+$request=middlewareRequest('/register?workspace_category=staffing-agencies',$session);$signup=new App\Http\Controllers\Saas\SignupController;
+$form=$signup->form($request);
+check($form->getData()['workspaceCategory']==='staffing-agencies'&&str_contains($form->render(),'Start your free trial'),'Signup renders with the team type selected in pricing');
 check($signup->pricing()->name()==='saas.pricing','Pricing renders the current public pricing page');
 $context->activate($beta);check(config('services.candidate_email_imap.host')===null,'Other client cannot inherit IMAP host');$context->reset();
 Illuminate\Support\Facades\Notification::fake();
-$signupRequest=Request::create('https://ats.example.test/register','POST',array_replace($data,['company_name'=>'Client Gamma','email'=>'gamma@example.test','password_confirmation'=>$data['password'],'privacy_policy'=>'1']));
+$signupRequest=Request::create('https://ats.example.test/register','POST',array_replace($data,['company_name'=>'Client Gamma','email'=>'gamma@example.test','password_confirmation'=>$data['password'],'privacy_policy'=>'1','workspace_category'=>'corporate-hr','package_tier'=>'standard']));
 $signupRequest->setLaravelSession($session);$app->instance('request',$signupRequest);$app['url']->setRequest($signupRequest);
 $response=$middleware->handle($signupRequest,fn($request)=>$signup->store($request));
 check($response->isRedirect()&&str_contains($response->headers->get('Location'),'/email/verify?workspace='),'Signup requires email verification before the dashboard');
 $gamma=Tenant::where('owner_email','gamma@example.test')->firstOrFail();
+check($gamma->workspace_category==='corporate-hr'&&$gamma->package_tier===Tenant::DEFAULT_PACKAGE&&$gamma->subscription->plan_id===null,'Signup saves team type and applies Professional even if a different tier is submitted, while keeping the standalone trial');
 check($session->get('saas_tenant_id')===$gamma->id&&$context->current()===null,'Signup persists correct workspace and resets global context');
 check(str_starts_with($gamma->slug,'client-gamma-'),'Registration generates workspace automatically');
 $session->put('saas_tenant_id', $alpha->id);
@@ -419,9 +423,10 @@ foreach(['missing-workspace','INVALID WORKSPACE'] as $badWorkspace){
     check($session->get('errors')->first('email')==='The email address or password is incorrect.','Failed login has readable credential message');
     check(!array_key_exists('password',$session->get('_old_input',[])),'Failed login never flashes password');
 }
-$duplicateRequest=Request::create('https://ats.example.test/register','POST',array_replace($data,['email'=>'gamma@example.test','password_confirmation'=>$data['password'],'privacy_policy'=>'1']));
+$duplicateRequest=Request::create('https://ats.example.test/register','POST',array_replace($data,['email'=>'gamma@example.test','password_confirmation'=>$data['password'],'privacy_policy'=>'1','workspace_category'=>'corporate-hr']));
+$duplicateRequest->setLaravelSession($session);
 try{$signup->store($duplicateRequest);throw new RuntimeException('Duplicate owner accepted');}catch(Illuminate\Validation\ValidationException $e){check(isset($e->errors()['email']),'Duplicate owner email rejected');}
-check(!str_contains($signup->form()->render(),'name="slug"'),'Registration has no workspace input');
+check(!str_contains($signup->form(middlewareRequest('/register',$session))->render(),'name="slug"'),'Registration has no workspace input');
 $context->activate($gamma);
 check(Illuminate\Support\Facades\Notification::sent(App\User::find(1),Illuminate\Auth\Notifications\VerifyEmail::class)->count()===1,'Signup sends verification notification');
 require __DIR__.'/saas-email-verification-checks.php';

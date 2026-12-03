@@ -211,11 +211,11 @@
                                     <li><span class="preview-check" aria-hidden="true">✓</span>{{ $highlight }}</li>
                                 @endforeach
                             </ul>
-                            <a class="preview-cta" href="/request-demo">Request a demo<span class="preview-sr-only"> for {{ $category['name'] }} {{ $plan['name'] }}</span></a>
+                            <a class="preview-cta" href="{{ route('register', ['workspace_category' => $categoryId]) }}">Start free trial<span class="preview-sr-only"> for {{ $category['name'] }}</span></a>
                         </article>
                     @endforeach
                 </div>
-                <p class="preview-tax-note">Prices are in Canadian dollars per account and exclude taxes.</p>
+                <p class="preview-tax-note">Free trials start on Professional. Prices are in Canadian dollars per account and exclude taxes.</p>
 
                 <div class="preview-feature-section">
                     <h2>Key differences</h2>

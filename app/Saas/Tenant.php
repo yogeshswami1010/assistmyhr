@@ -6,8 +6,19 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Tenant extends LandlordModel
 {
+    public const WORKSPACE_CATEGORIES = [
+        'staffing-agencies' => 'Staffing Agencies',
+        'corporate-hr' => 'Corporate HR',
+    ];
+    public const DEFAULT_PACKAGE = 'professional';
+
     protected $table = 'saas_tenants';
     protected $hidden = ['database_name', 'google_subject'];
+
+    public static function normalizeWorkspaceCategory(mixed $category): ?string
+    {
+        return is_string($category) && isset(self::WORKSPACE_CATEGORIES[$category]) ? $category : null;
+    }
 
     public function scopeWithEnabledFeature(Builder $query, string $feature): Builder
     {

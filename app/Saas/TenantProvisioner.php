@@ -19,12 +19,17 @@ class TenantProvisioner
         $database = $driver === 'sqlite'
             ? rtrim(config('saas.storage_root'), '/\\').'/'.$uuid.'/database.sqlite'
             : $prefix.'_'.str_replace('-', '', $uuid);
-        $tenant = Tenant::create([
+        $tenant = new Tenant([
             'uuid' => $uuid, 'slug' => $data['slug'], 'name' => $data['company_name'],
             'owner_email' => $data['email'], 'status' => 'provisioning',
             'database_name' => $database, 'database_driver' => $driver === 'sqlite' ? 'sqlite' : 'mysql',
             ...array_intersect_key($data, ['google_subject' => true]),
         ]);
+        $category = Tenant::normalizeWorkspaceCategory($data['workspace_category'] ?? null);
+        if ($category !== null) {
+            $tenant->workspace_category = $category;
+        }
+        $tenant->save();
         $context = app(TenantContext::class);
         $previous = $context->current();
         try {
