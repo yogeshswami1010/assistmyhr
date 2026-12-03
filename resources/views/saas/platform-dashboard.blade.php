@@ -1,4 +1,5 @@
 @extends('saas.platform-layout')
+@section('hide-ra-page-header', 'true')
 @push('head-script')
 <style>
 .pd-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:22px; }
