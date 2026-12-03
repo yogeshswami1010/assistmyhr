@@ -64,113 +64,188 @@
             'Data migration assistance' => ['Paid', 'Free', 'Paid', 'Free'],
         ],
     ];
+
+    $planHighlights = [
+        'staffing-agencies' => [
+            ['Applicant tracking system', 'Resume parsing', 'Interview scheduling', 'Client database'],
+            ['Branded career page', 'AI-powered candidate search', 'Workflow automation', 'Client portal'],
+        ],
+        'corporate-hr' => [
+            ['Applicant tracking system', 'Resume parsing', 'Interview scheduling', 'Advanced analytics'],
+            ['Branded career page', 'AI-powered candidate search', 'Workflow automation', 'SMS integration'],
+        ],
+    ];
+    $comparisonHighlights = $comparison['Core recruitment'] + $comparison['AI and automation']
+        + $comparison['Staffing agency features'] + $comparison['Communication and reporting'];
+    $keyFeatures = ['Number of Users', 'Active jobs per organization', 'Candidate profiles', 'E-signatures',
+        'Branded career page', 'AI-powered candidate search', 'Workflow automation', 'SMS integration'];
 @endphp
+
 @push('styles')
 <style>
-.staging-pricing { color:#132a4c; background:#f5f8fc; --preview-accent:#2055bd; scroll-margin-top:96px; }
-.staging-pricing .preview-hero { padding:clamp(48px,8vw,96px) 24px 32px; text-align:center; background:linear-gradient(180deg,#e9f2ff,#f5f8fc); }
-.preview-hero h1 { margin:0; font-size:clamp(34px,5vw,62px); letter-spacing:-.045em; line-height:1.1; }
-.preview-hero p { max-width:560px; margin:16px auto 20px; line-height:1.6; color:#40597a; }
-.preview-nav { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
-.preview-nav a { padding:10px 14px; border:1px solid #b9cbe8; border-radius:10px; background:#fff; color:#174489; font-weight:650; }
-.preview-content { max-width:1080px; margin:auto; padding:16px 24px 64px; }
-.preview-billing { display:flex; justify-content:center; margin:0 auto 24px; border:0; padding:0; }
-.preview-billing label { position:relative; padding:9px 14px; background:#fff; border:1px solid #c6d5ec; color:#244a81; cursor:pointer; }
-.preview-billing label:first-of-type { border-radius:10px 0 0 10px; }
-.preview-billing label:last-of-type { border-radius:0 10px 10px 0; border-left:0; }
-.preview-billing label:has(input:checked) { color:#fff; background:var(--preview-accent); border-color:var(--preview-accent); }
-.preview-billing label:has(input:focus-visible) { outline:2px solid var(--preview-accent); outline-offset:2px; }
-.preview-billing input,.preview-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); }
-.preview-content:has(#preview-billing-monthly:checked) .preview-rate-annual,
-.preview-content:has(#preview-billing-annual:checked) .preview-rate-monthly { display:none; }
-.preview-category { scroll-margin-top:106px; margin-top:30px; }
-.preview-category h2 { margin:0 0 14px; font-size:clamp(23px,3.4vw,34px); }
+.staging-pricing { --ink:#132744; --muted:#4d6280; --blue:#2258bc; --border:#d7e2f0; --surface:#fff; background:#f5f8fc; color:var(--ink); }
+.staging-pricing .preview-shell { width:min(100% - 40px, 1024px); margin:auto; }
+.staging-pricing .preview-hero { padding:clamp(45px,7vw,78px) 0 38px; background:#112544; color:#fff; }
+.preview-hero h1 { margin:0 0 12px; font-size:clamp(32px,5vw,52px); line-height:1.12; letter-spacing:-.04em; }
+.preview-hero p { margin:0; max-width:580px; color:#d5e2f7; line-height:1.6; }
+.preview-body { padding:24px 0 64px; }
+.preview-controls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:20px; margin-bottom:24px; }
+.preview-controls fieldset { min-width:0; border:0; padding:0; margin:0; }
+.preview-controls legend { margin:0 0 7px; padding:0; color:var(--muted); font-size:13px; font-weight:700; }
+.preview-options { display:inline-flex; flex-wrap:wrap; gap:3px; border:1px solid var(--border); padding:3px; border-radius:12px; background:#eaf0f9; }
+.preview-options label { display:block; position:relative; margin:0; padding:8px 12px; border-radius:8px; color:var(--ink); cursor:pointer; font-size:14px; font-weight:650; }
+.preview-options label:has(input:checked) { background:#fff; color:#194da8; box-shadow:0 1px 4px #19345222; }
+.preview-options label:has(input:focus-visible),.staging-pricing :is(a,summary):focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+.preview-options input,.preview-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.preview-body:has(#preview-audience-staffing-agencies:checked) #preview-corporate-hr,
+.preview-body:has(#preview-audience-corporate-hr:checked) #preview-staffing-agencies,
+.preview-body:has(#preview-billing-monthly:checked) .preview-rate-annual,
+.preview-body:has(#preview-billing-annual:checked) .preview-rate-monthly { display:none; }
+.preview-category + .preview-category { margin-top:36px; }
+.preview-category h2 { font-size:clamp(22px,3vw,30px); letter-spacing:-.025em; margin:0 0 14px; }
 .preview-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-.preview-card { display:flex; flex-direction:column; min-width:0; padding:clamp(20px,3vw,30px); background:#fff; border:1px solid #d4e0f0; border-radius:17px; }
-.preview-card:last-child { border-color:#97b4e4; }
-.preview-card h3 { margin:0; font-size:23px; }
-.preview-rate { margin:10px 0 0; color:#28486f; }
-.preview-rate strong { color:#102d58; font-size:clamp(27px,4vw,39px); letter-spacing:-.04em; }
-.preview-rate small { display:block; margin-top:4px; font-size:.84rem; }
-.preview-limits { list-style:none; padding:8px 0 0; margin:12px 0 20px; }
-.preview-limits li { display:flex; justify-content:space-between; gap:8px; border-bottom:1px solid #e2eaf5; padding:8px 0; }
-.preview-card .button { display:inline-flex; align-self:flex-start; margin-top:auto; padding:10px 16px; border-radius:10px; background:var(--preview-accent); color:#fff; font-weight:650; }
-.preview-comparison { margin-top:12px; background:#fff; border:1px solid #d4e0f0; border-radius:12px; }
-.preview-comparison summary { padding:13px 16px; cursor:pointer; font-weight:650; color:#174489; }
-.preview-table-wrap { overflow:auto; }
-.preview-table { width:100%; min-width:330px; border-collapse:collapse; text-align:left; font-size:.9rem; }
-.preview-table th,.preview-table td { padding:8px 14px; border-bottom:1px solid #e2eaf5; }
-.preview-table thead,.preview-table-group { background:#edf4ff; }
+.preview-card { display:flex; flex-direction:column; min-width:0; padding:clamp(18px,3vw,28px); background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 6px 22px #20395d0a; }
+.preview-card-pro { border-top:4px solid var(--blue); padding-top:calc(clamp(18px,3vw,28px) - 3px); }
+.preview-card h3 { font-size:24px; margin:0; letter-spacing:-.025em; }
+.preview-card-purpose { margin:5px 0 14px; color:var(--muted); font-size:14px; }
+.preview-rate { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin:0 0 14px; color:var(--muted); font-size:13px; }
+.preview-rate strong { font-size:clamp(29px,4vw,41px); line-height:1; letter-spacing:-.04em; color:var(--ink); }
+.preview-rate small { flex-basis:100%; font-size:12px; }
+.preview-limits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 0 16px; padding:0; list-style:none; }
+.preview-limits li { padding:8px 7px; color:var(--muted); background:#eef3fa; border-radius:8px; text-align:center; font-size:11px; }
+.preview-limits strong { display:block; color:var(--ink); font-size:17px; }
+.preview-includes { margin:0 0 7px; font-size:13px; font-weight:750; }
+.preview-highlights { display:grid; gap:7px; margin:0 0 18px; padding:0; list-style:none; font-size:14px; }
+.preview-highlights li { display:flex; align-items:baseline; gap:8px; }
+.preview-check { color:#16734d; font-weight:800; }
+.preview-card a.preview-cta { align-self:flex-start; margin-top:auto; padding:9px 14px; border:1px solid #adc4eb; border-radius:9px; color:#194da8; font-size:14px; font-weight:700; text-decoration:none; }
+.preview-card-pro a.preview-cta { background:var(--blue); border-color:var(--blue); color:#fff; }
+.preview-card a.preview-cta:hover { text-decoration:underline; }
+.preview-feature-section { margin-top:26px; }
+.preview-table-wrap { overflow:auto; background:#fff; border:1px solid var(--border); border-radius:12px; }
+.preview-table { width:100%; min-width:300px; border-collapse:collapse; table-layout:fixed; text-align:left; font-size:13px; }
+.preview-table th:first-child { width:52%; }
+.preview-table :is(th,td) { padding:9px 12px; border-bottom:1px solid #e5edf6; overflow-wrap:anywhere; }
 .preview-table tbody th { font-weight:550; }
-.preview-table-group th { color:#123e78; }
-.preview-tax-note { margin-top:18px; text-align:center; color:#40597a; font-size:.87rem; }
-@media (max-width:600px) { .preview-cards { grid-template-columns:1fr; } .preview-content { padding-inline:16px; } }
+.preview-table thead,.preview-table-group { background:#edf3fc; color:#204779; }
+.preview-table tbody tr:last-child :is(th,td) { border-bottom:0; }
+.preview-comparison { margin-top:12px; }
+.preview-comparison summary { padding:11px 0; cursor:pointer; color:#194da8; font-size:14px; font-weight:700; }
+.preview-tax-note { margin:14px 0 0; color:var(--muted); font-size:12px; }
+@media (max-width:620px) {
+    .staging-pricing .preview-shell { width:calc(100% - 28px); }
+    .preview-cards { grid-template-columns:1fr; }
+    .preview-controls { gap:12px; }
+    .preview-table :is(th,td) { padding:8px; }
+}
 </style>
 @endpush
+
 <section class="staging-pricing" id="pricing" aria-labelledby="preview-pricing-title">
     <header class="preview-hero">
-        <h1 id="preview-pricing-title">Recruitment plans and pricing</h1>
-        <p>Compare Standard and Professional plans for staffing agencies and corporate HR teams.</p>
-        <nav class="preview-nav" aria-label="Pricing categories">
-            @foreach($catalog as $categoryId => $category)
-                <a href="#{{ $categoryId }}">{{ $category['name'] }}</a>
-            @endforeach
-        </nav>
+        <div class="preview-shell">
+            <h1 id="preview-pricing-title">AssistMyHR pricing</h1>
+            <p>Choose your team type and compare the features, limits, and pricing for Standard and Professional.</p>
+        </div>
     </header>
 
-    <div class="preview-content">
-        <fieldset class="preview-billing">
-            <legend class="preview-visually-hidden">Billing period</legend>
-            <label><input id="preview-billing-monthly" type="radio" name="preview_billing" checked>Monthly</label>
-            <label><input id="preview-billing-annual" type="radio" name="preview_billing">Annual</label>
-        </fieldset>
+    <div class="preview-shell preview-body">
+        <div class="preview-controls">
+            <fieldset>
+                <legend>Team type</legend>
+                <div class="preview-options">
+                    @foreach($catalog as $categoryId => $category)
+                        <label><input type="radio" name="preview_audience" id="preview-audience-{{ $categoryId }}" @checked($loop->first)>{{ $category['name'] }}</label>
+                    @endforeach
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Billing period</legend>
+                <div class="preview-options">
+                    <label><input id="preview-billing-monthly" type="radio" name="preview_billing" checked>Monthly</label>
+                    <label><input id="preview-billing-annual" type="radio" name="preview_billing">Annual</label>
+                </div>
+            </fieldset>
+        </div>
 
         @foreach($catalog as $categoryId => $category)
             @php($offset = $loop->index * 2)
-            <section class="preview-category" id="{{ $categoryId }}" aria-labelledby="{{ $categoryId }}-title">
-                <h2 id="{{ $categoryId }}-title">{{ $category['name'] }}</h2>
+            <section class="preview-category" id="preview-{{ $categoryId }}" aria-labelledby="preview-{{ $categoryId }}-title">
+                <h2 id="preview-{{ $categoryId }}-title">{{ $category['name'] }} plans</h2>
                 <div class="preview-cards">
-                    @foreach($category['plans'] as $plan)
-                        @php($column = $offset + $loop->index)
-                        <article class="preview-card">
+                    @foreach($category['plans'] as $index => $plan)
+                        @php($column = $offset + $index)
+                        <article @class(['preview-card', 'preview-card-pro' => $index === 1])>
                             <h3>{{ $plan['name'] }}</h3>
-                            <p class="preview-rate preview-rate-monthly"><strong>CAD {{ number_format($plan['monthly']) }}</strong> per account / month<small>Billed monthly</small></p>
-                            <p class="preview-rate preview-rate-annual"><strong>CAD {{ number_format($plan['annual_monthly']) }}</strong> per account / month<small>Billed annually at CAD {{ number_format($plan['annual_monthly'] * 12) }} per account</small></p>
-                            <ul class="preview-limits">
+                            <p class="preview-card-purpose">{{ $index === 0 ? 'Core recruiting tools' : 'Expanded limits, AI, and automation' }}</p>
+                            <p class="preview-rate preview-rate-monthly">
+                                <strong>CAD {{ number_format($plan['monthly']) }}</strong> per account / month
+                                <small>Billed monthly</small>
+                            </p>
+                            <p class="preview-rate preview-rate-annual">
+                                <strong>CAD {{ number_format($plan['annual_monthly']) }}</strong> per account / month
+                                <small>Billed annually at CAD {{ number_format($plan['annual_monthly'] * 12) }} per account</small>
+                            </p>
+                            <ul class="preview-limits" aria-label="Account limits">
                                 @foreach(['Number of Users' => 'Users', 'Active jobs per organization' => 'Active jobs', 'Candidate profiles' => 'Candidate profiles'] as $key => $label)
-                                    <li><span>{{ $label }}</span><strong>{{ number_format($comparison['Core recruitment'][$key][$column]) }}</strong></li>
+                                    <li><strong>{{ number_format($comparison['Core recruitment'][$key][$column]) }}</strong>{{ $label }}</li>
                                 @endforeach
                             </ul>
-                            <a class="button" href="/request-demo">Request a demo<span class="preview-visually-hidden"> for {{ $category['name'] }} {{ $plan['name'] }}</span></a>
+                            <p class="preview-includes">{{ $index === 0 ? 'Included in Standard' : 'Professional adds' }}</p>
+                            <ul class="preview-highlights">
+                                @foreach($planHighlights[$categoryId][$index] as $highlight)
+                                    <li><span class="preview-check" aria-hidden="true">✓</span>{{ $highlight }}</li>
+                                @endforeach
+                            </ul>
+                            <a class="preview-cta" href="/request-demo">Request a demo<span class="preview-sr-only"> for {{ $category['name'] }} {{ $plan['name'] }}</span></a>
                         </article>
                     @endforeach
                 </div>
-                <details class="preview-comparison">
-                    <summary>Compare {{ $category['name'] }} features</summary>
-                    <div class="preview-table-wrap" tabindex="0" role="region" aria-label="{{ $category['name'] }} plan comparison">
+                <p class="preview-tax-note">Prices are in Canadian dollars per account and exclude taxes.</p>
+
+                <div class="preview-feature-section">
+                    <h2>Key differences</h2>
+                    <div class="preview-table-wrap" tabindex="0" role="region" aria-label="{{ $category['name'] }} key plan differences">
                         <table class="preview-table">
                             <thead><tr><th scope="col">Feature</th><th scope="col">Standard</th><th scope="col">Professional</th></tr></thead>
-                            @foreach($comparison as $group => $features)
-                                @if($categoryId === 'corporate-hr' && $group === 'Staffing agency features')
-                                    @continue
-                                @endif
-                                <tbody>
-                                    <tr class="preview-table-group"><th scope="rowgroup" colspan="3">{{ $group }}</th></tr>
-                                    @foreach($features as $feature => $values)
-                                        <tr>
-                                            <th scope="row">{{ $feature }}</th>
-                                            @for($column = $offset; $column < $offset + 2; $column++)
-                                                <td>{{ is_int($values[$column]) ? number_format($values[$column]) : $values[$column] }}</td>
-                                            @endfor
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            @endforeach
+                            <tbody>
+                                @foreach($keyFeatures as $feature)
+                                    <tr>
+                                        <th scope="row">{{ $feature }}</th>
+                                        @foreach(array_slice($comparisonHighlights[$feature], $offset, 2) as $value)
+                                            <td>{{ is_int($value) ? number_format($value) : match ($value) { 'Yes' => 'Included', 'No' => 'Not included', default => $value } }}</td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
                         </table>
                     </div>
-                </details>
+                    <details class="preview-comparison">
+                        <summary>View full feature comparison</summary>
+                        <div class="preview-table-wrap" tabindex="0" role="region" aria-label="{{ $category['name'] }} full plan comparison">
+                            <table class="preview-table">
+                                <thead><tr><th scope="col">Feature</th><th scope="col">Standard</th><th scope="col">Professional</th></tr></thead>
+                                @foreach($comparison as $group => $features)
+                                    @if($categoryId === 'corporate-hr' && $group === 'Staffing agency features')
+                                        @continue
+                                    @endif
+                                    <tbody>
+                                        <tr class="preview-table-group"><th scope="rowgroup" colspan="3">{{ $group }}</th></tr>
+                                        @foreach($features as $feature => $values)
+                                            <tr>
+                                                <th scope="row">{{ $feature }}</th>
+                                                @foreach(array_slice($values, $offset, 2) as $value)
+                                                    <td>{{ is_int($value) ? number_format($value) : match ($value) { 'Yes' => 'Included', 'No' => 'Not included', default => $value } }}</td>
+                                                @endforeach
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                @endforeach
+                            </table>
+                        </div>
+                    </details>
+                </div>
             </section>
         @endforeach
-        <p class="preview-tax-note">Prices are in Canadian dollars and exclude taxes.</p>
     </div>
 </section>
