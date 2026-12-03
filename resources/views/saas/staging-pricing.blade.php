@@ -197,8 +197,8 @@
                                 <small>Billed monthly</small>
                             </p>
                             <p class="preview-rate preview-rate-annual">
-                                <strong>CAD {{ number_format($plan['annual_monthly']) }}</strong> per account / month
-                                <small>Billed annually at CAD {{ number_format($plan['annual_monthly'] * 12) }} per account</small>
+                                <strong>CAD {{ number_format($plan['annual_monthly'] * 12) }}</strong> per account / year
+                                <small>Equivalent to CAD {{ number_format($plan['annual_monthly']) }} per month, billed annually</small>
                             </p>
                             <ul class="preview-limits" aria-label="Account limits">
                                 @foreach(['Number of Users' => 'Users', 'Active jobs per organization' => 'Active jobs', 'Candidate profiles' => 'Candidate profiles'] as $key => $label)
