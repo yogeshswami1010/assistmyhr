@@ -155,7 +155,6 @@ class PlatformController extends Controller
             'latestClients' => Tenant::with('subscription.plan')->latest()->orderByDesc('id')->limit(5)->get(),
             'latestAdminActivity' => AuditLog::with(['admin', 'tenant'])->whereNotNull('admin_id')->latest('id')->limit(5)->get(),
             'newEnquiryCount' => WebsiteEnquiry::whereNull('read_at')->count(),
-            'latestEnquiries' => WebsiteEnquiry::latest('id')->limit(5)->get(),
         ]);
     }
 

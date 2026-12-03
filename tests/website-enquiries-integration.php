@@ -139,7 +139,7 @@ check($response->isOk() && str_contains($response->getContent(), 'mail-failure@e
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries/'.$failedEnquiry->id, 'GET');
 check(str_contains($response->getContent(), 'Email not sent') && str_contains($response->getContent(), 'request is saved'), 'Admin sees failed notification status beside saved request details');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin', 'GET');
-check(str_contains($response->getContent(), 'Recent website enquiries') && str_contains($response->getContent(), 'Open enquiries inbox'), 'Super admin dashboard includes recent website submissions');
+check(str_contains($response->getContent(), 'Unread website enquiries') && !str_contains($response->getContent(), 'Recent website enquiries'), 'Super admin dashboard shows the unread count without a recent submissions table');
 check(str_contains($response->headers->get('Cache-Control'), 'no-store'), 'Private enquiry pages are not publicly cached');
 
 // Rerunning the central migration from tenant maintenance must preserve the inbox.

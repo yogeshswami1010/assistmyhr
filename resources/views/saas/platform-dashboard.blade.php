@@ -1,6 +1,5 @@
 @extends('saas.platform-layout')
 @push('head-script')
-@include('saas.enquiry-styles')
 <style>
 .pd-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:22px; }
 .pd-stat { display:flex; align-items:center; gap:14px; min-width:0; padding:20px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; }
@@ -98,13 +97,5 @@
         </ul>
     </section>
 </div>
-
-<section class="card" aria-labelledby="recent-enquiries-heading">
-    <div class="pd-panel-header">
-        <h2 id="recent-enquiries-heading">Recent website enquiries</h2>
-        <a href="{{ route('superadmin.enquiries') }}">Open enquiries inbox &rarr;</a>
-    </div>
-    @include('saas.enquiry-table', ['enquiries' => $latestEnquiries])
-</section>
 
 @endsection
