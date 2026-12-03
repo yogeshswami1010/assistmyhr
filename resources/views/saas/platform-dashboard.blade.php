@@ -2,7 +2,6 @@
 @push('head-script')
 @include('saas.enquiry-styles')
 <style>
-.pd-toolbar{display:flex;justify-content:space-between;align-items:center;gap:18px;padding-bottom:22px}.pd-toolbar h2{margin:0}.pd-search{width:300px;max-width:100%;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;background:#f8fafc}.pd-client{display:flex;align-items:center;gap:12px}.pd-avatar{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;background:#eff6ff;color:#2563eb;border-radius:12px;font-weight:700}.pd-badge{display:inline-block;border-radius:20px;padding:5px 12px;background:#f1f5f9;color:#475569;font-size:12px;font-weight:600}.pd-badge.active{background:#ecfdf5;color:#047857}.pd-badge.suspended,.pd-badge.failed{background:#fff1f2;color:#be123c}.pd-expired{background:#fff1f2;color:#be123c;margin-left:8px;vertical-align:middle}.pd-plan{background:#eff6ff;color:#2563eb}.pd-open{font-weight:600;white-space:nowrap}.pd-clients small{color:#94a3b8}.pd-clients.card{box-shadow:none;border:1px solid #e2e8f0}.pd-clients td{vertical-align:middle}.pd-clients [hidden]{display:none!important}@media(max-width:600px){.pd-toolbar{align-items:flex-start;flex-direction:column}.pd-search{width:100%}}
 .pd-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:22px; }
 .pd-stat { display:flex; align-items:center; gap:14px; min-width:0; padding:20px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; }
 .pd-stat:first-child { background:#112240; border-color:#112240; }
@@ -23,7 +22,6 @@
 .pd-panel .pd-meta { display:block; margin-top:4px; color:#64748b; font-size:12px; overflow-wrap:anywhere; }
 .pd-overview-list { list-style:none; padding:0; margin:0; }
 .pd-overview-list li { padding:12px 0; border-top:1px solid #e2e8f0; }
-#clients { scroll-margin-top:80px; }
 @media(max-width:1050px) { .pd-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .pd-panels { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:460px) { .pd-summary { gap:8px; } .pd-stat { padding:12px 10px; gap:8px; } .pd-icon { width:28px; height:28px; } .pd-icon svg { width:16px; height:16px; } .pd-value { font-size:22px; } .pd-label { font-size:12px; } }
 </style>
@@ -55,7 +53,7 @@
     <section class="card pd-panel" aria-labelledby="recent-clients-heading">
         <div class="pd-panel-header">
             <h2 id="recent-clients-heading">Recently created clients</h2>
-            <a href="#clients">View client directory &rarr;</a>
+            <a href="{{ route('superadmin.clients') }}">View client directory &rarr;</a>
         </div>
         <div class="scroll">
             <table>
@@ -109,6 +107,4 @@
     @include('saas.enquiry-table', ['enquiries' => $latestEnquiries])
 </section>
 
-<div id="clients" class="card pd-clients"><div class="pd-toolbar"><div><h2>Client directory</h2><small>{{ $total }} registered clients</small></div><input class="pd-search" id="client-search" type="search" placeholder="Search this page..." aria-label="Search clients on this page"></div><div class="scroll"><table><thead><tr><th>Client</th><th>Database name</th><th>Owner</th><th>Status</th><th>Plan</th><th>Expiry</th><th>Action</th></tr></thead><tbody>@forelse($tenants as $tenant)<tr data-client-row><td><div class="pd-client"><span class="pd-avatar" aria-hidden="true">{{ mb_substr($tenant->name,0,1) }}</span><div><a href="{{ route('superadmin.tenants.show',$tenant) }}">{{ $tenant->name }}</a> @if($tenant->subscription?->expires_at && !$tenant->subscription->expires_at->isFuture())<span class="pd-badge pd-expired">Expired</span>@endif<br><small>{{ $tenant->slug }}</small><div style="margin-top:12px">@include('saas.client-access-button', ['tenant' => $tenant])</div></div></div></td><td style="overflow-wrap:anywhere">{{ $tenant->database_name ?: 'Not assigned' }}</td><td>{{ $tenant->owner_email }}<br><span class="pd-badge" style="margin-top:6px;background:{{ $tenant->owner_email_verified === true ? '#ecfdf5' : '#fffbeb' }};color:{{ $tenant->owner_email_verified === true ? '#047857' : '#92400e' }}">{{ $tenant->owner_email_verified === null ? 'Verification unavailable' : ($tenant->owner_email_verified ? 'Email verified' : 'Email not verified') }}</span></td><td><span class="pd-badge {{ $tenant->status }}">{{ ucfirst($tenant->status) }}</span></td><td><span class="pd-badge pd-plan">{{ $tenant->subscription?->plan?->name ?? 'Pending' }}</span></td><td>{{ $tenant->subscription?->expires_at?->format('d M Y') ?? 'No expiry' }}</td><td><a class="pd-open" href="{{ route('superadmin.tenants.show',$tenant) }}">Manage &rarr;</a></td></tr>@empty<tr><td colspan="7">No clients yet.</td></tr>@endforelse<tr id="client-no-results" hidden><td colspan="7">No matching clients on this page.</td></tr></tbody></table></div>{{ $tenants->links() }}</div>
-<script>document.getElementById('client-search').addEventListener('input',function(){const query=this.value.toLowerCase().trim();let visible=0;document.querySelectorAll('[data-client-row]').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(query);if(!row.hidden)visible++});document.getElementById('client-no-results').hidden=!query||visible>0});</script>
 @endsection

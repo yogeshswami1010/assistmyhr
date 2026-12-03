@@ -134,10 +134,12 @@ check($response->isOk() && str_contains($response->getContent(), '&lt;script&gt;
 check($contactEnquiry->fresh()->read_at !== null, 'Opening enquiry details marks it read');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries?kind=contact&unread=1', 'GET');
 check(!str_contains($response->getContent(), 'contact@example.test'), 'Unread filter excludes a message already opened');
+$response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries?q=mail-failure%40example.test', 'GET');
+check($response->isOk() && str_contains($response->getContent(), 'mail-failure@example.test') && !str_contains($response->getContent(), 'contact@example.test'), 'Inbox search filters by sender email');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin/enquiries/'.$failedEnquiry->id, 'GET');
 check(str_contains($response->getContent(), 'Email not sent') && str_contains($response->getContent(), 'request is saved'), 'Admin sees failed notification status beside saved request details');
 $response = $enquiryHttp(null, true, '192.0.2.80', '/superadmin', 'GET');
-check(str_contains($response->getContent(), 'Recent demo requests and contact messages') && str_contains($response->getContent(), 'Open enquiries inbox'), 'Super admin dashboard includes recent website submissions');
+check(str_contains($response->getContent(), 'Recent website enquiries') && str_contains($response->getContent(), 'Open enquiries inbox'), 'Super admin dashboard includes recent website submissions');
 check(str_contains($response->headers->get('Cache-Control'), 'no-store'), 'Private enquiry pages are not publicly cached');
 
 // Rerunning the central migration from tenant maintenance must preserve the inbox.

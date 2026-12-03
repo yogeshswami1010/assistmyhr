@@ -139,35 +139,66 @@ class PlatformController extends Controller
             AuditLog::create(['admin_id' => Auth::guard('platform')->id(), 'action' => 'tenant.deleted', 'reason' => 'Client deleted by super admin after confirmation.', 'before' => $before]);
             $locked->delete();
         });
-        return redirect()->route('superadmin.dashboard')->with('status', 'Client deleted and access revoked. The workspace database and files have been retained for recovery.');
+        return redirect()->route('superadmin.clients')->with('status', 'Client deleted and access revoked. The workspace database and files have been retained for recovery.');
     }
     public function dashboard()
     {
-        $clients = Tenant::with('subscription.plan')->latest()->orderByDesc('id');
-        $tenants = (clone $clients)->paginate(20)->fragment('clients');
-        foreach ($tenants as $tenant) {
-            $tenant->setAttribute('owner_email_verified', $this->ownerEmailVerified($tenant));
-        }
         $asOf = now();
         $currentSubscriptions = Subscription::where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $asOf));
         $requests = AuditLog::where('action', 'subscription.change_requested');
         return $this->platformView('saas.platform-dashboard', [
-            'total' => $tenants->total(),
+            'total' => Tenant::count(),
             'activeSubscriptions' => (clone $currentSubscriptions)->where('status', 'active')->count(),
             'activeTrials' => (clone $currentSubscriptions)->where('status', 'trialing')->count(),
             'expired' => Subscription::where('status', 'expired')->orWhere('expires_at', '<=', $asOf)->count(),
             'totalRequests' => $requests->count(),
-            'tenants' => $tenants,
-            'latestClients' => $tenants->currentPage() === 1 ? $tenants->getCollection()->take(5) : $clients->limit(5)->get(),
+            'latestClients' => Tenant::with('subscription.plan')->latest()->orderByDesc('id')->limit(5)->get(),
             'latestAdminActivity' => AuditLog::with(['admin', 'tenant'])->whereNotNull('admin_id')->latest('id')->limit(5)->get(),
             'newEnquiryCount' => WebsiteEnquiry::whereNull('read_at')->count(),
             'latestEnquiries' => WebsiteEnquiry::latest('id')->limit(5)->get(),
         ]);
     }
+
+    public function clients(Request $request)
+    {
+        $statuses = ['active' => 'Active', 'suspended' => 'Suspended', 'provisioning' => 'Provisioning', 'failed' => 'Failed'];
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:254'],
+            'status' => ['nullable', Rule::in(array_keys($statuses))],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $query = Tenant::with('subscription.plan')->latest()->orderByDesc('id');
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(fn ($clients) => $clients->where('name', 'like', $term)
+                ->orWhere('slug', 'like', $term)->orWhere('owner_email', 'like', $term));
+        }
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+        $clients = $query->paginate(20)->withQueryString();
+        foreach ($clients as $client) {
+            $client->setAttribute('owner_email_verified', $this->ownerEmailVerified($client));
+        }
+        return $this->platformView('saas.platform-clients', [
+            'pageTitle' => 'Clients', 'clients' => $clients, 'statuses' => $statuses, 'filters' => $filters,
+        ]);
+    }
+
     public function enquiries(Request $request)
     {
-        $filters = $request->validate(['kind' => ['nullable', Rule::in(['demo', 'contact'])], 'unread' => ['nullable', Rule::in(['1'])]]);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:254'],
+            'kind' => ['nullable', Rule::in(['demo', 'contact'])],
+            'unread' => ['nullable', Rule::in(['1'])],
+        ]);
         $query = WebsiteEnquiry::latest('id');
+        $search = trim($filters['q'] ?? '');
+        if ($search !== '') {
+            $term = '%'.$search.'%';
+            $query->where(fn ($messages) => $messages->where('name', 'like', $term)
+                ->orWhere('email', 'like', $term)->orWhere('company', 'like', $term)->orWhere('topic', 'like', $term));
+        }
         if (!empty($filters['kind'])) $query->where('kind', $filters['kind']);
         if (!empty($filters['unread'])) $query->whereNull('read_at');
         return $this->platformView('saas.platform-enquiries', [

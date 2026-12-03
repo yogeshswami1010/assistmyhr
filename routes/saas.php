@@ -38,6 +38,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
     ->name('tenants.features');
         Route::post('exit-client', [PlatformController::class, 'exitClient'])->name('exit-client');
         Route::get('/', [PlatformController::class, 'dashboard'])->name('dashboard');
+        Route::get('clients', [PlatformController::class, 'clients'])->name('clients');
         Route::get('activity', [PlatformController::class, 'activity'])->name('activity');
         Route::get('job-boards', [PlatformController::class, 'jobBoards'])->name('job-boards');
         Route::get('requests', [PlatformController::class, 'requests'])->name('requests');

@@ -1,6 +1,6 @@
 <div class="scroll enquiry-table">
-    <table>
-        <thead><tr><th>Request</th><th>Contact</th><th>Topic</th><th>Received (UTC)</th><th>Action</th></tr></thead>
+    <table class="platform-directory-table">
+        <thead><tr><th scope="col">Request</th><th scope="col">Contact</th><th scope="col">Topic</th><th scope="col">Received (UTC)</th><th scope="col">Action</th></tr></thead>
         <tbody>
         @forelse($enquiries as $enquiry)
             <tr>
@@ -11,7 +11,7 @@
                 <td><a href="{{ route('superadmin.enquiries.show', $enquiry) }}">View request &rarr;</a>@if($enquiry->notification_status === 'failed')<small><span class="enquiry-label failed">Email not sent</span></small>@endif</td>
             </tr>
         @empty
-            <tr><td colspan="5" class="enquiry-empty">No website enquiries yet.</td></tr>
+            <tr><td colspan="5" class="enquiry-empty">{{ $enquiryEmptyMessage ?? 'No website enquiries yet.' }}</td></tr>
         @endforelse
         </tbody>
     </table>
