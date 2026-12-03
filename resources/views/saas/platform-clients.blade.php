@@ -4,16 +4,20 @@
 @include('saas.platform-directory-styles')
 @endpush
 @section('platform-content')
+@php($hasFilters = (bool) array_filter($filters, fn ($value) => $value !== null && $value !== ''))
 <section class="card platform-directory" aria-labelledby="client-directory-title">
     <div class="platform-directory-header">
-        <div>
+        <div class="directory-title">
+            <span class="directory-icon" aria-hidden="true"><x-ra-sidebar-icon name="company" /></span>
             <h2 id="client-directory-title">Client directory</h2>
-            <p>Open a workspace to manage its plan and settings.</p>
         </div>
         <span class="platform-directory-count">{{ number_format($clients->total()) }} {{ \Illuminate\Support\Str::plural('client', $clients->total()) }}</span>
     </div>
     <form method="get" action="{{ route('superadmin.clients') }}" class="platform-directory-filters">
-        <label class="platform-directory-search"><span>Search clients</span><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Client name, workspace or owner email" maxlength="254"></label>
+        <label class="platform-directory-search">
+            <span>Search clients</span>
+            <span class="directory-search-field"><x-ra-sidebar-icon name="zoom" /><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Client name, workspace or owner email" maxlength="254"></span>
+        </label>
         <label><span>Workspace status</span>
             <select name="status">
                 <option value="">All statuses</option>
@@ -30,7 +34,10 @@
                 @endforeach
             </select>
         </label>
-        <div class="platform-directory-actions"><button type="submit">Apply filters</button><a href="{{ route('superadmin.clients') }}">Reset</a></div>
+        <div class="platform-directory-actions">
+            <button type="submit">Apply filters</button>
+            @if($hasFilters)<a href="{{ route('superadmin.clients') }}">Clear filters</a>@endif
+        </div>
     </form>
     <div class="scroll">
         <table class="platform-directory-table">
@@ -74,7 +81,7 @@
                         </div></td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="platform-directory-empty">{{ array_filter($filters) ? 'No clients match these filters.' : 'No clients yet.' }}</td></tr>
+                    <tr><td colspan="5" class="platform-directory-empty">{{ $hasFilters ? 'No clients match these filters.' : 'No clients yet.' }}</td></tr>
                 @endforelse
             </tbody>
         </table>

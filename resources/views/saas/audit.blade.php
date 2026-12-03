@@ -1,7 +1,7 @@
 <div class="scroll">
-    <table>
+    <table class="platform-directory-table">
         <thead>
-            <tr><th>When (UTC)</th><th>Action</th><th>Performed by</th><th>Affected account</th><th>Changes</th></tr>
+            <tr><th scope="col">When (UTC)</th><th scope="col">Action</th><th scope="col">Performed by</th><th scope="col">Affected account</th><th scope="col">Changes</th></tr>
         </thead>
         <tbody>
             @forelse($logs as $log)
@@ -17,8 +17,11 @@
                     }
                 @endphp
                 <tr>
-                    <td>{{ $log->created_at }}</td>
-                    <td>{{ $log->action_label }}<br><small>{{ $log->reason }}</small></td>
+                    <td>
+                        <time datetime="{{ $log->created_at?->toIso8601String() }}">{{ $log->created_at?->utc()->format('d M Y') }}</time><br>
+                        <small>{{ $log->created_at?->utc()->format('H:i:s') }}</small>
+                    </td>
+                    <td><strong>{{ $log->action_label }}</strong><br><small>{{ $log->reason }}</small></td>
                     <td>
                         @if($log->admin_id)
                             {{ $log->admin?->name ?? 'Super admin' }} #{{ $log->admin_id }}
@@ -42,7 +45,10 @@
                             —
                         @endif
                     </td>
-                    <td>
+                    <td class="directory-changes">
+                        @if(($collapseChanges ?? false) && $fields)
+                            <details><summary>{{ count($fields) }} {{ count($fields) === 1 ? 'change' : 'changes' }}</summary>
+                        @endif
                         @forelse($fields as $field)
                             <div><small>{{ ucfirst(str_replace('_', ' ', $field)) }}:
                                 @if($before)
@@ -53,10 +59,11 @@
                         @empty
                             <small>—</small>
                         @endforelse
+                        @if(($collapseChanges ?? false) && $fields)</details>@endif
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5">No activity found.</td></tr>
+                <tr><td colspan="5" class="platform-directory-empty">No activity found.</td></tr>
             @endforelse
         </tbody>
     </table>
