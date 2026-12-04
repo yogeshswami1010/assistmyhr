@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class StoreTeam extends CoreRequest
 {
     /**
@@ -26,10 +24,18 @@ class StoreTeam extends CoreRequest
         return [
             'name' => 'required',
             'email' => 'required|email|unique:users,email',
-            'password' => 'required|min:6',
+            'password' => ['bail', 'required', 'string', 'min:8', 'regex:/^(?=.*\p{Lu})(?=.*\p{Nd})(?=.*[\p{P}\p{S}])/su'],
             'image' => 'image|max:2048',
             'mobile' => 'required|numeric',
             'calling_code' => 'required_with:mobile'
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'password.min' => __('messages.teamPasswordRequirements'),
+            'password.regex' => __('messages.teamPasswordRequirements'),
         ];
     }
 }

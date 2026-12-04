@@ -91,12 +91,12 @@
                             <div class="md:col-span-2">
                                 <label for="password" class="bs-set-lbl required">@lang('app.password')</label>
                                 <div class="relative">
-                                    <input type="password" class="bs-f-input pr-10" id="password" name="password">
+                                    <input type="password" class="bs-f-input pr-10" id="password" name="password" autocomplete="new-password" aria-describedby="team-password-requirements" required minlength="8">
                                     <button type="button" class="toggle-password absolute right-3 top-1/2 -translate-y-1/2 text-[#8892A0] transition hover:text-[#1A1E2E]" data-target="#password" aria-label="@lang('app.password')">
                                         <i class="fa fa-eye-slash"></i>
                                     </button>
                                 </div>
-                                <span class="mt-1 block text-[12px] text-[#8892A0]">@lang('messages.passwordlength')</span>
+                                <span id="team-password-requirements" class="mt-1 block text-[12px] text-[#8892A0]">@lang('messages.teamPasswordRequirements')</span>
                             </div>
                             <div class="md:col-span-2">
                                 <label for="role_id" class="bs-set-lbl">@lang('modules.permission.roleName')</label>

@@ -84,6 +84,7 @@ return array (
   'noRecordFound' => 'No records found',
   'passwordNote' => 'Use a strong password with letters, numbers, and special characters',
   'passwordlength' => 'Password must be at least 8 characters long',
+  'teamPasswordRequirements' => 'Use at least 8 characters, including an uppercase letter, a number, and a special character.',
   'copiedToClipboard' => 'Copied to clipboard',
   'itemsSelected' => 'items selected',
   'info' => 

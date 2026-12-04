@@ -436,7 +436,7 @@
                                 <i class="fa fa-eye-slash text-sm"></i>
                             </button>
                         </div>
-                        <p id="team-pw-hint-create" class="team-help">@lang('messages.passwordlength')</p>
+                        <p id="team-pw-hint-create" class="team-help">@lang('messages.teamPasswordRequirements')</p>
                         <p id="team-pw-hint-edit" class="team-help hidden">{{ __('modules.teamPage.passwordOptional') }}</p>
                     </div>
 
