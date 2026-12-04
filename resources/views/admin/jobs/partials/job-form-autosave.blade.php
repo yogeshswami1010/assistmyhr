@@ -113,6 +113,11 @@
                             document.getElementById('addWorkExperience')?.click();
                         }
                         restoreJobDraftFields(draft.fields);
+                        const companySearch = document.getElementById('company_location_search');
+                        if (companySearch) {
+                            companySearch.value = document.getElementById('company_location_selected').value;
+                            companySearch.dispatchEvent(new Event('company-location-restored'));
+                        }
                         if (category && typeof draft.fields.category_id === 'string' &&
                             Array.from(category.options).some(option => option.value === draft.fields.category_id) &&
                             category.value !== draft.fields.category_id) {

@@ -2,24 +2,9 @@
         <script>
             (() => {
                 const companyLocation = document.getElementById('company_location_selected');
-                const companyPicker = document.getElementById('company_location_picker');
                 const companySearch = document.getElementById('company_location_search');
                 const companyStatus = document.getElementById('company_location_search_status');
                 const companyUnavailableMessage = @json(__('Google Maps search is unavailable.'));
-
-                companyLocation?.addEventListener('click', () => companyPicker.showModal());
-                companyLocation?.addEventListener('keydown', event => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        companyPicker.showModal();
-                    }
-                });
-                document.getElementById('close_company_location_picker')?.addEventListener('click', () => companyPicker.close());
-                document.getElementById('clear_company_location')?.addEventListener('click', () => {
-                    companyLocation.value = '';
-                    companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
-                    companyPicker.close();
-                });
 
                 @if (config('services.google_maps.key'))
                 const fields = [companySearch, document.getElementById('location_new')]
@@ -48,15 +33,36 @@
                     status.className = 'text-xs text-slate-500';
                     status.setAttribute('role', 'status');
                     field.after(suggestions, status);
+                    let syncCompanySearch;
                     if (isCompanySearch) {
-                        field.disabled = false;
-                        field.form?.addEventListener('submit', event => {
-                            if (companyPicker.open) event.preventDefault();
-                        });
-                        companyPicker.addEventListener('close', () => {
-                            field.value = '';
+                        const change = document.getElementById('change_company_location');
+                        const clear = document.getElementById('clear_company_location');
+                        const changeLabel = change.textContent;
+                        syncCompanySearch = (editing = false) => {
+                            field.readOnly = Boolean(companyLocation.value) && !editing;
+                            change.hidden = !companyLocation.value;
+                            change.textContent = editing ? @json(__('Cancel')) : changeLabel;
+                            clear.hidden = !editing;
+                        };
+                        syncCompanySearch();
+                        field.addEventListener('company-location-restored', () => syncCompanySearch());
+                        change.addEventListener('click', () => {
+                            const editing = field.readOnly;
+                            field.value = editing ? '' : companyLocation.value;
                             field.dispatchEvent(new Event('input'));
-                            sessionToken = undefined;
+                            syncCompanySearch(editing);
+                            field.focus();
+                        });
+                        clear.addEventListener('click', () => {
+                            field.value = '';
+                            companyLocation.value = '';
+                            field.dispatchEvent(new Event('input'));
+                            companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
+                            syncCompanySearch();
+                            field.focus();
+                        });
+                        field.form?.addEventListener('submit', event => {
+                            if (document.activeElement === field) event.preventDefault();
                         });
                     } else {
                         fieldStatuses.push(status);
@@ -67,6 +73,7 @@
                     field.addEventListener('input', () => {
                         clearTimeout(timer);
                         const request = ++revision;
+                        if (isCompanySearch) delete companyLocation.dataset.locationLookupPending;
                         if (countryInput) {
                             countryInput.value = '';
                             delete field.dataset.locationLookupPending;
@@ -76,6 +83,10 @@
                         suggestions.replaceChildren();
                         predictions.clear();
                         status.textContent = '';
+
+                        if (isCompanySearch && (!input || input === companyLocation.value)) {
+                            return;
+                        }
 
                         if (selected) {
                             sessionToken = undefined;
@@ -121,13 +132,13 @@
                         const previousState = stateInput?.value;
                         const previousPostal = postalCode?.value;
                         if (countryInput || isCompanySearch) {
-                            if (countryInput) field.dataset.locationLookupPending = '1';
+                            (isCompanySearch ? companyLocation : field).dataset.locationLookupPending = '1';
                             status.textContent = 'Reading location from Google Maps…';
                         }
                         try {
                             const place = prediction.toPlace();
                             await place.fetchFields({ fields: countryInput ? ['formattedAddress', 'addressComponents'] : ['formattedAddress'] });
-                            if (request !== revision || field.value !== selectedValue || (isCompanySearch && !companyPicker.open)) return;
+                            if (request !== revision || field.value !== selectedValue) return;
                             if (countryInput) {
                                 const component = type => place.addressComponents?.find(item => item.types.includes(type));
                                 const code = component('country')?.shortText;
@@ -160,13 +171,17 @@
                             if (isCompanySearch) {
                                 companyLocation.value = field.value;
                                 companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
-                                companyPicker.close();
+                                status.textContent = '';
+                                syncCompanySearch();
                             }
                             field.dispatchEvent(new Event('change', { bubbles: true }));
                         } catch {
                             if (request === revision) showError();
                         } finally {
-                            if (countryInput && request === revision) delete field.dataset.locationLookupPending;
+                            if (request === revision) {
+                                if (countryInput) delete field.dataset.locationLookupPending;
+                                if (isCompanySearch) delete companyLocation.dataset.locationLookupPending;
+                            }
                         }
                     }
 

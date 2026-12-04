@@ -329,8 +329,16 @@
                     return;
                 }
                 const saveDraft = this.id === 'save-draft';
+                const companySearch = document.getElementById('company_location_search');
+                const companyLocation = document.getElementById('company_location_selected');
                 if (document.getElementById('location_new')?.dataset.locationLookupPending ||
-                    document.getElementById('company_location_picker')?.open) {
+                    companyLocation?.dataset.locationLookupPending) {
+                    return;
+                }
+                if (companySearch && companySearch.value !== companyLocation.value) {
+                    document.getElementById('company_location_search_status').textContent =
+                        @json(__('Select a company location from the Google Maps suggestions.'));
+                    companySearch.focus();
                     return;
                 }
                 jobRichSyncAll();
