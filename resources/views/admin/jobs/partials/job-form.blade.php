@@ -116,20 +116,29 @@
                                 </script>
 
                                 <div class="form-group mb-0">
-                                    <label for="company_location_search" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
+                                    <label for="company_location_selected" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
                                         @lang('Company Location')
                                     </label>
-                                    <input type="hidden" id="company_location_selected" name="company_location" value="{{ old('company_location', $job->company_location ?? '') }}">
                                     <input
                                         type="text"
-                                        id="company_location_search"
-                                        placeholder="{{ __('Search for a company location') }}"
-                                        aria-describedby="company_location_search_status"
+                                        id="company_location_selected"
+                                        name="company_location"
+                                        placeholder="{{ __('Select from Google Maps') }}"
+                                        aria-haspopup="dialog"
+                                        aria-controls="company_location_picker"
                                         readonly
-                                        class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
+                                        class="form-control w-full cursor-pointer rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
                                         value="{{ old('company_location', $job->company_location ?? '') }}"
                                     >
-                                    <div id="company_location_search_status" class="text-xs text-slate-500" role="status"></div>
+                                    <dialog id="company_location_picker" aria-labelledby="company_location_picker_title" class="w-full max-w-md rounded-xl p-5 shadow-lg">
+                                        <label id="company_location_picker_title" for="company_location_search" class="mb-2 block font-semibold">@lang('Search Google Maps')</label>
+                                        <input type="text" id="company_location_search" class="form-control w-full" placeholder="{{ __('Search for a company location') }}" aria-describedby="company_location_search_status" disabled>
+                                        <div id="company_location_search_status" class="text-xs text-slate-500" role="status"></div>
+                                        <div class="mt-4 flex justify-between">
+                                            <button type="button" id="clear_company_location" class="text-sm text-slate-600">@lang('Clear location')</button>
+                                            <button type="button" id="close_company_location_picker" class="text-sm text-slate-600">@lang('Cancel')</button>
+                                        </div>
+                                    </dialog>
                                 </div>
                               <div class="form-group mb-0">
                                 <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
