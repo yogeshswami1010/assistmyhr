@@ -799,6 +799,35 @@
         });
     }
 
+    const jobBoardTooltip = document.createElement('div');
+    jobBoardTooltip.className = 'ja-job-board-tooltip';
+    jobBoardTooltip.setAttribute('aria-hidden', 'true');
+    jobBoardTooltip.hidden = true;
+    document.body.append(jobBoardTooltip);
+
+    function hideJobBoardTooltip() {
+        jobBoardTooltip.hidden = true;
+    }
+
+    $('#myTable')
+        .on('mouseenter focusin click', '.ja-job-board-help', function () {
+            jobBoardTooltip.textContent = this.getAttribute('aria-label');
+            jobBoardTooltip.hidden = false;
+
+            const anchor = this.getBoundingClientRect();
+            const { width, height } = jobBoardTooltip.getBoundingClientRect();
+            const left = Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - width - 8));
+            const top = anchor.top >= height + 8 ? anchor.top - height - 6 : anchor.bottom + 6;
+            jobBoardTooltip.style.left = `${left}px`;
+            jobBoardTooltip.style.top = `${top}px`;
+        })
+        .on('mouseleave focusout', '.ja-job-board-help', hideJobBoardTooltip)
+        .on('keydown', '.ja-job-board-help', function (event) {
+            if (event.key === 'Escape') hideJobBoardTooltip();
+        });
+    window.addEventListener('scroll', hideJobBoardTooltip, true);
+    window.addEventListener('resize', hideJobBoardTooltip);
+
     function tableLoad(type) {
         var status         = $('#status').val();
         var jobs           = $('#jobs').val();
@@ -855,6 +884,7 @@
             return total ? start + '–' + end + ' ' + @json(__('of')) + ' ' + total : @json(__('0 results'));
         },
         drawCallback: function() {
+            hideJobBoardTooltip();
             if (typeof $.fn.tooltip === 'function') {
                 $('[data-toggle="tooltip"]').tooltip();
             }

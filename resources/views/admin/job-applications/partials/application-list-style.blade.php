@@ -125,6 +125,19 @@
         cursor: help;
     }
     .ja-job-board-help:focus-visible { outline: 2px solid var(--ja-blue); outline-offset: 2px; }
+    .ja-job-board-tooltip {
+        position: fixed;
+        z-index: 10000;
+        max-width: min(16rem, calc(100vw - 16px));
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #172033;
+        color: #fff;
+        font-size: 12px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+    }
     .ja-status-pill { display: inline-flex; white-space: nowrap; border-radius: 999px; padding: 4px 12px; font-weight: 750; font-size: 12px; }
     .ja-status-blue { color: #16408d; background: #dbeafe; }
     .ja-status-amber { color: #784307; background: #fde8ba; }
