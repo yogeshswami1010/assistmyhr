@@ -3,21 +3,13 @@
             (() => {
                 const companyLocation = document.getElementById('company_location_selected');
                 const companySearch = document.getElementById('company_location_search');
-                document.getElementById('clear_company_location')?.addEventListener('click', () => {
-                    if (companySearch && !companySearch.disabled) {
-                        companySearch.value = '';
-                        companySearch.dispatchEvent(new Event('input'));
-                    }
-                    companyLocation.value = '';
-                    companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
-                });
+                const companyStatus = document.getElementById('company_location_search_status');
+                const companyUnavailableMessage = @json(__('Google Maps search is unavailable.'));
 
                 @if (config('services.google_maps.key'))
                 const fields = [companySearch, document.getElementById('location_new')]
                     .filter(Boolean);
                 const unavailableMessage = @json(__('Google Maps search is unavailable. Enter the location manually.'));
-                const companyUnavailableMessage = @json(__('Google Maps search is unavailable.'));
-                const companyStatus = document.getElementById('company_location_search_status');
                 const fieldStatuses = [];
                 const jobCountry = document.getElementById('location_country_code');
                 const streetAddress = document.getElementById('location_street_address');
@@ -42,7 +34,7 @@
                     status.setAttribute('role', 'status');
                     field.after(suggestions, status);
                     if (isCompanySearch) {
-                        field.disabled = false;
+                        field.readOnly = false;
                         field.form?.addEventListener('submit', event => {
                             if (document.activeElement === field) event.preventDefault();
                         });
@@ -65,6 +57,14 @@
                         suggestions.replaceChildren();
                         predictions.clear();
                         status.textContent = '';
+
+                        if (isCompanySearch && !input) {
+                            field.value = '';
+                            companyLocation.value = '';
+                            companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
+                            sessionToken = undefined;
+                            return;
+                        }
 
                         if (selected) {
                             sessionToken = undefined;
@@ -92,7 +92,11 @@
                                     option.value = label;
                                     suggestions.append(option);
                                 }
-                                if (predictions.size) status.textContent = 'Google Maps';
+                                if (isCompanySearch && !predictions.size) {
+                                    status.textContent = @json(__('No Google Maps locations found.'));
+                                } else if (!isCompanySearch && predictions.size) {
+                                    status.textContent = 'Google Maps';
+                                }
                             } catch {
                                 if (request === revision) showError();
                             }
@@ -145,10 +149,7 @@
                             if (isCompanySearch) {
                                 companyLocation.value = field.value;
                                 companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
-                                field.value = '';
                                 status.textContent = '';
-                                field.closest('details').open = false;
-                                companyLocation.focus();
                             }
                             field.dispatchEvent(new Event('change', { bubbles: true }));
                         } catch {
@@ -198,6 +199,8 @@
                 script.async = true;
                 script.onerror = showError;
                 document.head.append(script);
+                @else
+                if (companyStatus) companyStatus.textContent = companyUnavailableMessage;
                 @endif
             })();
         </script>
