@@ -13,6 +13,7 @@ return [
     'imageNote' => '(Accept jpg, jpeg and png image type)',
     'passwordlength' => '(length: min-6 Character)',
     'teamPasswordRequirements' => 'Use at least 8 characters, including an uppercase letter, a number, and a special character.',
+    'teamImageUploadGuidance' => 'PNG, JPG, or JPEG files up to 2 MB. A square image of 400 × 400 px is recommended.',
     'manageLanguageTranslations' => 'Manage Language Translations',
     'notificationRead' => 'Notification marked as read.',
     'phpUpdateRequired' => 'PHP version should be greater than 7.1',

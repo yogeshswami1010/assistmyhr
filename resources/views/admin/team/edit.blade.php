@@ -146,13 +146,13 @@
                             </div>
                             <div>
                                 <h2 class="text-[15px] font-bold text-[#1A1E2E]">@lang('app.image')</h2>
-                                <p class="text-[12px] text-[#8892A0]">PNG, JPG, JPEG</p>
                             </div>
                         </div>
                         <div class="space-y-4 p-6">
                             <div class="rounded-[11px] border border-[#F0EEE9] bg-[#FAFAF8] p-4">
-                                <input type="file" id="input-file-now" name="image" accept=".png,.jpg,.jpeg" class="dropify" data-default-file="{{ $team->profile_image_url }}" />
+                                <input type="file" id="input-file-now" name="image" accept=".png,.jpg,.jpeg" aria-describedby="team-image-guidance" class="dropify" data-default-file="{{ $team->profile_image_url }}" />
                             </div>
+                            <p id="team-image-guidance" class="text-[12px] text-[#64748B]">@lang('messages.teamImageUploadGuidance')</p>
                         </div>
                     </div>
 
