@@ -12,6 +12,7 @@ return [
     'passwordNote' => '(Leave blank to keep current password)',
     'imageNote' => '(Accept jpg, jpeg and png image type)',
     'passwordlength' => '(length: min-6 Character)',
+    'teamPasswordRequirements' => 'Use at least 8 characters, including an uppercase letter, a number, and a special character.',
     'manageLanguageTranslations' => 'Manage Language Translations',
     'notificationRead' => 'Notification marked as read.',
     'phpUpdateRequired' => 'PHP version should be greater than 7.1',

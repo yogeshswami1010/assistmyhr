@@ -96,7 +96,7 @@
                                         <i class="fa fa-eye-slash"></i>
                                     </button>
                                 </div>
-                                <span id="team-password-requirements" class="mt-1 block text-[12px] text-[#8892A0]">@lang('messages.teamPasswordRequirements')</span>
+                                @include('admin.team.partials.password-strength', ['passwordInputId' => 'password', 'passwordHintId' => 'team-password-requirements'])
                             </div>
                             <div class="md:col-span-2">
                                 <label for="role_id" class="bs-set-lbl">@lang('modules.permission.roleName')</label>
