@@ -119,6 +119,12 @@ class Job extends Model
 
     public function setPostingStatus(string $status): void
     {
+        if ($status === self::STATUS_OPEN && in_array($this->status, [
+            self::STATUS_CLOSED, self::STATUS_FILLED, self::STATUS_ON_HOLD, self::STATUS_DRAFT,
+        ], true)) {
+            $this->start_date = today()->toDateString();
+        }
+
         $this->status = $status;
 
         if ($status === self::STATUS_OPEN && $this->publicationEndDate()?->lt(today())) {

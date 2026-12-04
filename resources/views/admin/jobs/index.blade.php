@@ -413,7 +413,7 @@ if (canCopy) {
             if (PERM.add) {
                 html += '<a href="' + esc(j.duplicateUrl) + '" class="jobs-action-btn bg-[#ECFDF5] hover:bg-[#D1FAE5]" data-tip="' + esc(I18N.duplicate) + '"><svg class="h-3.5 w-3.5" fill="none" stroke="#059669" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg></a>';
             }
-           if (PERM.edit && ['open', 'closed'].includes(j.status)) {
+           if (PERM.edit && ['open', 'closed', 'filled', 'on_hold'].includes(j.status)) {
                 html += '<button type="button" class="jobs-action-btn bg-[#FFF7ED] hover:bg-[#FEF3C7] jobs-toggle-status" data-id="' + j.id + '" data-tip="' + esc(I18N.status) + '"><svg class="h-3.5 w-3.5" fill="none" stroke="#F97316" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"/></svg></button>';
             }
             if (PERM.edit && j.status === 'expired') {

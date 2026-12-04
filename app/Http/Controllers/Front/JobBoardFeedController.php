@@ -297,6 +297,7 @@ class JobBoardFeedController
     {
         return [
             'title' => $job->title,
+            'date' => $job->publicationDate()->format('Y-m-d'),
             'url' => route('jobs.jobDetail', $routeParameters),
             'company' => $companyName,
             'location' => $job->joobleRegion(),
