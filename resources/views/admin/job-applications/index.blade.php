@@ -956,9 +956,10 @@
         }, 250);
     }
 
-    $('#filter-form').on('change', 'select', function() {
+    $('#filter-form').on('change', 'select', function(event, fromCompanyCascade) {
+        if (this.id === 'company') return;
         if (this.id === 'status') jaStatusNameFilter = '';
-        if (this.id === 'jobs' && this.value && this.value !== 'all') {
+        if (!fromCompanyCascade && this.id === 'jobs' && this.value && this.value !== 'all') {
             var selectedJob = this.selectedOptions[0];
             var locationIds = (selectedJob.dataset.locationIds || '').split(',').filter(Boolean);
             var location = $('#location').val();
@@ -1108,7 +1109,11 @@
 
     // ── Company → Location → Jobs cascade ────────────────────────
 
-    function jaRefreshLocations(companyId, callback) {
+    var jaLocationsRequestId = 0;
+    var jaJobsRequestId = 0;
+
+    function jaRefreshLocations(companyId, callback, autofill = false) {
+        var requestId = ++jaLocationsRequestId;
         var saved = jaReadSavedFilters();
         var desiredLocation = String(saved.company || 'all') === String(companyId || 'all')
             ? String(saved.location || 'all')
@@ -1119,6 +1124,7 @@
             data: { companyId: companyId },
             dataType: 'json',
             success: function(data) {
+                if (requestId !== jaLocationsRequestId) return;
                 // Destroy Select2 if initialized
                 try {
                     if ($('#location').data('select2')) {
@@ -1138,19 +1144,23 @@
                 if (!$('#location option').filter(function () { return String(this.value) === desiredLocation; }).length) {
                     desiredLocation = 'all';
                 }
+                var matchingLocations = document.querySelectorAll('#location option:not([value="all"])');
+                if (autofill && matchingLocations.length === 1) {
+                    desiredLocation = matchingLocations[0].value;
+                }
                 $('#location').val(desiredLocation).trigger('change.select2');
 
                 if (typeof callback === 'function') callback();
             },
             error: function(xhr) {
+                if (requestId !== jaLocationsRequestId) return;
                 console.error('jaRefreshLocations failed:', xhr.status, xhr.responseText);
                 if (typeof callback === 'function') callback();
             }
         });
     }
 
-    var jaJobsRequestId = 0;
-    function jaRefreshJobs(companyId, locationId, callback, autofillFromLocation = false) {
+    function jaRefreshJobs(companyId, locationId, callback, autofillFrom) {
         var requestId = ++jaJobsRequestId;
         var saved = jaReadSavedFilters();
         var sameCompany = String(saved.company || 'all') === String(companyId || 'all');
@@ -1177,7 +1187,11 @@
                 if (!$('#jobs option').filter(function () { return String(this.value) === desiredJob; }).length) {
                     desiredJob = 'all';
                 }
-                if (autofillFromLocation && locationId && locationId !== 'all') {
+                if (autofillFrom === 'company' && companyId && companyId !== 'all') {
+                    var companyJobs = document.querySelectorAll('#jobs option[data-company-id]');
+                    if (companyJobs.length === 1) desiredJob = companyJobs[0].value;
+                }
+                if (autofillFrom === 'location' && locationId && locationId !== 'all') {
                     var matchingJobs = Array.from(document.querySelectorAll('#jobs option[data-company-id]'));
                     var companyIds = new Set(matchingJobs.map(option => option.dataset.companyId));
                     if (companyIds.size === 1 && !companyIds.has('')) {
@@ -1187,7 +1201,10 @@
                         desiredJob = matchingJobs[0].value;
                     }
                 }
-                $('#jobs').val(desiredJob).trigger(typeof callback === 'function' ? 'change.select2' : 'change');
+                $('#jobs').val(desiredJob).trigger(
+                    typeof callback === 'function' ? 'change.select2' : 'change',
+                    [autofillFrom === 'company']
+                );
 
                 if (typeof callback === 'function') {
                     jaLoadJobStatuses(desiredJob, callback);
@@ -1197,6 +1214,7 @@
                 if (requestId !== jaJobsRequestId) return;
                 console.error('jaRefreshJobs failed:', xhr.status, xhr.responseText);
                 if (typeof callback === 'function') callback();
+                else if (autofillFrom === 'company') jaApplyFilters();
             }
         });
     }
@@ -1204,16 +1222,19 @@
     // Company changes → filter locations, then filter jobs
     $('#company').on('change', function() {
         var company_id = $(this).val();
+        var hasCompany = Boolean(company_id && company_id !== 'all');
+        ++jaJobsRequestId;
+        clearTimeout(jaFilterDebounce);
         jaRefreshLocations(company_id, function() {
-            jaRefreshJobs(company_id, $('#location').val());
-        });
+            jaRefreshJobs(company_id, $('#location').val(), null, 'company');
+        }, hasCompany);
     });
 
     // Location changes → filter jobs
     $('#location').on('change', function() {
         var company_id  = $('#company').val();
         var location_id = $(this).val();
-        jaRefreshJobs(company_id, location_id, null, true);
+        jaRefreshJobs(company_id, location_id, null, 'location');
     });
     // ── Select2 init ─────────────────────────────────────────────
     $('#filter-form select.select2').not('#skill').select2({ width: '100%' });
