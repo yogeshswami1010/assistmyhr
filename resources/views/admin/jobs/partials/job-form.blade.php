@@ -116,17 +116,29 @@
                                 </script>
 
                                 <div class="form-group mb-0">
-                                    <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
+                                    <label for="company_location_selected" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
                                         @lang('Company Location')
                                     </label>
                                     <input
                                         type="text"
-                                        id="company_location"
+                                        id="company_location_selected"
                                         name="company_location"
-                                        placeholder="{{ __('e.g. New York, USA') }}"
+                                        placeholder="{{ __('Select from Google Maps') }}"
+                                        readonly
                                         class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
                                         value="{{ old('company_location', $job->company_location ?? '') }}"
                                     >
+                                    <details class="mt-1">
+                                        <summary class="cursor-pointer text-sm text-blue-700">@lang('Search Google Maps')</summary>
+                                        @if (config('services.google_maps.key'))
+                                            <label for="company_location_search" class="sr-only">@lang('Search Google Maps')</label>
+                                            <input type="search" id="company_location_search" class="form-control mt-1" placeholder="{{ __('Search and select a location') }}" disabled>
+                                            <div id="company_location_search_status" class="text-xs text-slate-500" role="status"></div>
+                                        @else
+                                            <p class="text-xs text-slate-500">@lang('Google Maps search is unavailable.')</p>
+                                        @endif
+                                        <button type="button" id="clear_company_location" class="text-sm text-slate-600">@lang('Clear company location')</button>
+                                    </details>
                                 </div>
                               <div class="form-group mb-0">
                                 <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">

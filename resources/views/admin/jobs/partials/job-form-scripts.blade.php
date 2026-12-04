@@ -329,7 +329,8 @@
                     return;
                 }
                 const saveDraft = this.id === 'save-draft';
-                if (document.getElementById('location_new')?.dataset.locationLookupPending) {
+                if (document.getElementById('location_new')?.dataset.locationLookupPending ||
+                    document.getElementById('company_location_selected')?.dataset.locationLookupPending) {
                     return;
                 }
                 jobRichSyncAll();

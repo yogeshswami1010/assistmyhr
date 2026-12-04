@@ -1,11 +1,23 @@
-@if (config('services.google_maps.key'))
     @push('footer-script')
         <script>
             (() => {
-                const fields = ['company_location', 'location_new']
-                    .map(id => document.getElementById(id))
+                const companyLocation = document.getElementById('company_location_selected');
+                const companySearch = document.getElementById('company_location_search');
+                document.getElementById('clear_company_location')?.addEventListener('click', () => {
+                    if (companySearch && !companySearch.disabled) {
+                        companySearch.value = '';
+                        companySearch.dispatchEvent(new Event('input'));
+                    }
+                    companyLocation.value = '';
+                    companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+
+                @if (config('services.google_maps.key'))
+                const fields = [companySearch, document.getElementById('location_new')]
                     .filter(Boolean);
                 const unavailableMessage = @json(__('Google Maps search is unavailable. Enter the location manually.'));
+                const companyUnavailableMessage = @json(__('Google Maps search is unavailable.'));
+                const companyStatus = document.getElementById('company_location_search_status');
                 const fieldStatuses = [];
                 const jobCountry = document.getElementById('location_country_code');
                 const streetAddress = document.getElementById('location_street_address');
@@ -14,9 +26,10 @@
                 const postalCode = document.getElementById('location_postal_code');
 
                 function setupLocationSearch(field, AutocompleteSuggestion, AutocompleteSessionToken) {
+                    const isCompanySearch = field === companySearch;
                     const countryInput = field.id === 'location_new' ? jobCountry : null;
                     const suggestions = document.createElement('datalist');
-                    const status = document.createElement('div');
+                    const status = isCompanySearch ? companyStatus : document.createElement('div');
                     const predictions = new Map();
                     let timer;
                     let revision = 0;
@@ -28,13 +41,21 @@
                     status.className = 'text-xs text-slate-500';
                     status.setAttribute('role', 'status');
                     field.after(suggestions, status);
-                    fieldStatuses.push(status);
+                    if (isCompanySearch) {
+                        field.disabled = false;
+                        field.form?.addEventListener('submit', event => {
+                            if (document.activeElement === field) event.preventDefault();
+                        });
+                    } else {
+                        fieldStatuses.push(status);
+                    }
 
                     let sessionToken;
 
                     field.addEventListener('input', () => {
                         clearTimeout(timer);
                         const request = ++revision;
+                        if (isCompanySearch) delete companyLocation.dataset.locationLookupPending;
                         if (countryInput) {
                             countryInput.value = '';
                             delete field.dataset.locationLookupPending;
@@ -84,8 +105,8 @@
                         const previousCity = cityInput?.value;
                         const previousState = stateInput?.value;
                         const previousPostal = postalCode?.value;
-                        if (countryInput) {
-                            field.dataset.locationLookupPending = '1';
+                        if (countryInput || isCompanySearch) {
+                            (isCompanySearch ? companyLocation : field).dataset.locationLookupPending = '1';
                             status.textContent = 'Reading location from Google Maps…';
                         }
                         try {
@@ -121,20 +142,32 @@
                             if (place.formattedAddress && place.formattedAddress.length <= field.maxLength) {
                                 field.value = place.formattedAddress;
                             }
+                            if (isCompanySearch) {
+                                companyLocation.value = field.value;
+                                companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
+                                field.value = '';
+                                status.textContent = '';
+                                field.closest('details').open = false;
+                                companyLocation.focus();
+                            }
                             field.dispatchEvent(new Event('change', { bubbles: true }));
                         } catch {
                             if (request === revision) showError();
                         } finally {
-                            if (countryInput && request === revision) delete field.dataset.locationLookupPending;
+                            if (request === revision) {
+                                if (countryInput) delete field.dataset.locationLookupPending;
+                                if (isCompanySearch) delete companyLocation.dataset.locationLookupPending;
+                            }
                         }
                     }
 
                     function showError() {
-                        status.textContent = unavailableMessage;
+                        status.textContent = isCompanySearch ? companyUnavailableMessage : unavailableMessage;
                     }
                 }
 
                 function showError() {
+                    if (companyStatus) companyStatus.textContent = companyUnavailableMessage;
                     for (const status of fieldStatuses) {
                         status.textContent = unavailableMessage;
                     }
@@ -165,7 +198,7 @@
                 script.async = true;
                 script.onerror = showError;
                 document.head.append(script);
+                @endif
             })();
         </script>
     @endpush
-@endif
