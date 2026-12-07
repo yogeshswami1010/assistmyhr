@@ -407,6 +407,11 @@ function jaSaveMarketingLabel(appId) {
                 <div class="ja-tab" data-tab="client-notes">
                     <i class="fa-solid fa-building" aria-hidden="true"></i> Client Notes
                 </div>
+                @if($application->job?->company_id)
+                    <div class="ja-tab" data-tab="general-comments">
+                        <i class="fa fa-comments" aria-hidden="true"></i> General Comments
+                    </div>
+                @endif
             </div>
 
             <div class="ja-right-scroll">
@@ -1080,6 +1085,23 @@ function jaSaveMarketingLabel(appId) {
                     </div>
                 </div>
 
+                @if($application->job?->company_id)
+                    <div id="ja-tab-general-comments" class="ja-tab-pane" style="display:none">
+                        <p class="ja-card" style="font-size:12px;color:#065F46;background:#F0FDF4">
+                            These comments are shared across all applicants for jobs at <strong>{{ $application->job->company?->company_name ?? __('this company') }}</strong>.
+                        </p>
+                        @if($user->cans('edit_job_applications'))
+                            <form class="ja-add-note ja-general-comment-form" data-add-comment method="POST" action="{{ route('admin.job-applications.general-comments.store', $application->id) }}" style="margin-bottom:10px">
+                                @csrf
+                                <label for="general-comment-text">Add General Comment</label>
+                                <textarea id="general-comment-text" name="comment" class="ja-note-textarea" rows="4" maxlength="5000" required></textarea>
+                                <button type="submit" class="ja-save-note-btn" style="margin-top:8px">Add Comment</button>
+                            </form>
+                        @endif
+                        <div id="general-comments-list" data-url="{{ route('admin.job-applications.general-comments.index', $application->id) }}"></div>
+                    </div>
+                @endif
+
                 {{-- ── Q&A TAB ── --}}
                 @if(count($answers) > 0)
                 <div id="ja-tab-qa" class="ja-tab-pane" style="display:none">
@@ -1448,16 +1470,19 @@ document.querySelectorAll('.ja-tab').forEach(function(tab) {
         if (target === 'email-conversation') {
             jaLoadCandidateEmailConversation({{ $application->id }});
         }
-        if (target === 'history' || target === 'notes' || target === 'client-notes') {
-            var selector = target === 'notes' ? '#applicant-notes' : (target === 'client-notes' ? '#client-notes-list' : '#ja-tab-history');
+        const tabLists = { history: '#ja-tab-history', notes: '#applicant-notes', 'client-notes': '#client-notes-list', 'general-comments': '#general-comments-list' };
+        if (tabLists[target]) {
+            var selector = tabLists[target];
             var $tabContent = $(selector);
             var tabUrl = $tabContent.data('url');
-            if (tabUrl && !$tabContent.data('loaded') && !$tabContent.data('loading')) {
+            if (tabUrl && (target === 'general-comments' || !$tabContent.data('loaded')) && !$tabContent.data('loading') && !$tabContent.data('saving')) {
                 $tabContent.data('loading', true).html('<div class="ja-tab-loading"><i class="fa fa-spinner fa-spin"></i> Loading...</div>');
                 $.get(tabUrl, function(response) {
                     if (response.status === 'success') {
                         $tabContent.html(response.view).data('loaded', true);
                     }
+                }).fail(function() {
+                    $tabContent.text('Could not load this tab. Open it again to retry.');
                 }).always(function() { $tabContent.data('loading', false); });
             }
         }
@@ -1876,6 +1901,27 @@ function deleteApplication(applicationId) {
     document.addEventListener('keydown', window._jaKeyNav);
     updateNavUI();
 })();
+
+$('body').off('submit.jaGeneralComments', '.ja-general-comment-form').on('submit.jaGeneralComments', '.ja-general-comment-form', function (event) {
+    event.preventDefault();
+    const form = this;
+    const $list = $(form).closest('#ja-tab-general-comments').find('#general-comments-list');
+    if ($list.data('loading') || $list.data('saving')) return;
+    if (form.hasAttribute('data-delete-comment') && !window.confirm('Delete this comment for all applicants at this company?')) return;
+
+    $list.data('saving', true);
+    $.easyAjax({
+        type: 'POST',
+        url: form.action,
+        data: $(form).serialize(),
+        success: function (response) {
+            if (response.status !== 'success') return;
+            $list.html(response.view);
+            if (form.hasAttribute('data-add-comment')) form.reset();
+        },
+        complete: function () { $list.data('saving', false); }
+    });
+});
 
 /* ── Client Notes ── */
 $('#add-client-note').click(function() {

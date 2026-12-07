@@ -59,6 +59,7 @@ use App\Http\Controllers\TelnyxWebhookController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AdminJobClientNoteController;
+use App\Http\Controllers\Admin\AdminCompanyGeneralCommentController;
 
 /*
 |--------------------------------------------------------------------------
@@ -348,6 +349,10 @@ Route::middleware('auth')->group(function () {
             Route::get('job-applications/job-statuses',                   [AdminJobApplicationController::class, 'jobStatuses'])->name('job-applications.job-statuses');
             Route::post('job-applications/{application}/stages',         [AdminJobApplicationController::class, 'storeProfileStage'])->name('job-applications.stages.store');
             Route::get('job-applications/{id}/profile-tab/{tab}',         [AdminJobApplicationController::class, 'profileTab'])->name('job-applications.profile-tab');
+            Route::get('job-applications/{id}/general-comments', [AdminCompanyGeneralCommentController::class, 'index'])->name('job-applications.general-comments.index');
+            Route::post('job-applications/{id}/general-comments', [AdminCompanyGeneralCommentController::class, 'store'])->name('job-applications.general-comments.store');
+            Route::put('job-applications/{id}/general-comments/{comment}', [AdminCompanyGeneralCommentController::class, 'update'])->name('job-applications.general-comments.update');
+            Route::delete('job-applications/{id}/general-comments/{comment}', [AdminCompanyGeneralCommentController::class, 'destroy'])->name('job-applications.general-comments.destroy');
             Route::post('job-applications/bulk-parse-resume',             [AdminJobApplicationController::class, 'bulkParseResume'])->name('job-applications.bulk-parse-resume');
             Route::post('job-applications/{id}/send-sms',                 [AdminJobApplicationController::class, 'sendSms'])->name('job-applications.send-sms');
             Route::post('job-applications/{id}/temp-staffing',           [AdminJobApplicationController::class, 'toggleTempStaffing'])->middleware(RequireTenantFeature::class.':temp_staffing')->name('job-applications.temp-staffing');
