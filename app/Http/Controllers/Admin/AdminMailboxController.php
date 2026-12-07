@@ -26,7 +26,7 @@ class AdminMailboxController extends AdminBaseController
             $client->unionAll($candidate);
         }
 
-        $input = $request->validate(['filter' => 'nullable|in:all,unread,candidate,client', 'q' => 'nullable|string|max:191']);
+        $input = $request->validate(['filter' => 'nullable|in:all,inbox,sent,unread,candidate,client', 'q' => 'nullable|string|max:191']);
         $filter = $input['filter'] ?? 'all';
         $search = trim($input['q'] ?? '');
         $this->pageTitle = 'Mailbox';
@@ -37,7 +37,8 @@ class AdminMailboxController extends AdminBaseController
             ->leftJoin('jobs as job', 'job.id', '=', 'application.job_id')
             ->whereNull('application.moved_to_trash_at')
             ->when(in_array($filter, ['client', 'candidate'], true), fn ($query) => $query->where('mail.source', $filter))
-            ->when($filter === 'unread', fn ($query) => $query->where('mail.direction', 'inbound')->whereNull('mail.read_at'))
+            ->when(in_array($filter, ['inbox', 'unread', 'sent'], true), fn ($query) => $query->where('mail.direction', $filter === 'sent' ? 'outbound' : 'inbound'))
+            ->when($filter === 'unread', fn ($query) => $query->whereNull('mail.read_at'))
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%'.$search.'%';
                 $query->where(fn ($matches) => $matches->where('application.full_name', 'like', $term)
