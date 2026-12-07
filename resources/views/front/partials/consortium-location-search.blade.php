@@ -6,19 +6,39 @@
         const unavailable = 'Google Maps suggestions are unavailable. Please try again.';
         const selectSuggestion = 'Select a location from the Google Maps suggestions.';
 
+        function showFieldError(field, message = '') {
+            const error = document.getElementById(`${field.id}-error`);
+            error.textContent = message;
+            error.hidden = !message;
+            if (message) field.setAttribute('aria-invalid', 'true');
+            else field.removeAttribute('aria-invalid');
+        }
+
+        function showSelectionError(field) {
+            if (!field.readOnly && field.value.trim() && !field.dataset.locationLookupPending
+                && field.getAttribute('aria-invalid') !== 'true') {
+                showFieldError(field, selectSuggestion);
+            }
+        }
+
         function chooseLocation(field, value) {
             field.value = value;
             field.readOnly = true;
             field.setCustomValidity('');
+            showFieldError(field);
             document.getElementById(`change-${field.id}`).hidden = false;
         }
 
         for (const field of [street, city]) {
             const change = document.getElementById(`change-${field.id}`);
+            field.setAttribute('aria-describedby', `${field.id}-error ${status.id}`);
             if (field.value) chooseLocation(field, field.value);
             field.addEventListener('input', () => {
                 field.setCustomValidity(field.value.trim() ? selectSuggestion : '');
+                showFieldError(field);
             });
+            field.addEventListener('blur', () => showSelectionError(field));
+            field.addEventListener('invalid', () => showSelectionError(field));
             change.addEventListener('click', () => {
                 field.readOnly = false;
                 field.value = '';
@@ -44,7 +64,6 @@
             list.id = `${field.id}-suggestions`;
             field.after(list);
             field.setAttribute('list', list.id);
-            field.setAttribute('aria-describedby', status.id);
 
             const predictions = new Map();
             let timer;
@@ -83,6 +102,7 @@
                                 list.append(option);
                             }
                             if (predictions.size) showStatus('Google Maps suggestions');
+                            else showFieldError(field, 'No matching location found in Google Maps. Check the spelling and select a suggestion.');
                         } catch {
                             if (request === revision) showStatus(unavailable);
                         }
@@ -116,7 +136,10 @@
                     }
                     showStatus('');
                 } catch {
-                    if (request === revision) showStatus(unavailable);
+                    if (request === revision) {
+                        showStatus(unavailable);
+                        showFieldError(field, selectSuggestion);
+                    }
                 } finally {
                     if (request === revision) delete field.dataset.locationLookupPending;
                 }
