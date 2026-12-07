@@ -12,6 +12,9 @@ class CandidateEmailReplyStore
 
     public function store(array $reply, callable $body): ?array
     {
+        $clientReply = (new ClientReviewEmailReply)->store($reply, $body);
+        if ($clientReply) return $clientReply;
+
         $from = strtolower(trim($reply['from_address']));
         $subject = $reply['subject'];
         $inReplyTo = $reply['in_reply_to'] ?? '';

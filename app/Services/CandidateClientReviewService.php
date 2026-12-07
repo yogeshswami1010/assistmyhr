@@ -3,10 +3,12 @@ namespace App\Services;
 
 use App\CandidateClientReview;
 use App\CandidateClientReviewMessage;
+use App\CandidateReplyMailbox;
 use App\CompanySetting;
 use App\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 
 class CandidateClientReviewService
@@ -45,9 +47,13 @@ class CandidateClientReviewService
             'reviewUrl' => $this->url($review), 'signatureHtml' => $signature,
             'companyName' => $companyName,
         ])->render();
-        $this->mailer()->html($html, function ($mail) use ($review, $sender) {
+        $from = (string) config('mail.ai_search_smtp.from.address');
+        $replyAddress = (Schema::hasTable('candidate_reply_mailboxes') ? CandidateReplyMailbox::find(1)?->email : null) ?: $from;
+        $messageId = ClientReviewEmailReply::outgoingId($locked->submission_id, $from);
+        $this->mailer()->html($html, function ($mail) use ($review, $replyAddress, $messageId) {
             $mail->to($review->client_email)->subject($review->subject);
-            if (filter_var($sender->email, FILTER_VALIDATE_EMAIL)) $mail->replyTo($sender->email, $sender->name);
+            if (filter_var($replyAddress, FILTER_VALIDATE_EMAIL)) $mail->replyTo($replyAddress);
+            $mail->getSymfonyMessage()->getHeaders()->addIdHeader('Message-ID', $messageId);
         });
         $locked->update(['mail_status' => 'sent']);
         if (!$review->sent_at) $review->update(['sent_at' => now()]);

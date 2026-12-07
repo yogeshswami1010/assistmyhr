@@ -41,6 +41,10 @@
                 <span class="ra-ni" aria-hidden="true"><x-ra-sidebar-icon name="candidate-database" /></span>
                 <span class="ra-nl">@lang('menu.candidateDatabase')</span>
             </a>
+            <a href="{{ route('admin.mailbox.index') }}" class="ra-nav-link {{ request()->routeIs('admin.mailbox.index') ? 'on' : '' }}">
+                <span class="ra-ni" aria-hidden="true"><i class="fa fa-envelope-o"></i></span>
+                <span class="ra-nl">Mailbox</span>
+            </a>
 
         @endif
         @if($user->cans('view_job_applications'))
