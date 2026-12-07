@@ -11,7 +11,12 @@
 <div><label>First Name *</label><input name="first_name" value="{{ old('first_name') }}" required></div><div><label>Last Name *</label><input name="last_name" value="{{ old('last_name') }}" required></div>
 <div><label>Email *</label><input type="email" name="email" value="{{ old('email') }}" required></div><div><label>Phone Number *</label><input name="phone" value="{{ old('phone') }}" required></div>
 <div><label>Gender</label><select name="gender"><option value="">Select</option>@foreach(['Male','Female','Other','Prefer not to say'] as $v)<option @selected(old('gender')===$v)>{{ $v }}</option>@endforeach</select></div><div><label>Date of Birth</label><input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}"></div>
-<div><label>Street Address</label><input name="street_address" value="{{ old('street_address') }}"></div><div><label>City *</label><input name="city" value="{{ old('city') }}" required></div></div></section>
+<div><label for="registration-street">Street Address</label><input id="registration-street" name="street_address" maxlength="190" autocomplete="street-address" value="{{ old('street_address') }}"></div>
+<div><label for="registration-city">City *</label><input id="registration-city" name="city" maxlength="100" autocomplete="address-level2" value="{{ old('city') }}" required></div>
+@if(config('services.google_maps.key'))
+<div class="full" id="registration-location-status" role="status" translate="no" style="font-size:12px;color:#5e5e5e" hidden></div>
+@endif
+</div></section>
 <section class="section"><h2>Work Eligibility</h2><p>Tell us about your eligibility to work in Canada.</p><div class="grid"><div><label>Legally eligible to work in Canada? *</label><div class="radios"><label><input type="radio" name="eligible_to_work_canada" value="1" @checked((string) old('eligible_to_work_canada') === '1') required> Yes</label><label><input type="radio" name="eligible_to_work_canada" value="0" @checked((string) old('eligible_to_work_canada') === '0') required> No</label></div></div><div><label>Status in Canada</label><select name="status_in_canada"><option value="">Select</option>@foreach(['Canadian Citizen','Permanent Resident','Work Permit','Study Permit','Refugee/Protected Person','Other'] as $v)<option @selected(old('status_in_canada')===$v)>{{ $v }}</option>@endforeach</select></div></div></section>
 <section class="section"><h2>Job Preferences</h2><p>Tell us what kind of work you prefer.</p><div class="grid"><div><label>Preferred Job Type</label><select name="preferred_job_type"><option value="">Select</option>@foreach(['Full-Time','Part-Time','Temporary','Contract','Permanent'] as $v)<option @selected(old('preferred_job_type')===$v)>{{ $v }}</option>@endforeach</select></div><div><label>Mode of Commute</label><select name="commute_mode"><option value="">Select</option>@foreach(['Own Vehicle','Public Transit','Rideshare','Walking/Cycling','Other'] as $v)<option @selected(old('commute_mode')===$v)>{{ $v }}</option>@endforeach</select></div></div></section>
 <section class="section"><h2>Experience & Skills</h2><p>Share your professional background.</p><div class="grid"><div><label>Total Years of Experience</label><input type="number" step="0.5" min="0" name="years_experience" value="{{ old('years_experience') }}"></div><div><label>Industry/Field of Expertise</label><input name="industry_expertise" value="{{ old('industry_expertise') }}"></div><div class="full"><label>Resume <span aria-hidden="true">*</span> (PDF, DOC, DOCX or RTF, maximum 10 MB)</label><input type="file" name="resume" accept=".pdf,.doc,.docx,.rtf" required aria-required="true"></div></div></section>
@@ -34,7 +39,7 @@
 
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
-        if (submit.disabled) return;
+        if (submit.disabled || form.querySelector('[data-location-lookup-pending]')) return;
         submit.disabled = true;
         feedback.hidden = true;
         feedback.textContent = '';
@@ -93,5 +98,8 @@
         }
     });
 </script>
+@if(config('services.google_maps.key'))
+    @include('front.partials.consortium-location-search')
+@endif
 @endif
 </div></div></body></html>
