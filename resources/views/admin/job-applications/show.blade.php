@@ -407,11 +407,9 @@ function jaSaveMarketingLabel(appId) {
                 <div class="ja-tab" data-tab="client-notes">
                     <i class="fa-solid fa-building" aria-hidden="true"></i> Client Notes
                 </div>
-                @if($application->job?->company_id)
-                    <div class="ja-tab" data-tab="general-comments">
-                        <i class="fa fa-comments" aria-hidden="true"></i> General Comments
-                    </div>
-                @endif
+                <div class="ja-tab" data-tab="general-comments">
+                    <i class="fa fa-comments" aria-hidden="true"></i> General Comments
+                </div>
             </div>
 
             <div class="ja-right-scroll">
@@ -1085,8 +1083,8 @@ function jaSaveMarketingLabel(appId) {
                     </div>
                 </div>
 
-                @if($application->job?->company_id)
-                    <div id="ja-tab-general-comments" class="ja-tab-pane" style="display:none">
+                <div id="ja-tab-general-comments" class="ja-tab-pane" style="display:none">
+                    @if($application->job?->company_id)
                         <p class="ja-card" style="font-size:12px;color:#065F46;background:#F0FDF4">
                             These comments are shared across all applicants for jobs at <strong>{{ $application->job->company?->company_name ?? __('this company') }}</strong>.
                         </p>
@@ -1099,8 +1097,10 @@ function jaSaveMarketingLabel(appId) {
                             </form>
                         @endif
                         <div id="general-comments-list" data-url="{{ route('admin.job-applications.general-comments.index', $application->id) }}"></div>
-                    </div>
-                @endif
+                    @else
+                        <p class="ja-card">Company comments will appear here once this candidate is assigned to a job with a company.</p>
+                    @endif
+                </div>
 
                 {{-- ── Q&A TAB ── --}}
                 @if(count($answers) > 0)
