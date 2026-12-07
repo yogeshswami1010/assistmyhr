@@ -11,8 +11,10 @@
 <div><label>First Name *</label><input name="first_name" value="{{ old('first_name') }}" required></div><div><label>Last Name *</label><input name="last_name" value="{{ old('last_name') }}" required></div>
 <div><label>Email *</label><input type="email" name="email" value="{{ old('email') }}" required></div><div><label>Phone Number *</label><input name="phone" value="{{ old('phone') }}" required></div>
 <div><label>Gender</label><select name="gender"><option value="">Select</option>@foreach(['Male','Female','Other','Prefer not to say'] as $v)<option @selected(old('gender')===$v)>{{ $v }}</option>@endforeach</select></div><div><label>Date of Birth</label><input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}"></div>
-<div><label for="registration-street">Street Address</label><input id="registration-street" name="street_address" maxlength="190" autocomplete="street-address" value="{{ old('street_address') }}"></div>
-<div><label for="registration-city">City *</label><input id="registration-city" name="city" maxlength="100" autocomplete="address-level2" value="{{ old('city') }}" required></div>
+<div><label for="registration-street">Street Address</label><input id="registration-street" name="street_address" maxlength="190" autocomplete="off" value="{{ old('street_address') }}">
+<button type="button" id="change-registration-street" style="margin-top:6px;padding:0;border:0;background:none;color:#075f4d;cursor:pointer" hidden>Change location</button></div>
+<div><label for="registration-city">City *</label><input id="registration-city" name="city" maxlength="100" autocomplete="off" value="{{ old('city') }}" required>
+<button type="button" id="change-registration-city" style="margin-top:6px;padding:0;border:0;background:none;color:#075f4d;cursor:pointer" hidden>Change location</button></div>
 @if(config('services.google_maps.key'))
 <div class="full" id="registration-location-status" role="status" translate="no" style="font-size:12px;color:#5e5e5e" hidden></div>
 @endif
@@ -39,7 +41,7 @@
 
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
-        if (submit.disabled || form.querySelector('[data-location-lookup-pending]')) return;
+        if (submit.disabled || form.querySelector('[data-location-lookup-pending]') || !form.reportValidity()) return;
         submit.disabled = true;
         feedback.hidden = true;
         feedback.textContent = '';

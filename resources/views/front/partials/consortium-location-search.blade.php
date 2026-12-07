@@ -3,7 +3,36 @@
         const street = document.getElementById('registration-street');
         const city = document.getElementById('registration-city');
         const status = document.getElementById('registration-location-status');
-        const unavailable = 'Google Maps suggestions are unavailable. You can enter your address manually.';
+        const unavailable = 'Google Maps suggestions are unavailable. Please try again.';
+        const selectSuggestion = 'Select a location from the Google Maps suggestions.';
+
+        function chooseLocation(field, value) {
+            field.value = value;
+            field.readOnly = true;
+            field.setCustomValidity('');
+            document.getElementById(`change-${field.id}`).hidden = false;
+        }
+
+        for (const field of [street, city]) {
+            const change = document.getElementById(`change-${field.id}`);
+            if (field.value) chooseLocation(field, field.value);
+            field.addEventListener('input', () => {
+                field.setCustomValidity(field.value.trim() ? selectSuggestion : '');
+            });
+            change.addEventListener('click', () => {
+                field.readOnly = false;
+                field.value = '';
+                change.hidden = true;
+                field.dispatchEvent(new Event('input'));
+                field.focus();
+            });
+        }
+
+        street.form.addEventListener('submit', () => {
+            for (const field of [street, city]) {
+                if (!field.readOnly) field.setCustomValidity(field.value.trim() ? selectSuggestion : '');
+            }
+        }, { capture: true });
 
         function showStatus(message) {
             status.textContent = message;
@@ -78,10 +107,12 @@
                     if (field === street) {
                         const route = component('route');
                         const address = [component('street_number'), route].filter(Boolean).join(' ');
-                        if (route && address.length <= street.maxLength) street.value = address;
+                        chooseLocation(street, route && address.length <= street.maxLength ? address : selectedValue);
                     }
                     if (municipality && municipality.length <= city.maxLength && city.value === previousCity) {
-                        city.value = municipality;
+                        chooseLocation(city, municipality);
+                    } else if (field === city) {
+                        chooseLocation(city, selectedValue);
                     }
                     showStatus('');
                 } catch {
