@@ -57,6 +57,8 @@ class AdminCompanyGeneralCommentController extends AdminBaseController
         abort_unless($this->user->cans('view_job_applications'), 403);
         $application = JobApplication::withTrashed()->with('job')->findOrFail($id);
         abort_unless($application->job?->company_id, 404);
+        abort_unless((new CompanyGeneralComment)->getConnection()->getSchemaBuilder()->hasTable('company_general_comments'),
+            503, __('General Comments are unavailable until the database update is applied to this workspace.'));
 
         return $application;
     }

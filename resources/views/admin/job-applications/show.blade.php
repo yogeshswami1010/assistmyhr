@@ -1095,7 +1095,7 @@ function jaSaveMarketingLabel(appId) {
                                 @csrf
                                 <label for="general-comment-text">Add General Comment</label>
                                 <textarea id="general-comment-text" name="comment" class="ja-note-textarea" rows="4" maxlength="5000" required></textarea>
-                                <button type="submit" class="ja-save-note-btn" style="margin-top:8px">Add Comment</button>
+                                <button type="submit" class="ja-save-note-btn" style="margin-top:8px" disabled>Add Comment</button>
                             </form>
                         @endif
                         <div id="general-comments-list" data-url="{{ route('admin.job-applications.general-comments.index', $application->id) }}"></div>
@@ -1480,8 +1480,14 @@ document.querySelectorAll('.ja-tab').forEach(function(tab) {
                 $.get(tabUrl, function(response) {
                     if (response.status === 'success') {
                         $tabContent.html(response.view).data('loaded', true);
+                        if (target === 'general-comments') $('#ja-tab-general-comments [data-add-comment] button').prop('disabled', false);
                     }
-                }).fail(function() {
+                }).fail(function(xhr) {
+                    if (target === 'general-comments' && xhr.status === 503) {
+                        $tabContent.text(xhr.responseJSON?.message || 'General Comments are temporarily unavailable.');
+                        $('#ja-tab-general-comments [data-add-comment] button').prop('disabled', true);
+                        return;
+                    }
                     $tabContent.text('Could not load this tab. Open it again to retry.');
                 }).always(function() { $tabContent.data('loading', false); });
             }
@@ -1906,7 +1912,7 @@ $('body').off('submit.jaGeneralComments', '.ja-general-comment-form').on('submit
     event.preventDefault();
     const form = this;
     const $list = $(form).closest('#ja-tab-general-comments').find('#general-comments-list');
-    if ($list.data('loading') || $list.data('saving')) return;
+    if (!$list.data('loaded') || $list.data('loading') || $list.data('saving')) return;
     if (form.hasAttribute('data-delete-comment') && !window.confirm('Delete this comment for all applicants at this company?')) return;
 
     $list.data('saving', true);
