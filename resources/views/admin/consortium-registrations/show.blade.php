@@ -55,9 +55,11 @@ body.consortium-profile-fullscreen #consortium-job-application-profile > .ja-two
     <input type="hidden" name="add" value="{{ $registration->is_temp_staffing ? 0 : 1 }}">
     <input type="hidden" name="return_to_profile" value="1">
 </form>
-<button id="consortium-temp-staffing-button" type="submit" form="consortium-temp-staffing-form" class="ja-pdf-btn" style="display:none">
-    <i class="fa {{ $registration->is_temp_staffing ? 'fa-times' : 'fa-users' }}"></i>
-    {{ $registration->is_temp_staffing ? 'Remove Temp Staffing' : 'Temp Staffing' }}
+<button id="consortium-temp-staffing-button" type="submit" form="consortium-temp-staffing-form" class="ja-pdf-btn"
+        style="display:none;{{ $registration->is_temp_staffing ? 'background:#EFF6FF;color:#2563EB;border-color:#BFDBFE;' : '' }}"
+        @if($registration->is_temp_staffing) title="Remove from Temp Staffing" @endif>
+    <i class="fa fa-users" aria-hidden="true"></i>
+    <span>{{ $registration->is_temp_staffing ? 'In Temp Staffing' : 'Temp Staffing' }}</span>
 </button>
 <div id="consortium-temp-staffing-history" style="display:none">
     <div class="ja-card" data-consortium-temp-history-card>
