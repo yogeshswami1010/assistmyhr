@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Candidate Registration | AssistMyHR</title>
-<style>#consortium-registration-form input[aria-invalid="true"]{border-color:#be123c;box-shadow:0 0 0 3px #ffe4e6}</style>
+<style>#consortium-registration-form input[aria-invalid="true"]{border-color:#be123c;box-shadow:0 0 0 3px #ffe4e6}#consortium-registration-form label:has(>input:is([type="radio"],[type="checkbox"])[aria-invalid="true"]){color:#9f1239}.registration-field-error{margin:6px 0 0;font-size:12px;color:#9f1239}</style>
 <style>*{box-sizing:border-box}body{margin:0;background:#f6f8fb;color:#172033;font-family:Inter,Arial,sans-serif}.wrap{max-width:1120px;margin:auto;padding:24px}.card{background:#fff;border:1px solid #e3e8ef;border-radius:22px;box-shadow:0 16px 45px rgba(15,31,61,.08);overflow:hidden}.head{padding:28px 32px;color:#fff;background:linear-gradient(135deg,#075f4d,#079b73 58%,#17b890)}.head h1{margin:0 0 7px;font-size:27px}.head p{margin:0;color:#dbeafe;font-size:14px}.body{padding:28px 32px}.section{padding:22px 0;border-bottom:1px solid #edf0f4}.section:first-child{padding-top:0}.section h2{font-size:17px;margin:0 0 5px}.section>p{font-size:12px;color:#7b8798;margin:0 0 17px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.full{grid-column:1/-1}label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#3e4b5f}input,select,textarea{width:100%;border:1px solid #d9e0e9;border-radius:11px;padding:11px 12px;font:inherit;font-size:13px;background:#fbfcfe;outline:none}input:focus,select:focus,textarea:focus{border-color:#079b73;box-shadow:0 0 0 3px #d7f5eb;background:#fff}.radios{display:flex;gap:18px;padding:9px 0}.radios label,.check label{font-weight:500;margin:0;display:flex;align-items:flex-start;gap:8px}.radios input,.check input{width:auto;margin-top:2px}.check{display:grid;gap:12px;margin-top:18px}.errors{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;padding:14px 18px;border-radius:12px;margin-bottom:18px;font-size:13px}.success{text-align:center;padding:55px 25px}.success b{display:block;font-size:22px;color:#0f766e;margin-bottom:8px}.submit{border:0;border-radius:12px;background:#079b73;color:#fff;padding:13px 24px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 20px rgba(7,155,115,.24)}.actions{display:flex;justify-content:flex-end;padding-top:22px}.hp{position:absolute;left:-9999px}@media(max-width:650px){.wrap{padding:10px}.head,.body{padding:22px 18px}.grid{grid-template-columns:1fr}.full{grid-column:auto}}</style></head><body><div class="wrap"><div class="card">
 @if(session('registration_success'))<div class="success"><b>Registration submitted successfully</b><p>Thank you. The AssistMyHR team will review your information and contact you.</p></div>
 @else<div class="head"><h1>Candidate Registration</h1></div><div class="body">
@@ -41,22 +41,61 @@
     const submit = form.querySelector('[type="submit"]');
     const feedback = document.getElementById('registration-feedback');
     const embedSuccess = document.getElementById('registration-embedded-success');
-    const cityField = document.getElementById('registration-city');
-    const cityError = document.getElementById('registration-city-error');
-    const requiredCityMessage = 'City is required.';
+    const requiredMessages = {
+        first_name: 'First name is required.',
+        last_name: 'Last name is required.',
+        email: 'Email is required.',
+        phone: 'Phone number is required.',
+        city: 'City is required.',
+        eligible_to_work_canada: 'Select whether you are eligible to work in Canada.',
+        resume: 'Upload your résumé.',
+        available_weekends: 'Select whether you are available to work weekends.',
+        available_night_shifts: 'Select whether you are available for night shifts.',
+        information_certified: 'Confirm that your information is true and correct.',
+        agreement_accepted: 'Accept the Applicant Agreement.',
+    };
+    const fieldErrors = new Map();
 
-    cityField.addEventListener('invalid', () => {
-        if (!cityField.validity.valueMissing) return;
-        cityError.textContent = requiredCityMessage;
-        cityError.hidden = false;
-        cityField.setAttribute('aria-invalid', 'true');
-    });
-    cityField.addEventListener('input', () => {
-        if (cityError.textContent !== requiredCityMessage) return;
-        cityError.textContent = '';
-        cityError.hidden = true;
-        cityField.removeAttribute('aria-invalid');
-    });
+    form.addEventListener('invalid', ({ target: field }) => {
+        if (!field.required || field.validity.customError) return;
+
+        const controls = field.type === 'radio' ? Array.from(form.elements.namedItem(field.name)) : [field];
+        const id = field.name === 'city' ? 'registration-city-error' : `registration-${field.name}-error`;
+        let error = document.getElementById(id);
+        if (!error) {
+            error = document.createElement('p');
+            error.id = id;
+            error.className = 'registration-field-error';
+            error.setAttribute('role', 'alert');
+            const anchor = field.closest('.radios') ?? field.closest('label') ?? field;
+            anchor.after(error);
+        }
+
+        const message = field.validity.valueMissing && Object.hasOwn(requiredMessages, field.name)
+            ? requiredMessages[field.name] : field.validationMessage;
+        error.textContent = message;
+        error.hidden = false;
+        for (const control of controls) {
+            control.setAttribute('aria-invalid', 'true');
+            const descriptions = new Set((control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+            descriptions.add(id);
+            control.setAttribute('aria-describedby', Array.from(descriptions).join(' '));
+        }
+        fieldErrors.set(field.name, { controls, error, message });
+    }, true);
+
+    function clearFieldError({ target: field }) {
+        const entry = fieldErrors.get(field.name);
+        if (!entry || field.validity.valueMissing) return;
+        fieldErrors.delete(field.name);
+        if (entry.error.textContent !== entry.message) return;
+        entry.error.hidden = true;
+        entry.error.textContent = '';
+        for (const control of entry.controls) control.removeAttribute('aria-invalid');
+    }
+
+    form.addEventListener('input', clearFieldError);
+    form.addEventListener('change', clearFieldError);
 
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
