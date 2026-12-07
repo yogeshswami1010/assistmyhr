@@ -41,10 +41,12 @@
                 <span class="ra-ni" aria-hidden="true"><x-ra-sidebar-icon name="candidate-database" /></span>
                 <span class="ra-nl">@lang('menu.candidateDatabase')</span>
             </a>
-            <a href="{{ route('admin.mailbox.index') }}" class="ra-nav-link {{ request()->routeIs('admin.mailbox.index') ? 'on' : '' }}">
-                <span class="ra-ni" aria-hidden="true"><x-ra-sidebar-icon name="mailbox" /></span>
-                <span class="ra-nl">Mailbox</span>
-            </a>
+            @if(app(\App\Saas\TenantContext::class)->featureEnabled('mailbox'))
+                <a href="{{ route('admin.mailbox.index') }}" class="ra-nav-link {{ request()->routeIs('admin.mailbox.index') ? 'on' : '' }}">
+                    <span class="ra-ni" aria-hidden="true"><x-ra-sidebar-icon name="mailbox" /></span>
+                    <span class="ra-nl">Mailbox</span>
+                </a>
+            @endif
 
         @endif
         @if($user->cans('view_job_applications'))

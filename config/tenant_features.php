@@ -9,6 +9,10 @@ return [
         'name' => 'Document Sign',
         'description' => 'Allows the client to access the Document Sign module.',
     ],
+    'mailbox' => [
+        'name' => 'Mailbox',
+        'description' => 'Allows the client to view candidate emails and client review replies in the shared Mailbox.',
+    ],
     'temp_staffing' => [
         'name' => 'Temp Staffing',
         'description' => 'Allows the client to manage candidates selected for temporary staffing.',

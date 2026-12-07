@@ -168,7 +168,7 @@ Route::middleware('auth')->group(function () {
             Route::redirect('/', '/admin/dashboard');
 
             Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
-            Route::get('mailbox', [\App\Http\Controllers\Admin\AdminMailboxController::class, 'index'])->name('mailbox.index');
+            Route::get('mailbox', [\App\Http\Controllers\Admin\AdminMailboxController::class, 'index'])->middleware(RequireTenantFeature::class.':mailbox')->name('mailbox.index');
             Route::post('/welcome/dismiss', [AdminDashboardController::class, 'dismissWelcome'])->name('welcome.dismiss');
 
             Route::get('job-applications/{id}/calls', [\App\Http\Controllers\Admin\CandidateCallController::class, 'index'])->name('candidate-calls.index');
