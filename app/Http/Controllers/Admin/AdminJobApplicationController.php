@@ -987,9 +987,9 @@ class AdminJobApplicationController extends AdminBaseController
             : ApplicationStatus::initialForJob((int) $request->job_id)?->id;
         $jobApplication->email = $request->email;
         $jobApplication->location_id = $request->location_id;
-        $jobApplication->phone = $request->phone;
+        $jobApplication->phone = $request->phone ?? '';
         $jobApplication->address = $request->address;
-        $jobApplication->cover_letter = $request->cover_letter;
+        $jobApplication->cover_letter = $request->cover_letter ?? '';
         $jobApplication->column_priority = 0;
 
         if ($request->has('gender')) {
@@ -1010,6 +1010,11 @@ class AdminJobApplicationController extends AdminBaseController
 
         if ($request->hasFile('photo')) {
             $jobApplication->photo = Files::uploadLocalOrS3($request->photo, 'candidate-photos', null, null, false);
+        }
+        $cvAttributes = $this->newApplicationCvAttributes($request);
+        if ($cvAttributes) {
+            $columns = $jobApplication->getConnection()->getSchemaBuilder()->getColumnListing($jobApplication->getTable());
+            $jobApplication->fill(array_intersect_key($cvAttributes, array_flip($columns)));
         }
         $jobApplication->save();
 
@@ -1087,35 +1092,6 @@ class AdminJobApplicationController extends AdminBaseController
                 $jobApplication->save();
             }
         }
-        // ── Save AI-structured CV data captured during bulk-parse ──
-        if ($request->filled('cv_text')) {
-            $jobApplication->cv_text = mb_substr($request->input('cv_text'), 0, 65000);
-            $jobApplication->save();
-        }
-
-        if ($request->filled('parsed_cv_data')) {
-            $decoded = json_decode($request->input('parsed_cv_data'), true);
-
-            if (is_array($decoded)) {
-                $years = (float) ($decoded['total_experience']['years'] ?? 0)
-                    + ((float) ($decoded['total_experience']['months'] ?? 0) / 12);
-
-                $location = array_filter([
-                    $decoded['personal']['location']['city'] ?? null,
-                    $decoded['personal']['location']['province'] ?? null,
-                    $decoded['personal']['location']['country'] ?? null,
-                ]);
-
-                $jobApplication->parsed_cv_data      = json_encode($decoded);
-                $jobApplication->cv_experience_years = round($years, 1);
-                $jobApplication->cv_job_titles       = implode(', ', (array) ($decoded['job_titles'] ?? []));
-                $jobApplication->cv_skills_text      = implode(', ', (array) ($decoded['skills'] ?? []));
-                $jobApplication->cv_location_text    = implode(', ', $location);
-                $jobApplication->cv_indexed_at       = now();
-                $jobApplication->cv_index_failed     = false;
-                $jobApplication->save();
-            }
-        }
         if ($request->filled('notes') && is_array($request->notes)) {
             foreach ($request->notes as $noteText) {
                 if (trim($noteText)) {
@@ -1132,6 +1108,36 @@ class AdminJobApplicationController extends AdminBaseController
                 $request->input('is_bulk') ? ['id' => $jobApplication->id] : ['redirect' => route('admin.job-applications.table')]
             );
             
+    }
+
+    private function newApplicationCvAttributes(StoreJobApplication $request): array
+    {
+        $attributes = [];
+        if ($request->filled('cv_text')) {
+            $attributes['cv_text'] = mb_substr($request->input('cv_text'), 0, 65000);
+        }
+
+        $decoded = $request->filled('parsed_cv_data') ? json_decode($request->input('parsed_cv_data'), true) : null;
+        if (!is_array($decoded)) return $attributes;
+
+        $years = (float) ($decoded['total_experience']['years'] ?? 0)
+            + (float) ($decoded['total_experience']['months'] ?? 0) / 12;
+        $location = [
+            $decoded['personal']['location']['city'] ?? null,
+            $decoded['personal']['location']['province'] ?? null,
+            $decoded['personal']['location']['country'] ?? null,
+        ];
+        $joinText = static fn (array $values) => implode(', ', array_filter($values, fn ($value) => is_string($value) && trim($value) !== ''));
+
+        return $attributes + [
+            'parsed_cv_data' => json_encode($decoded),
+            'cv_experience_years' => round($years, 1),
+            'cv_job_titles' => $joinText((array) ($decoded['job_titles'] ?? [])),
+            'cv_skills_text' => $joinText((array) ($decoded['skills'] ?? [])),
+            'cv_location_text' => $joinText($location),
+            'cv_indexed_at' => now(),
+            'cv_index_failed' => false,
+        ];
     }
 
     public function update(UpdateJobApplication $request, $id)

@@ -40,6 +40,8 @@ class StoreJobApplication extends CoreRequest
             'location_id' => 'nullable|integer',
             'resume' => 'nullable|mimes:jpeg,jpg,png,doc,docx,rtf,xls,xlsx,pdf,txt',
             'skills' => 'nullable|string',
+            'cv_text' => 'nullable|string',
+            'parsed_cv_data' => 'nullable|string',
         ];
 
         if ($job) {
