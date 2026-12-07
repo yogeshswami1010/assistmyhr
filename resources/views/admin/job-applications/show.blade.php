@@ -1915,17 +1915,25 @@ $('body').off('submit.jaGeneralComments', '.ja-general-comment-form').on('submit
     if (!$list.data('loaded') || $list.data('loading') || $list.data('saving')) return;
     if (form.hasAttribute('data-delete-comment') && !window.confirm('Delete this comment for all applicants at this company?')) return;
 
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    form.setAttribute('aria-busy', 'true');
     $list.data('saving', true);
     $.easyAjax({
         type: 'POST',
         url: form.action,
         data: $(form).serialize(),
+        blockUI: false,
         success: function (response) {
             if (response.status !== 'success') return;
             $list.html(response.view);
             if (form.hasAttribute('data-add-comment')) form.reset();
         },
-        complete: function () { $list.data('saving', false); }
+        complete: function () {
+            $list.data('saving', false);
+            button.disabled = false;
+            form.removeAttribute('aria-busy');
+        }
     });
 });
 
