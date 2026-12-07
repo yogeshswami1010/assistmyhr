@@ -105,7 +105,7 @@ $controller->extend(Request::create('/','POST',['seat_count'=>3,'days'=>null,'ex
 check($subscription->fresh()->expires_at->eq(now()->addDays(190)),'Admin renewal form uses selected plan duration when custom fields are blank');
 rejected(fn()=>$controller->extend(Request::create('/','POST',['seat_count'=>3,'days'=>10,'expires_at'=>now()->addDays(20)->toDateString(),'reason'=>'Invalid']),$tenant),'Conflicting renewal dates rejected');
 // Compile the modified Blade templates to catch directive and PHP syntax errors.
-foreach (['platform-plans','plan-form','platform-tenant','platform-requests','subscription-content','pricing','public-plans'] as $view) {
+foreach (['platform-plans','plan-form','platform-tenant','platform-requests','subscription-content','pricing','pricing-catalog','pricing-feature-value'] as $view) {
     $compiled=$app['blade.compiler']->compileString(file_get_contents($root.'/resources/views/saas/'.$view.'.blade.php'));
     try { token_get_all($compiled,TOKEN_PARSE); } catch (\ParseError $e) { throw new \RuntimeException($view.': '.$e->getMessage()); }
     check(true,$view.' compiles');
@@ -141,17 +141,16 @@ foreach ([0,2,4,1.5,100001] as $seats) {
     $clientRequest->merge(['seat_count'=>$seats]);
     rejected(fn()=>$account->requestPlan($clientRequest),'Invalid or below-current-usage seat request rejected');
 }
-Plan::create(['name'=>'Hidden disabled','slug'=>'hidden-disabled','price'=>1,'duration_days'=>30,'public'=>true,'enabled'=>false]);
-Plan::create(['name'=>'Hidden private','slug'=>'hidden-private','price'=>2,'duration_days'=>30,'public'=>false,'enabled'=>true]);
-$pricingView=(new App\Http\Controllers\Saas\SignupController)->pricing();
-$published=$pricingView->getData();
-check($published['plans']->pluck('id')->all()===[$monthly->id,$yearly->id],'Pricing lists every enabled public plan in duration order');
-$markup=view('saas.public-plans',$published)->render();
-check(str_contains($markup,'CAD 75.00') && str_contains($markup,'CAD 820.00') && str_contains($markup,'per user / 365 days'),'Public cards render saved monthly and yearly prices with durations');
-check(!str_contains($markup,'Hidden') && !str_contains($markup,'720') && !str_contains($markup,'20%'),'Hidden plans and fabricated annual discounts excluded');
+$disabled=Plan::create(['name'=>'Hidden disabled','slug'=>'hidden-disabled','price'=>1,'duration_days'=>30,'public'=>true,'enabled'=>false]);
+$private=Plan::create(['name'=>'Hidden private','slug'=>'hidden-private','price'=>2,'duration_days'=>30,'public'=>false,'enabled'=>true]);
+foreach ([$disabled, $private] as $hiddenPlan) {
+    $clientRequest->merge(['plan_id'=>$hiddenPlan->id,'seat_count'=>5]);
+    rejected(fn()=>$account->requestPlan($clientRequest),'Clients cannot request disabled or private billing plans');
+}
+$catalog=view('saas.pricing-catalog')->render();
+check(str_contains($catalog,'Staffing Agencies plans') && str_contains($catalog,'Corporate HR plans'),'Public pricing shows both team types');
+check(str_contains($catalog,'CAD 3,900') && str_contains($catalog,'workspace_category=staffing-agencies'),'Public plans show annual totals and link to team-specific trials');
 $yearly->update(['price'=>850]);
-$updated=(new App\Http\Controllers\Saas\SignupController)->pricing()->getData();
-check(str_contains(view('saas.public-plans',$updated)->render(),'CAD 850.00'),'Admin price edits appear on the next pricing request');
 $app['router']->get('/admin/dashboard',fn()=>null)->name('admin.dashboard');
 $app['router']->post('/account/subscription/request-plan',fn()=>null)->name('saas.request-plan');
 $app['router']->get('/saas/workspace/{slug}',fn()=>null)->name('saas.workspace');
@@ -159,9 +158,10 @@ $app['router']->getRoutes()->refreshNameLookups();
 Auth::guard('platform')->setUser(new class extends PlatformAdmin { public function cans($permission){return true;} });
 $subscription->refresh()->update(['status'=>'trialing','plan_id'=>null,'expires_at'=>now()->addDays(30)]);
 $tenant->unsetRelation('subscription');
-$trialData=['tenant'=>$tenant,'plans'=>$updated['plans'],'usage'=>['users'=>3,'jobs'=>0,'candidates'=>0,'storage_bytes'=>0]];
+$trialData=['tenant'=>$tenant,'plans'=>collect([$monthly->fresh(),$yearly->fresh()]),'usage'=>['users'=>3,'jobs'=>0,'candidates'=>0,'storage_bytes'=>0]];
 $trialMarkup=view('saas.subscription-content',$trialData)->render();
 check(str_contains($trialMarkup,'30-day free trial') && str_contains($trialMarkup,'type="radio" name="plan_id"') && str_contains($trialMarkup,'name="seat_count"'),'Active trial shows paid packages and upgrade request alongside trial status');
+check(str_contains($trialMarkup,'CAD 850.00'),'Admin price edits appear in workspace billing');
 $clientRequest->merge(['plan_id'=>$monthly->id,'seat_count'=>5]);
 $account->requestPlan($clientRequest);
 check($subscription->fresh()->status==='trialing' && $subscription->fresh()->plan_id===null && $subscription->fresh()->userLimit()===3,'Early upgrade request preserves standalone trial and three-user quota until approval');
@@ -170,8 +170,7 @@ $tenant->unsetRelation('subscription');
 $expiredMarkup=view('saas.subscription-content',$trialData)->render();
 check(str_contains($expiredMarkup,'type="radio" name="plan_id"') && str_contains($expiredMarkup,'name="seat_count"') && str_contains($expiredMarkup,'Request renewal'),'Expired trial shows per-user package upgrade request');
 Plan::query()->update(['public'=>false]);
-$empty=(new App\Http\Controllers\Saas\SignupController)->pricing()->getData();
-check(str_contains(view('saas.public-plans',$empty)->render(),'Plans are being updated'),'Pricing handles no published plans gracefully');
+check(str_contains(view('saas.subscription-content',array_replace($trialData,['plans'=>collect()]))->render(),'No public plans are available'),'Workspace billing handles no public plans gracefully');
 
 // Exercise signup without a Google account, a network request, or a tenant user table.
 if (!class_exists(\Laravel\Socialite\Facades\Socialite::class)) {

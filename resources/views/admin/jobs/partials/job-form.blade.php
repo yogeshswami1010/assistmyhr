@@ -116,17 +116,22 @@
                                 </script>
 
                                 <div class="form-group mb-0">
-                                    <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
+                                    <label for="company_location_search" class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
                                         @lang('Company Location')
                                     </label>
+                                    <input type="hidden" id="company_location_selected" name="company_location" value="{{ old('company_location', $job->company_location ?? '') }}">
                                     <input
                                         type="text"
-                                        id="company_location"
-                                        name="company_location"
-                                        placeholder="{{ __('e.g. New York, USA') }}"
+                                        id="company_location_search"
+                                        placeholder="{{ __('Search for a company location') }}"
+                                        aria-describedby="company_location_search_status"
+                                        readonly
                                         class="form-control w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-[13px] text-[#0F1F3D] placeholder:text-gray-300 outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10"
                                         value="{{ old('company_location', $job->company_location ?? '') }}"
                                     >
+                                    <button type="button" id="change_company_location" class="text-sm text-blue-700" hidden>@lang('Change location')</button>
+                                    <button type="button" id="clear_company_location" class="ml-2 text-sm text-slate-600" hidden>@lang('Clear location')</button>
+                                    <div id="company_location_search_status" class="text-xs text-slate-500" role="status"></div>
                                 </div>
                               <div class="form-group mb-0">
                                 <label class="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wide text-slate-500">

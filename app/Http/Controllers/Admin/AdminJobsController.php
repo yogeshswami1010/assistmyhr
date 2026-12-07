@@ -194,8 +194,7 @@ class AdminJobsController extends AdminBaseController
             return Reply::error(__('errors.expiredJobNoToggle'));
         }
 
-        $current = in_array($job->status, ['closed', 'inactive']) ? 'closed' : 'open';
-        $job->setPostingStatus($current === 'open' ? Job::STATUS_CLOSED : Job::STATUS_OPEN);
+        $job->setPostingStatus($job->status === Job::STATUS_OPEN ? Job::STATUS_CLOSED : Job::STATUS_OPEN);
         $job->save();
 
         return Reply::successWithData($this->syncWhatJobs($job, __('messages.updatedSuccessfully')), ['new_status' => $job->status]);
@@ -531,11 +530,7 @@ class AdminJobsController extends AdminBaseController
         }
         $job->start_date = $request->filled('start_date') ? $request->start_date : ($job->publicationDate() ?? now()->toDateString());
         if (!$saveDraft && $request->filled('status')) {
-            $wasDraft = $job->status === Job::STATUS_DRAFT;
             $job->setPostingStatus($request->input('status'));
-            if ($wasDraft && $job->status === Job::STATUS_OPEN) {
-                $job->start_date = now()->toDateString();
-            }
         }
         $job->job_type_id = $request->job_type_id;
         $job->employment_subtype = $request->validated('employment_subtype', $job->employment_subtype);
@@ -1038,7 +1033,7 @@ class AdminJobsController extends AdminBaseController
         }
         $job->start_date = $request->start_date;
 
-        $job->status = Job::STATUS_OPEN;
+        $job->setPostingStatus(Job::STATUS_OPEN);
         $job->save();
 
         return Reply::success($this->syncWhatJobs($job, __('messages.updatedSuccessfully')));

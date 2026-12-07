@@ -38,6 +38,7 @@ class AdminJobClientNoteController extends AdminBaseController
         abort_if(! $this->user->cans('edit_job_applications'), 403);
 
         $note = JobClientNote::findOrFail($id);
+        abort_unless($note->canEdit($this->user), 403, __('Only the author can edit this note within 24 hours of posting.'));
         $note->update(['note_text' => trim($request->note)]);
 
         $notes = JobClientNote::with('user:id,name')
@@ -52,9 +53,9 @@ class AdminJobClientNoteController extends AdminBaseController
 
     public function destroy(Request $request, $id)
     {
-        abort_if(! $this->user->cans('edit_job_applications'), 403);
-
         $note = JobClientNote::findOrFail($id);
+        abort_unless($this->user->hasRole('admin') || ($this->user->cans('edit_job_applications') && $note->canDelete($this->user)),
+            403, __('The 24-hour deletion window has expired or you are not the author.'));
         $jobId = $note->job_id;
         $note->delete();
 

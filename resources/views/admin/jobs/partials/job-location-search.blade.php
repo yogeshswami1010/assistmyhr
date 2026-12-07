@@ -1,9 +1,13 @@
-@if (config('services.google_maps.key'))
     @push('footer-script')
         <script>
             (() => {
-                const fields = ['company_location', 'location_new']
-                    .map(id => document.getElementById(id))
+                const companyLocation = document.getElementById('company_location_selected');
+                const companySearch = document.getElementById('company_location_search');
+                const companyStatus = document.getElementById('company_location_search_status');
+                const companyUnavailableMessage = @json(__('Google Maps search is unavailable.'));
+
+                @if (config('services.google_maps.key'))
+                const fields = [companySearch, document.getElementById('location_new')]
                     .filter(Boolean);
                 const unavailableMessage = @json(__('Google Maps search is unavailable. Enter the location manually.'));
                 const fieldStatuses = [];
@@ -14,9 +18,10 @@
                 const postalCode = document.getElementById('location_postal_code');
 
                 function setupLocationSearch(field, AutocompleteSuggestion, AutocompleteSessionToken) {
+                    const isCompanySearch = field === companySearch;
                     const countryInput = field.id === 'location_new' ? jobCountry : null;
                     const suggestions = document.createElement('datalist');
-                    const status = document.createElement('div');
+                    const status = isCompanySearch ? companyStatus : document.createElement('div');
                     const predictions = new Map();
                     let timer;
                     let revision = 0;
@@ -28,13 +33,47 @@
                     status.className = 'text-xs text-slate-500';
                     status.setAttribute('role', 'status');
                     field.after(suggestions, status);
-                    fieldStatuses.push(status);
+                    let syncCompanySearch;
+                    if (isCompanySearch) {
+                        const change = document.getElementById('change_company_location');
+                        const clear = document.getElementById('clear_company_location');
+                        const changeLabel = change.textContent;
+                        syncCompanySearch = (editing = false) => {
+                            field.readOnly = Boolean(companyLocation.value) && !editing;
+                            change.hidden = !companyLocation.value;
+                            change.textContent = editing ? @json(__('Cancel')) : changeLabel;
+                            clear.hidden = !editing;
+                        };
+                        syncCompanySearch();
+                        field.addEventListener('company-location-restored', () => syncCompanySearch());
+                        change.addEventListener('click', () => {
+                            const editing = field.readOnly;
+                            field.value = editing ? '' : companyLocation.value;
+                            field.dispatchEvent(new Event('input'));
+                            syncCompanySearch(editing);
+                            field.focus();
+                        });
+                        clear.addEventListener('click', () => {
+                            field.value = '';
+                            companyLocation.value = '';
+                            field.dispatchEvent(new Event('input'));
+                            companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
+                            syncCompanySearch();
+                            field.focus();
+                        });
+                        field.form?.addEventListener('submit', event => {
+                            if (document.activeElement === field) event.preventDefault();
+                        });
+                    } else {
+                        fieldStatuses.push(status);
+                    }
 
                     let sessionToken;
 
                     field.addEventListener('input', () => {
                         clearTimeout(timer);
                         const request = ++revision;
+                        if (isCompanySearch) delete companyLocation.dataset.locationLookupPending;
                         if (countryInput) {
                             countryInput.value = '';
                             delete field.dataset.locationLookupPending;
@@ -44,6 +83,10 @@
                         suggestions.replaceChildren();
                         predictions.clear();
                         status.textContent = '';
+
+                        if (isCompanySearch && (!input || input === companyLocation.value)) {
+                            return;
+                        }
 
                         if (selected) {
                             sessionToken = undefined;
@@ -71,7 +114,11 @@
                                     option.value = label;
                                     suggestions.append(option);
                                 }
-                                if (predictions.size) status.textContent = 'Google Maps';
+                                if (isCompanySearch && !predictions.size) {
+                                    status.textContent = @json(__('No Google Maps locations found.'));
+                                } else if (!isCompanySearch && predictions.size) {
+                                    status.textContent = 'Google Maps';
+                                }
                             } catch {
                                 if (request === revision) showError();
                             }
@@ -84,8 +131,8 @@
                         const previousCity = cityInput?.value;
                         const previousState = stateInput?.value;
                         const previousPostal = postalCode?.value;
-                        if (countryInput) {
-                            field.dataset.locationLookupPending = '1';
+                        if (countryInput || isCompanySearch) {
+                            (isCompanySearch ? companyLocation : field).dataset.locationLookupPending = '1';
                             status.textContent = 'Reading location from Google Maps…';
                         }
                         try {
@@ -121,20 +168,30 @@
                             if (place.formattedAddress && place.formattedAddress.length <= field.maxLength) {
                                 field.value = place.formattedAddress;
                             }
+                            if (isCompanySearch) {
+                                companyLocation.value = field.value;
+                                companyLocation.dispatchEvent(new Event('change', { bubbles: true }));
+                                status.textContent = '';
+                                syncCompanySearch();
+                            }
                             field.dispatchEvent(new Event('change', { bubbles: true }));
                         } catch {
                             if (request === revision) showError();
                         } finally {
-                            if (countryInput && request === revision) delete field.dataset.locationLookupPending;
+                            if (request === revision) {
+                                if (countryInput) delete field.dataset.locationLookupPending;
+                                if (isCompanySearch) delete companyLocation.dataset.locationLookupPending;
+                            }
                         }
                     }
 
                     function showError() {
-                        status.textContent = unavailableMessage;
+                        status.textContent = isCompanySearch ? companyUnavailableMessage : unavailableMessage;
                     }
                 }
 
                 function showError() {
+                    if (companyStatus) companyStatus.textContent = companyUnavailableMessage;
                     for (const status of fieldStatuses) {
                         status.textContent = unavailableMessage;
                     }
@@ -165,7 +222,9 @@
                 script.async = true;
                 script.onerror = showError;
                 document.head.append(script);
+                @else
+                if (companyStatus) companyStatus.textContent = companyUnavailableMessage;
+                @endif
             })();
         </script>
     @endpush
-@endif

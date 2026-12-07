@@ -544,10 +544,14 @@ class AdminJobApplicationController extends AdminBaseController
             })
             ->editColumn('full_name', function ($row) {
                 $name = ucwords($row->full_name);
+                $source = $row->job_board_source_label;
+                $sourceHelp = $source ? e(__('Application received from :board.', ['board' => $source])) : '';
+
                 return '<div class="ja-applicant">'
                     . '<span class="ja-applicant-avatar" aria-hidden="true">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>'
                     . '<div><button type="button" class="show-detail ja-applicant-name" data-row-id="' . $row->id . '">' . e($name) . '</button>'
-                    . ($row->job_board_source_label ? '<span class="block text-xs text-slate-600">' . e($row->job_board_source_label) . '</span>' : '')
+                    . ($source ? '<span class="ja-job-board-attribution"><span class="ja-job-board-source">' . e($source) . '</span>'
+                        . '<button type="button" class="ja-job-board-help" aria-label="' . $sourceHelp . '">?</button></span>' : '')
                     . '</div></div>';
             })
             ->editColumn('title', function ($row) {

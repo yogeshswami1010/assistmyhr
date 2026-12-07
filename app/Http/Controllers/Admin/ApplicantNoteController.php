@@ -43,8 +43,7 @@ class ApplicantNoteController extends AdminBaseController
     {
         $note = ApplicantNote::findOrFail($id);
 
-        // Only the note's own author can edit
-        abort_if(auth()->id() !== $note->user_id, 403);
+        abort_unless($note->canEdit($this->user), 403, __('Only the author can edit this note within 24 hours of posting.'));
 
         $previousMentionIds = $this->normaliseMentionIds($note->mentions);
         $note->note_text = $request->note;
@@ -71,9 +70,8 @@ class ApplicantNoteController extends AdminBaseController
 
     public function destroy($id)
     {
-        abort_if(!auth()->user()->hasRole('admin'), 403);
-
         $note = ApplicantNote::findOrFail($id);
+        abort_unless($note->canDelete($this->user), 403, __('The 24-hour deletion window has expired or you are not the author.'));
         $jobApplicationId = $note->job_application_id;
         $note->delete();
 

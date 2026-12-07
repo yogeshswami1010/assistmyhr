@@ -298,7 +298,11 @@ class AdminConsortiumRegistrationController extends AdminBaseController
             'action' => $add ? 'added' : 'removed',
         ]);
 
-        return back()->with('success', $add
+        $response = $request->boolean('return_to_profile')
+            ? redirect()->route('admin.consortium-registrations.show', ['registration' => $registration->id] + $request->query())
+            : back();
+
+        return $response->with('success', $add
             ? 'Candidate added to Temp Staffing.'
             : 'Candidate removed from Temp Staffing.');
     }

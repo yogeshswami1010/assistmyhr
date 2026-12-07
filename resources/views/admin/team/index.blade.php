@@ -436,7 +436,7 @@
                                 <i class="fa fa-eye-slash text-sm"></i>
                             </button>
                         </div>
-                        <p id="team-pw-hint-create" class="team-help">@lang('messages.passwordlength')</p>
+                        @include('admin.team.partials.password-strength', ['passwordInputId' => 'team-modal-password', 'passwordHintId' => 'team-pw-hint-create'])
                         <p id="team-pw-hint-edit" class="team-help hidden">{{ __('modules.teamPage.passwordOptional') }}</p>
                     </div>
 
@@ -589,7 +589,7 @@
             $('#team-save-label').text(@json(__('modules.teamPage.sendInvite')));
             $('#team-modal-name').val('');
             $('#team-modal-email').val('');
-            $('#team-modal-password').val('').prop('required', true);
+            $('#team-modal-password').val('').prop('required', true)[0].dispatchEvent(new Event('input'));
             $('#team-pw-star').removeClass('hidden');
             $('#team-pw-hint-create').removeClass('hidden');
             $('#team-pw-hint-edit').addClass('hidden');

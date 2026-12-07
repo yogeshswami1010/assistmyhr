@@ -50,14 +50,17 @@ body.consortium-profile-fullscreen #consortium-job-application-profile > .ja-two
     <span><i class="fa fa-spinner fa-spin"></i> Loading complete candidate profile...</span>
 </div>
 @if(app(\App\Saas\TenantContext::class)->featureEnabled('temp_staffing'))
-<form id="consortium-temp-staffing-toolbar" method="POST" action="{{ route('admin.consortium-registrations.temp-staffing', $registration) }}" style="display:none">
+<form id="consortium-temp-staffing-form" method="POST" target="_self" action="{{ route('admin.consortium-registrations.temp-staffing', ['registration' => $registration->id] + request()->query()) }}" hidden>
     @csrf
     <input type="hidden" name="add" value="{{ $registration->is_temp_staffing ? 0 : 1 }}">
-    <button type="submit" class="ja-pdf-btn">
-        <i class="fa {{ $registration->is_temp_staffing ? 'fa-times' : 'fa-users' }}"></i>
-        {{ $registration->is_temp_staffing ? 'Remove Temp Staffing' : 'Temp Staffing' }}
-    </button>
+    <input type="hidden" name="return_to_profile" value="1">
 </form>
+<button id="consortium-temp-staffing-button" type="submit" form="consortium-temp-staffing-form" class="ja-pdf-btn"
+        style="display:none;{{ $registration->is_temp_staffing ? 'background:#EFF6FF;color:#2563EB;border-color:#BFDBFE;' : '' }}"
+        @if($registration->is_temp_staffing) title="Remove from Temp Staffing" @endif>
+    <i class="fa fa-users" aria-hidden="true"></i>
+    <span>{{ $registration->is_temp_staffing ? 'In Temp Staffing' : 'Temp Staffing' }}</span>
+</button>
 <div id="consortium-temp-staffing-history" style="display:none">
     <div class="ja-card" data-consortium-temp-history-card>
         <div class="ja-card-title"><i class="fa fa-history"></i> Temp Staffing History</div>
@@ -179,7 +182,7 @@ body.consortium-profile-fullscreen #consortium-job-application-profile > .ja-two
         var $details = $host.find('#ja-tab-details');
         if ($details.length) $details.append($('#consortium-personal-information').html());
         var $toolbar = $host.find('.ja-profile-toolbar .ja-profile-tags').first();
-        if ($toolbar.length) $('#consortium-temp-staffing-toolbar').css('display', 'flex').appendTo($toolbar);
+        if ($toolbar.length) $('#consortium-temp-staffing-button').css('display', 'inline-flex').appendTo($toolbar);
         var appendTempStaffingHistory = function () {
             var $historyPane = $host.find('#ja-tab-history');
             if (!$historyPane.length || $historyPane.find('[data-consortium-temp-history-card]').length) return;
