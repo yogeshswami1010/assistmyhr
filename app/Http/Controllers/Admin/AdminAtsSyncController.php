@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\CandidateClientReviewMessage;
+use App\CandidateEmailMessage;
+use App\Saas\TenantContext;
 use App\User;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +37,7 @@ class AdminAtsSyncController extends Controller
             'server_time' => now()->timestamp,
             'unread_notification_count' => $authUser->unreadNotifications()->count(),
             'unread_internal_message_count' => \App\InternalMessage::where('recipient_id', $authUser->id)->whereNull('read_at')->count(),
+            'unread_mailbox_count' => $this->unreadMailboxCount($authUser),
             'latest_notification_id' => $authUser->notifications()
                 ->where('type', '!=', \App\Notifications\InternalMessageReceived::class)
                 ->reorder('created_at', 'desc')
@@ -49,6 +53,23 @@ class AdminAtsSyncController extends Controller
                 'created_at_timestamp' => $latestInternalNotification->created_at->timestamp,
             ] : null,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    private function unreadMailboxCount(User $user): int
+    {
+        if (!$user->cans('view_job_applications') || !app(TenantContext::class)->featureEnabled('mailbox')) return 0;
+
+        $activeApplication = fn ($query) => $query->whereNull('job_applications.moved_to_trash_at');
+        $client = Schema::hasTable('candidate_client_reviews') && Schema::hasTable('candidate_client_review_messages')
+            ? CandidateClientReviewMessage::where('direction', 'inbound')->whereNull('read_at')
+                ->whereHas('review.application', $activeApplication)->count()
+            : 0;
+        $candidate = $user->cans('edit_job_applications') && Schema::hasTable('candidate_email_messages')
+            ? CandidateEmailMessage::where('direction', 'inbound')->whereNull('read_at')
+                ->whereHas('application', $activeApplication)->count()
+            : 0;
+
+        return $client + $candidate;
     }
     /**
      * Return a small fingerprint of shared ATS data. Browsers compare this value

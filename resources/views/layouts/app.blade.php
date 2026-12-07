@@ -920,6 +920,12 @@
                 .text(internalUnreadCount)
                 .toggleClass('hidden', internalUnreadCount < 1);
 
+            var unreadMailboxCount = Number(response.unread_mailbox_count || 0);
+            $('#mailbox-sidebar-count')
+                .text(unreadMailboxCount)
+                .attr('aria-label', unreadMailboxCount + ' unread replies')
+                .toggleClass('hidden', unreadMailboxCount < 1);
+
             var notice = response.latest_internal_notification;
             if (internalPopupBaselineTime === null) {
                 internalPopupBaselineTime = Number(response.server_time || 0);

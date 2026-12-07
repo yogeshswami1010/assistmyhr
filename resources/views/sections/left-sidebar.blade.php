@@ -45,6 +45,7 @@
                 <a href="{{ route('admin.mailbox.index') }}" class="ra-nav-link {{ request()->routeIs('admin.mailbox.index') ? 'on' : '' }}">
                     <span class="ra-ni" aria-hidden="true"><x-ra-sidebar-icon name="mailbox" /></span>
                     <span class="ra-nl">Mailbox</span>
+                    <span id="mailbox-sidebar-count" class="hidden ml-auto min-w-[20px] rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white"></span>
                 </a>
             @endif
 
