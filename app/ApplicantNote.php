@@ -2,11 +2,13 @@
 
 namespace App;
 
+use App\Support\CandidateNotePermissions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ApplicantNote extends Model
 {
+    use CandidateNotePermissions;
     use SoftDeletes;
 
     protected $fillable = [

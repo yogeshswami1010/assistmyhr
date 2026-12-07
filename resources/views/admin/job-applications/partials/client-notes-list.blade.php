@@ -12,14 +12,24 @@
     </div>
     <p class="cn-note-text ja-note-body">{!! nl2br(e(ucfirst($note->note_text))) !!}</p>
     <div class="cn-note-textarea"></div>
-    @if(auth()->user()->cans('edit_job_applications'))
+    @php
+        $noteUser = auth()->user();
+        $canEditApplications = $noteUser->cans('edit_job_applications');
+        $canEdit = $canEditApplications && $note->canEdit($noteUser);
+        $canDelete = $noteUser->hasRole('admin') || ($canEditApplications && $note->canDelete($noteUser));
+    @endphp
+    @if($canEdit || $canDelete)
     <div class="ja-note-actions">
+        @if($canEdit)
         <button class="edit-client-note ja-note-btn" data-note-id="{{ $note->id }}">
             <i class="fa fa-pencil"></i> Edit
         </button>
+        @endif
+        @if($canDelete)
         <button class="delete-client-note ja-note-btn" data-note-id="{{ $note->id }}" style="color:#EF4444">
             <i class="fa fa-trash"></i> Delete
         </button>
+        @endif
     </div>
     @endif
 </div>

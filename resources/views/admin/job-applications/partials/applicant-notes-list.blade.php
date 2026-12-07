@@ -13,18 +13,20 @@
         {!! preg_replace('/@([a-zA-Z0-9_]+)/', '<span style="color:#2563EB;font-weight:600;background:#EFF6FF;padding:1px 5px;border-radius:4px;">@$1</span>', nl2br(e(ucfirst($note->note_text)))) !!}
     </p>
     <div class="note-textarea"></div>
-    @if($user->hasRole('admin') || auth()->id() === $note->user_id)
+    @php
+        $canEdit = $note->canEdit($user);
+        $canDelete = $note->canDelete($user);
+    @endphp
+    @if($canEdit || $canDelete)
     <div class="ja-note-actions">
 
-        {{-- Edit: only the note's own author --}}
-        @if(auth()->id() === $note->user_id)
+        @if($canEdit)
         <button class="edit-note ja-note-btn" data-note-id="{{ $note->id }}">
             <i class="fa fa-pencil"></i> Edit
         </button>
         @endif
 
-        {{-- Delete: admin only --}}
-        @if($user->hasRole('admin'))
+        @if($canDelete)
         <button class="delete-note ja-note-btn" data-note-id="{{ $note->id }}" style="color:#EF4444;border-color:#fecaca;">
             <i class="fa fa-trash"></i> Delete
         </button>
