@@ -15,7 +15,15 @@
                 <button type="button" id="cc-close-top" onclick="this.closest('dialog').close()" class="cc-icon-button" aria-label="Close message popup" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/></svg></button>
             </header>
             <div class="cc-modal-body">
-                <div class="cc-recipient-card"><i class="fa fa-users" aria-hidden="true"></i><div><p class="cc-eyebrow">RECIPIENTS</p><p id="cc-summary" role="status"></p><details><summary>Review recipient list</summary><ul id="cc-recipients"></ul></details></div></div>
+                @isset($recipientSearchUrl)
+                    <div id="cc-recipient-picker" data-url="{{ $recipientSearchUrl }}">
+                        <label for="cc-recipient-query">To</label>
+                        <input id="cc-recipient-query" type="search" maxlength="191" autocomplete="off" placeholder="Type a candidate name or email" aria-controls="cc-recipient-results" aria-describedby="cc-recipient-status">
+                        <div id="cc-recipient-results" hidden></div>
+                        <small id="cc-recipient-status" role="status"></small>
+                    </div>
+                @endisset
+                <div class="cc-recipient-card" @isset($recipientSearchUrl) hidden @endisset><i class="fa fa-users" aria-hidden="true"></i><div><p class="cc-eyebrow">RECIPIENTS</p><p id="cc-summary" role="status"></p><details><summary>Review recipient list</summary><ul id="cc-recipients"></ul></details></div></div>
                 <div class="cc-compose-grid">
                     <section aria-label="Compose message">
                         <div id="cc-email-fields"><label for="cc-subject">Subject</label><input id="cc-subject" maxlength="191" placeholder="Enter an email subject"></div>
@@ -73,6 +81,10 @@
 #cc-dialog button.cc-icon-button:hover{background:#eef2f7;color:#334155}
 #cc-dialog .cc-modal-body{padding:24px 28px;overflow-y:auto;min-height:0}
 #cc-dialog .cc-recipient-card{display:flex;gap:12px;padding:14px 16px;background:#f8fafc;border:1px solid #e8edf3;border-radius:12px;margin-bottom:24px;color:#64748b}
+#cc-dialog .cc-recipient-card[hidden],#cc-recipient-results[hidden]{display:none}
+#cc-recipient-results{max-height:180px;overflow:auto;border:1px solid #dce4ee;border-radius:8px;margin-top:4px}
+#cc-recipient-results button{display:block;width:100%;border:0;border-radius:0;background:#fff;text-align:left;color:#17243b;overflow-wrap:anywhere}
+#cc-recipient-results button:hover,#cc-recipient-results button:focus-visible{background:#eff6ff}
 #cc-dialog .cc-recipient-card>i{padding-top:4px}
 #cc-dialog .cc-recipient-card>div{min-width:0;flex:1}
 #cc-dialog .cc-eyebrow{font-size:10px;letter-spacing:1px;color:#8390a3;font-weight:700;margin:0 0 4px}

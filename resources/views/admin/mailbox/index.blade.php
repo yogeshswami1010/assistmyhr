@@ -11,9 +11,6 @@
     .mailbox-folder[aria-current] { font-weight:750; }
     .mailbox-folder i { width:15px; text-align:center; }
     .mailbox .mailbox-compose { display:block; flex-shrink:0; margin:0 6px 10px; padding:9px 12px; border:0; border-radius:8px; background:#2457b5; color:#fff; font-size:13px; font-weight:700; }
-    .mailbox-recipient-dialog { width:min(460px, 94vw); max-height:90dvh; margin:auto; padding:20px; border:1px solid #dce4ee; border-radius:12px; background:#fff; color:#17243b; }
-    .mailbox-recipient-dialog::backdrop { background:#17243b80; }
-    .mailbox-recipient-dialog input, .mailbox-recipient-dialog select { width:100%; margin:5px 0 10px; padding:8px; border:1px solid #d9e3f0; border-radius:8px; }
     .mailbox-list, .mailbox-reader { min-width:0; min-height:0; display:flex; flex-direction:column; }
     .mailbox-list { border-right:1px solid #e0e7f0; }
     .mailbox-search { display:flex; gap:7px; padding:14px; border-bottom:1px solid #e0e7f0; }
@@ -122,22 +119,7 @@
     </section>
 </div>
 @if($user->cans('edit_job_applications'))
-    <dialog id="mailbox-recipient-dialog" class="mailbox-recipient-dialog" aria-labelledby="mailbox-recipient-heading">
-        <h2 id="mailbox-recipient-heading" class="mb-3 text-lg font-semibold">Send Mail</h2>
-        <form id="mailbox-recipient-search" action="{{ route('admin.mailbox.recipients') }}">
-            <label for="mailbox-recipient-query">Find a candidate</label>
-            <input id="mailbox-recipient-query" name="q" type="search" minlength="2" maxlength="191" placeholder="Name or email address" required autofocus>
-            <button class="rounded-lg border border-slate-300 px-3 py-2" type="submit">Search</button>
-        </form>
-        <p id="mailbox-recipient-status" class="my-2 text-sm" role="status"></p>
-        <label for="mailbox-recipient">Recipient</label>
-        <select id="mailbox-recipient" disabled><option value="">Choose a candidate</option></select>
-        <div class="flex justify-end gap-2">
-            <form method="dialog"><button class="rounded-lg border border-slate-300 px-3 py-2" type="submit">Cancel</button></form>
-            <button class="rounded-lg bg-blue-700 px-3 py-2 font-semibold text-white disabled:opacity-50" id="mailbox-compose-continue" type="button" disabled>Continue</button>
-        </div>
-    </dialog>
-    @include('admin.partials.candidate-communications', ['showCommunicationToolbar' => false])
+    @include('admin.partials.candidate-communications', ['showCommunicationToolbar' => false, 'recipientSearchUrl' => route('admin.mailbox.recipients')])
 @endif
 @endsection
 
@@ -172,49 +154,7 @@
         const first = mailbox.querySelector('[data-message]');
         if (first) readMessage(first);
 
-        const compose = document.getElementById('mailbox-compose');
-        if (!compose) return;
-
-        const dialog = document.getElementById('mailbox-recipient-dialog');
-        const search = document.getElementById('mailbox-recipient-search');
-        const recipient = document.getElementById('mailbox-recipient');
-        const next = document.getElementById('mailbox-compose-continue');
-        const status = document.getElementById('mailbox-recipient-status');
-        let pending;
-
-        compose.addEventListener('click', () => dialog.showModal());
-        dialog.addEventListener('close', () => pending?.abort());
-        recipient.addEventListener('change', () => { next.disabled = !recipient.value; });
-        search.addEventListener('submit', async event => {
-            event.preventDefault();
-            pending?.abort();
-            const request = new AbortController();
-            pending = request;
-            recipient.replaceChildren(new Option('Choose a candidate', ''));
-            recipient.disabled = next.disabled = true;
-            status.textContent = 'Searching…';
-            try {
-                const url = new URL(search.action);
-                url.searchParams.set('q', new FormData(search).get('q').trim());
-                const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
-                if (!response.ok) throw new Error('Search failed');
-                const { recipients } = await response.json();
-                if (request.signal.aborted) return;
-                for (const candidate of recipients) {
-                    const label = [candidate.full_name, candidate.email, candidate.job_title].filter(Boolean).join(' · ');
-                    recipient.add(new Option(label, candidate.id));
-                }
-                recipient.disabled = !recipients.length;
-                status.textContent = recipients.length ? 'Select a recipient.' : 'No matching candidates with email addresses.';
-            } catch {
-                if (!request.signal.aborted) status.textContent = 'Could not search for candidates. Try again.';
-            }
-        });
-        next.addEventListener('click', () => {
-            if (!recipient.value || typeof window.ccOpen !== 'function') return;
-            dialog.close();
-            window.ccOpen('email', [{ type: 'application', id: Number(recipient.value) }]);
-        });
+        document.getElementById('mailbox-compose')?.addEventListener('click', () => window.ccOpen('email', []));
     })();
 </script>
 @endpush

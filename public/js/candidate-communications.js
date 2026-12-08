@@ -4,6 +4,7 @@
     if (!root) return;
     const el = id => document.getElementById('cc-' + id);
     let channel = 'email', recipients = [], templates = [], sending = false, opening = false;
+    const picker = el('recipient-picker');
     const drafts = {email: '', sms: ''};
     const selection = () => {
         if (typeof window.ccSelection === 'function') return window.ccSelection();
@@ -61,7 +62,8 @@
     window.ccOpen = async (nextChannel, selectedRecipients = null) => {
         if (sending || opening) return;
         const selected = selectedRecipients ?? selection();
-        if (!selected.length || selected.length > 100) return;
+        const chooseRecipient = picker && nextChannel === 'email' && selectedRecipients?.length === 0;
+        if ((!selected.length && !chooseRecipient) || selected.length > 100) return;
         opening = true;
         drafts[channel] = el('message').value;
         channel = nextChannel;
@@ -78,8 +80,19 @@
         el('recipients').replaceChildren();
         feedback('');
         el('send').disabled = true;
+        if (chooseRecipient) {
+            el('recipient-query').value = '';
+            el('recipient-status').textContent = '';
+            el('recipient-results').replaceChildren();
+            el('recipient-results').hidden = true;
+        }
         el('dialog').showModal();
         try {
+            if (chooseRecipient) {
+                el('recipient-query').focus();
+                await loadTemplates();
+                return;
+            }
             const preview = await request(root.dataset.previewUrl, {channel, recipients: selected});
             recipients = preview.recipients.filter(recipient => !recipient.reason);
             preview.recipients.forEach(recipient => {
@@ -93,6 +106,79 @@
         } catch (error) { feedback(error.message); }
         finally { opening = false; }
     };
+
+    if (picker) {
+        const query = el('recipient-query');
+        const results = el('recipient-results');
+        const status = el('recipient-status');
+        let timer;
+        let lookup;
+
+        function clearLookup() {
+            clearTimeout(timer);
+            lookup?.abort();
+            results.replaceChildren();
+            results.hidden = true;
+        }
+
+        query.addEventListener('input', () => {
+            clearLookup();
+            recipients = [];
+            el('send').disabled = true;
+            const term = query.value.trim();
+            status.textContent = '';
+            if (term.length < 2) return;
+
+            timer = setTimeout(async () => {
+                const search = new AbortController();
+                lookup = search;
+                const url = new URL(picker.dataset.url);
+                url.searchParams.set('q', term);
+                status.textContent = 'Searching…';
+                try {
+                    const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: search.signal });
+                    if (!response.ok) throw new Error('Search failed');
+                    const data = await response.json();
+                    if (search.signal.aborted) return;
+                    for (const candidate of data.recipients) {
+                        const option = document.createElement('button');
+                        option.type = 'button';
+                        option.textContent = [candidate.full_name, candidate.email, candidate.job_title].filter(Boolean).join(' · ');
+                        option.addEventListener('click', async () => {
+                            results.hidden = true;
+                            query.value = candidate.email;
+                            query.focus();
+                            status.textContent = 'Checking recipient…';
+                            try {
+                                const preview = await request(root.dataset.previewUrl, { channel: 'email', recipients: [{ type: 'application', id: candidate.id }] });
+                                if (search.signal.aborted || !el('dialog').open) return;
+                                const [recipient] = preview.recipients;
+                                status.textContent = recipient.reason || `Selected ${recipient.name}`;
+                                if (!recipient.reason) {
+                                    recipients = [recipient];
+                                    el('send').disabled = false;
+                                }
+                            } catch (error) {
+                                if (!search.signal.aborted && el('dialog').open) status.textContent = error.message;
+                            }
+                        });
+                        results.append(option);
+                    }
+                    results.hidden = !data.recipients.length;
+                    status.textContent = data.recipients.length ? 'Choose a recipient.' : 'No matching candidates.';
+                } catch {
+                    if (!search.signal.aborted) status.textContent = 'Could not search for candidates. Try again.';
+                }
+            }, 250);
+        });
+        query.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || (event.key === 'ArrowDown' && !results.hidden)) {
+                event.preventDefault();
+                if (!results.hidden) results.querySelector('button')?.focus();
+            }
+        });
+        el('dialog').addEventListener('close', clearLookup);
+    }
     root.querySelectorAll('[data-cc-open]').forEach(button => button.addEventListener('click', () => window.ccOpen(button.dataset.ccOpen)));
     document.addEventListener('change', event => {
         if (event.target.matches('.cc-all')) {
