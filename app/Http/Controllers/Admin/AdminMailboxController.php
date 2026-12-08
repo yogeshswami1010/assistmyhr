@@ -2,11 +2,29 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\JobApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AdminMailboxController extends AdminBaseController
 {
+    public function recipients(Request $request)
+    {
+        abort_unless($this->user->cans('view_job_applications') && $this->user->cans('edit_job_applications'), 403);
+
+        $input = $request->validate(['q' => 'required|string|min:2|max:191']);
+        $term = '%'.trim($input['q']).'%';
+        $recipients = JobApplication::withTrashed()->whereNull('job_applications.moved_to_trash_at')
+            ->leftJoin('jobs', 'jobs.id', '=', 'job_applications.job_id')
+            ->whereNotNull('job_applications.email')->where('job_applications.email', '<>', '')
+            ->where(fn ($query) => $query->where('job_applications.full_name', 'like', $term)
+                ->orWhere('job_applications.email', 'like', $term))
+            ->orderBy('job_applications.full_name')->orderByDesc('job_applications.id')->limit(20)
+            ->toBase()->get(['job_applications.id', 'job_applications.full_name', 'job_applications.email', 'jobs.title as job_title']);
+
+        return response()->json(['recipients' => $recipients])->header('Cache-Control', 'no-store');
+    }
+
     public function index(Request $request)
     {
         abort_unless($this->user->cans('view_job_applications'), 403);
