@@ -1549,7 +1549,7 @@ if ((savedFilters.company || 'all') !== 'all') {
         let mailboxReturnUrl;
         if (params.get('from') === 'mailbox') {
             const url = new URL(@json(tenant_route('admin.mailbox.index', [], false)), window.location.origin);
-            for (const key of ['filter', 'q', 'page']) {
+            for (const key of ['filter', 'q', 'page', 'message']) {
                 const value = params.get(`mailbox_${key}`);
                 if (value) url.searchParams.set(key, value);
             }

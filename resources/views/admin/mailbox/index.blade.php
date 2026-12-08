@@ -95,7 +95,7 @@
         </form>
         <h2 id="mailbox-folder-heading">{{ $folders[$filter][0] }}</h2>
         <div class="mailbox-rows">
-            @forelse($messages as $message)
+            @forelse($messageRows as $message)
                 @php
                     $inbound = $message->direction === 'inbound';
                     $unread = $inbound && !$message->read_at;
@@ -104,7 +104,7 @@
                     $date = $message->message_at ? \Illuminate\Support\Carbon::parse($message->message_at)->timezone($global->timezone) : null;
                     $kind = $message->source === 'client' ? ($inbound ? 'Client reply' : 'Client review') : ($inbound ? 'Candidate reply' : 'Candidate email');
                 @endphp
-                <button class="mailbox-row" type="button" data-message="{{ $key }}" aria-pressed="false" aria-controls="mailbox-reader-content">
+                <button class="mailbox-row" type="button" data-message="{{ $key }}" @if($key === $selectedMessage) data-restore-message @endif aria-pressed="false" aria-controls="mailbox-reader-content">
                     <span class="mailbox-row-top">
                         <span class="mailbox-contact">@if($unread)<span class="mailbox-unread" aria-label="Unread"></span>@endif{{ $message->source === 'client' ? $message->contact : $message->full_name }}</span>
                         @if($date)<time datetime="{{ $date->toIso8601String() }}">{{ $date->format('M j, Y') }}</time>@endif
@@ -120,7 +120,7 @@
                         @if($message->source === 'client' && !$inbound && $message->mail_status !== 'sent')
                             <p>{{ $message->mail_status === 'failed' ? 'Email failed' : 'Email pending' }}</p>
                         @endif
-                        <a class="mailbox-thread" href="{{ tenant_route('admin.job-applications.table', ['open' => $message->job_application_id, 'tab' => $message->source === 'client' ? 'client-reviews' : 'email-conversation', 'from' => 'mailbox', 'mailbox_filter' => $filter, 'mailbox_q' => $search, 'mailbox_page' => $messages->currentPage()]) }}">Open conversation →</a>
+                        <a class="mailbox-thread" href="{{ tenant_route('admin.job-applications.table', ['open' => $message->job_application_id, 'tab' => $message->source === 'client' ? 'client-reviews' : 'email-conversation', 'from' => 'mailbox', 'mailbox_filter' => $filter, 'mailbox_q' => $search, 'mailbox_page' => $messages->currentPage(), 'mailbox_message' => $key]) }}">Open conversation →</a>
                     </header>
                     <p class="mailbox-reader-body">{{ $message->body }}</p>
                 </template>
@@ -191,8 +191,13 @@
             delete mailbox.dataset.reading;
             selected?.focus();
         });
-        const first = mailbox.querySelector('[data-message]');
-        if (first) readMessage(first);
+        const restored = mailbox.querySelector('[data-restore-message]');
+        const initial = restored ?? mailbox.querySelector('[data-message]');
+        if (initial) readMessage(initial);
+        if (restored) {
+            restored.scrollIntoView({ block: 'nearest' });
+            mailbox.dataset.reading = 'true';
+        }
 
         document.getElementById('mailbox-compose')?.addEventListener('click', () => window.ccOpen('email', []));
     })();

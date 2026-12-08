@@ -44,16 +44,23 @@ class AdminMailboxController extends AdminBaseController
             $client->unionAll($candidate);
         }
 
-        $input = $request->validate(['filter' => 'nullable|in:all,inbox,sent,unread,candidate,client', 'q' => 'nullable|string|max:191']);
+        $input = $request->validate([
+            'filter' => 'nullable|in:all,inbox,sent,unread,candidate,client',
+            'q' => 'nullable|string|max:191',
+            'message' => ['nullable', 'string', 'regex:/\A(?:candidate|client)-[1-9][0-9]{0,18}\z/'],
+        ]);
         $filter = $input['filter'] ?? 'all';
         $search = trim($input['q'] ?? '');
         $this->pageTitle = 'Mailbox';
         $this->filter = $filter;
         $this->search = $search;
-        $this->messages = DB::query()->fromSub($client, 'mail')
+        $this->selectedMessage = $input['message'] ?? null;
+        $columns = ['mail.*', 'application.full_name', 'job.title as job_title'];
+        $mail = DB::query()->fromSub($client, 'mail')
             ->join('job_applications as application', 'application.id', '=', 'mail.job_application_id')
             ->leftJoin('jobs as job', 'job.id', '=', 'application.job_id')
-            ->whereNull('application.moved_to_trash_at')
+            ->whereNull('application.moved_to_trash_at');
+        $this->messages = (clone $mail)
             ->when(in_array($filter, ['client', 'candidate'], true), fn ($query) => $query->where('mail.source', $filter))
             ->when(in_array($filter, ['inbox', 'unread', 'sent'], true), fn ($query) => $query->where('mail.direction', $filter === 'sent' ? 'outbound' : 'inbound'))
             ->when($filter === 'unread', fn ($query) => $query->whereNull('mail.read_at'))
@@ -63,7 +70,17 @@ class AdminMailboxController extends AdminBaseController
                     ->orWhere('mail.subject', 'like', $term)->orWhere('mail.contact', 'like', $term));
             })
             ->orderByDesc('mail.message_at')->orderBy('mail.source')->orderByDesc('mail.id')
-            ->simplePaginate(25, ['mail.*', 'application.full_name', 'job.title as job_title'])->withQueryString();
+            ->simplePaginate(25, $columns)->appends($request->except('message'));
+
+        $this->messageRows = $this->messages->getCollection();
+        if ($this->selectedMessage && !$this->messages->getCollection()->contains(
+            fn ($row) => $row->source.'-'.$row->id === $this->selectedMessage
+        )) {
+            // The conversation may have marked the email read or shifted it to another page.
+            [$source, $id] = explode('-', $this->selectedMessage, 2);
+            $returnMessage = $mail->where('mail.source', $source)->where('mail.id', $id)->first($columns);
+            if ($returnMessage) $this->messageRows = collect([$returnMessage])->concat($this->messageRows);
+        }
 
         return response()->view('admin.mailbox.index', $this->data)->header('Cache-Control', 'no-store');
     }
