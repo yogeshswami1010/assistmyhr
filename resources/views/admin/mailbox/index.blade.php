@@ -13,9 +13,13 @@
     .mailbox-folder[aria-current] { font-weight:750; }
     .mailbox-folder i { width:15px; text-align:center; }
     .mailbox .mailbox-compose { display:flex; align-items:center; gap:8px; flex-shrink:0; margin:0 6px 10px; padding:9px 12px; border:0; border-radius:8px; background:#2457b5; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
-    .mailbox .mailbox-folders-toggle { display:grid; place-items:center; width:36px; height:36px; margin:auto auto 0; padding:0; flex-shrink:0; border:1px solid #d9e3f0; border-radius:8px; background:#fff; color:#344969; }
-    .mailbox-folders-toggle::before { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 0 2px 2px; transform:rotate(45deg); }
-    .mailbox-folders-toggle[aria-expanded="false"]::before { transform:rotate(225deg); }
+    .mailbox .mailbox-folders-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; margin:auto 0 0; padding:8px 12px; flex-shrink:0; border:1px solid #344562; border-radius:10px; background:#172842; color:#edf3ff; font-size:13px; white-space:nowrap; }
+    .mailbox .mailbox-folders-toggle:hover { background:#243957; }
+    .mailbox-folders-chevron { display:flex; align-items:center; flex-shrink:0; }
+    .mailbox-folders-chevron::before, .mailbox-folders-chevron::after { content:""; width:8px; height:8px; border:solid currentColor; border-width:0 0 2px 2px; transform:rotate(45deg); }
+    .mailbox-folders-chevron::after { margin-left:-3px; }
+    .mailbox-folders-toggle[aria-expanded="false"] .mailbox-folders-chevron { transform:rotate(180deg); }
+    .mailbox[data-folders-collapsed="true"] .mailbox-folders-toggle { justify-content:center; padding-inline:0; }
     .mailbox[data-folders-collapsed="true"] .mailbox-folder-label { display:none; }
     .mailbox[data-folders-collapsed="true"] .mailbox-folder,
     .mailbox[data-folders-collapsed="true"] .mailbox-compose { justify-content:center; padding-inline:0; min-width:38px; min-height:36px; }
@@ -51,6 +55,8 @@
         .mailbox { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); height:calc(100dvh - 145px); min-height:400px; }
         .mailbox-folders { flex-direction:row; gap:4px; border-right:0; border-bottom:1px solid #e0e7f0; padding:8px; }
         .mailbox .mailbox-folders-toggle, .mailbox .mailbox-compose { margin:0; }
+        .mailbox .mailbox-folders-toggle { width:auto; }
+        .mailbox[data-folders-collapsed="true"] .mailbox-folders-toggle { width:40px; }
         .mailbox-list { border-right:0; }
         .mailbox-reader, .mailbox[data-reading="true"] .mailbox-list { display:none; }
         .mailbox[data-reading="true"] .mailbox-reader { display:flex; }
@@ -75,7 +81,10 @@
                 <i class="fa fa-{{ $icon }}" aria-hidden="true"></i><span class="mailbox-folder-label">{{ $label }}</span>
             </a>
         @endforeach
-        <button type="button" class="mailbox-folders-toggle" id="mailbox-folders-toggle" aria-controls="mailbox-folders" aria-expanded="true" aria-label="Collapse mail folders" title="Collapse mail folders"></button>
+        <button type="button" class="mailbox-folders-toggle" id="mailbox-folders-toggle" aria-controls="mailbox-folders" aria-expanded="true" aria-label="Collapse mail folders" title="Collapse mail folders">
+            <span class="mailbox-folders-chevron" aria-hidden="true"></span>
+            <span class="mailbox-folder-label">Collapse</span>
+        </button>
     </nav>
 
     <section class="mailbox-list" aria-labelledby="mailbox-folder-heading">
