@@ -120,6 +120,8 @@
 #ja-pdf-scroll::-webkit-scrollbar-thumb { background:#111;border-radius:10px;border:2px solid #D1D5DB; }
 .ja-right-panel { display:flex;flex-direction:column;overflow:hidden;background:#F8F7F4; }
 .ja-tabs { display:flex;background:#fff;border-bottom:1px solid #E8E6E1;flex-shrink:0;padding:0 16px;}
+.ja-client-note-tabs { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px; }
+.ja-client-note-tabs [aria-pressed="true"] { background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8; }
 .ja-tab { padding:11px 13px;font-size:12.5px;font-weight:600;color:#8A94A6;cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:5px;transition:color .15s;flex-shrink:0; }
 .ja-tab.active { color:#2563EB;border-bottom-color:#2563EB; }
 .ja-tab:hover:not(.active) { color:#1A1E2E; }
@@ -406,9 +408,6 @@ function jaSaveMarketingLabel(appId) {
                 </div>
                 <div class="ja-tab" data-tab="client-notes">
                     <i class="fa-solid fa-building" aria-hidden="true"></i> Client Notes
-                </div>
-                <div class="ja-tab" data-tab="general-comments">
-                    <i class="fa fa-comments" aria-hidden="true"></i> General Comments
                 </div>
             </div>
 
@@ -1065,41 +1064,47 @@ function jaSaveMarketingLabel(appId) {
 
                 {{-- ── CLIENT NOTES TAB ── --}}
                 <div id="ja-tab-client-notes" class="ja-tab-pane" style="display:none">
-                    <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;gap:8px">
-                        <i class="fa fa-info-circle" style="color:#059669;font-size:13px;flex-shrink:0"></i>
-                        <span style="font-size:11.5px;color:#065F46;line-height:1.5">These notes are shared across <strong>all applicants</strong> for <strong>{{ ucwords($application->job?->title ?? 'this job') }}</strong>.</span>
+                    <div class="ja-client-note-tabs" role="group" aria-label="Client notes views">
+                        <button type="button" class="ja-note-btn" data-client-notes-view="client-notes" aria-controls="ja-job-client-notes" aria-pressed="true">Job Notes</button>
+                        <button type="button" class="ja-note-btn" data-client-notes-view="general-comments" aria-controls="ja-tab-general-comments" aria-pressed="false">General Comments</button>
                     </div>
-                    <div class="ja-add-note" style="margin-bottom:10px">
-                        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#B0B8C4;margin-bottom:8px">
-                            <i class="fa fa-plus-circle" style="color:#059669"></i> Add Client Note
+                    <div id="ja-job-client-notes">
+                        <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;gap:8px">
+                            <i class="fa fa-info-circle" style="color:#059669;font-size:13px;flex-shrink:0"></i>
+                            <span style="font-size:11.5px;color:#065F46;line-height:1.5">These notes are shared across <strong>all applicants</strong> for <strong>{{ ucwords($application->job?->title ?? 'this job') }}</strong>.</span>
                         </div>
-                        <textarea id="client_note_text" rows="4" class="ja-note-textarea" style="width:100%;min-height:90px" placeholder="Add a note visible to all applicants on this job…"></textarea>
-                        <button id="add-client-note" class="ja-save-note-btn" style="background:#059669;margin-top:8px" data-job-id="{{ $application->job_id }}">
-                            <i class="fa fa-plus"></i> Add Client Note
-                        </button>
+                        <div class="ja-add-note" style="margin-bottom:10px">
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#B0B8C4;margin-bottom:8px">
+                                <i class="fa fa-plus-circle" style="color:#059669"></i> Add Client Note
+                            </div>
+                            <textarea id="client_note_text" rows="4" class="ja-note-textarea" style="width:100%;min-height:90px" placeholder="Add a note visible to all applicants on this job…"></textarea>
+                            <button id="add-client-note" class="ja-save-note-btn" style="background:#059669;margin-top:8px" data-job-id="{{ $application->job_id }}">
+                                <i class="fa fa-plus"></i> Add Client Note
+                            </button>
+                        </div>
+                        <div id="client-notes-list" data-url="{{ route('admin.job-applications.profile-tab', [$application->id, 'client-notes']) }}">
+                            <div style="text-align:center;padding:24px 0;color:#B0B8C4;font-size:12.5px">Open the Client Notes tab to load notes.</div>
+                        </div>
                     </div>
-                    <div id="client-notes-list" data-url="{{ route('admin.job-applications.profile-tab', [$application->id, 'client-notes']) }}">
-                        <div style="text-align:center;padding:24px 0;color:#B0B8C4;font-size:12.5px">Open the Client Notes tab to load notes.</div>
-                    </div>
-                </div>
 
-                <div id="ja-tab-general-comments" class="ja-tab-pane" style="display:none">
-                    @if($application->job?->company_id)
-                        <p class="ja-card" style="font-size:12px;color:#065F46;background:#F0FDF4">
-                            These comments are shared across all applicants for jobs at <strong>{{ $application->job->company?->company_name ?? __('this company') }}</strong>.
-                        </p>
-                        @if($user->cans('edit_job_applications'))
-                            <form class="ja-add-note ja-general-comment-form" data-add-comment method="POST" action="{{ route('admin.job-applications.general-comments.store', $application->id) }}" style="margin-bottom:10px">
-                                @csrf
-                                <label for="general-comment-text">Add General Comment</label>
-                                <textarea id="general-comment-text" name="comment" class="ja-note-textarea" rows="4" maxlength="5000" required></textarea>
-                                <button type="submit" class="ja-save-note-btn" style="margin-top:8px" disabled>Add Comment</button>
-                            </form>
+                    <div id="ja-tab-general-comments" hidden>
+                        @if($application->job?->company_id)
+                            <p class="ja-card" style="font-size:12px;color:#065F46;background:#F0FDF4">
+                                These comments are shared across all applicants for jobs at <strong>{{ $application->job->company?->company_name ?? __('this company') }}</strong>.
+                            </p>
+                            @if($user->cans('edit_job_applications'))
+                                <form class="ja-add-note ja-general-comment-form" data-add-comment method="POST" action="{{ route('admin.job-applications.general-comments.store', $application->id) }}" style="margin-bottom:10px">
+                                    @csrf
+                                    <label for="general-comment-text">Add General Comment</label>
+                                    <textarea id="general-comment-text" name="comment" class="ja-note-textarea" rows="4" maxlength="5000" required></textarea>
+                                    <button type="submit" class="ja-save-note-btn" style="margin-top:8px" disabled>Add Comment</button>
+                                </form>
+                            @endif
+                            <div id="general-comments-list" data-url="{{ route('admin.job-applications.general-comments.index', $application->id) }}"></div>
+                        @else
+                            <p class="ja-card">Company comments will appear here once this candidate is assigned to a job with a company.</p>
                         @endif
-                        <div id="general-comments-list" data-url="{{ route('admin.job-applications.general-comments.index', $application->id) }}"></div>
-                    @else
-                        <p class="ja-card">Company comments will appear here once this candidate is assigned to a job with a company.</p>
-                    @endif
+                    </div>
                 </div>
 
                 {{-- ── Q&A TAB ── --}}
@@ -1457,6 +1462,41 @@ window.jaUnloadPdf();
     window.jaLoadApplicantPdf();
 })();
 
+function jaLoadProfileTabContent(target) {
+    const lists = { history: '#ja-tab-history', notes: '#applicant-notes', 'client-notes': '#client-notes-list', 'general-comments': '#general-comments-list' };
+    if (!lists[target]) return;
+
+    const $content = $(lists[target]);
+    const url = $content.data('url');
+    if (!url || $content.data('loading') || $content.data('saving') || (target !== 'general-comments' && $content.data('loaded'))) return;
+
+    $content.data('loading', true).html('<div class="ja-tab-loading"><i class="fa fa-spinner fa-spin"></i> Loading...</div>');
+    $.get(url, function (response) {
+        if (response.status !== 'success') return;
+        $content.html(response.view).data('loaded', true);
+        if (target === 'general-comments') $('#ja-tab-general-comments [data-add-comment] button').prop('disabled', false);
+    }).fail(function (xhr) {
+        if (target === 'general-comments' && xhr.status === 503) {
+            $content.text(xhr.responseJSON?.message || 'General Comments are temporarily unavailable.');
+            $('#ja-tab-general-comments [data-add-comment] button').prop('disabled', true);
+            return;
+        }
+        $content.text('Could not load this tab. Open it again to retry.');
+    }).always(function () { $content.data('loading', false); });
+}
+
+document.querySelectorAll('#ja-tab-client-notes [data-client-notes-view]').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const group = button.closest('.ja-client-note-tabs');
+        group.querySelectorAll('[data-client-notes-view]').forEach(function (option) {
+            const selected = option === button;
+            option.setAttribute('aria-pressed', String(selected));
+            document.getElementById(option.getAttribute('aria-controls')).hidden = !selected;
+        });
+        jaLoadProfileTabContent(button.dataset.clientNotesView);
+    });
+});
+
 document.querySelectorAll('.ja-tab').forEach(function(tab) {
     tab.addEventListener('click', function() {
         var target = this.dataset.tab;
@@ -1470,28 +1510,8 @@ document.querySelectorAll('.ja-tab').forEach(function(tab) {
         if (target === 'email-conversation') {
             jaLoadCandidateEmailConversation({{ $application->id }});
         }
-        const tabLists = { history: '#ja-tab-history', notes: '#applicant-notes', 'client-notes': '#client-notes-list', 'general-comments': '#general-comments-list' };
-        if (tabLists[target]) {
-            var selector = tabLists[target];
-            var $tabContent = $(selector);
-            var tabUrl = $tabContent.data('url');
-            if (tabUrl && (target === 'general-comments' || !$tabContent.data('loaded')) && !$tabContent.data('loading') && !$tabContent.data('saving')) {
-                $tabContent.data('loading', true).html('<div class="ja-tab-loading"><i class="fa fa-spinner fa-spin"></i> Loading...</div>');
-                $.get(tabUrl, function(response) {
-                    if (response.status === 'success') {
-                        $tabContent.html(response.view).data('loaded', true);
-                        if (target === 'general-comments') $('#ja-tab-general-comments [data-add-comment] button').prop('disabled', false);
-                    }
-                }).fail(function(xhr) {
-                    if (target === 'general-comments' && xhr.status === 503) {
-                        $tabContent.text(xhr.responseJSON?.message || 'General Comments are temporarily unavailable.');
-                        $('#ja-tab-general-comments [data-add-comment] button').prop('disabled', true);
-                        return;
-                    }
-                    $tabContent.text('Could not load this tab. Open it again to retry.');
-                }).always(function() { $tabContent.data('loading', false); });
-            }
-        }
+        const selectedNotesView = target === 'client-notes' ? pane?.querySelector('[data-client-notes-view][aria-pressed="true"]') : null;
+        jaLoadProfileTabContent(selectedNotesView?.dataset.clientNotesView ?? target);
     });
 });
 

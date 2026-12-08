@@ -17,7 +17,9 @@
 
     function targetFor(tab) {
         if (tab === 'notes') return document.getElementById('applicant-notes');
-        if (tab === 'client-notes') return document.getElementById('client-notes-list');
+        if (tab === 'client-notes') {
+            return document.querySelector('#ja-job-client-notes:not([hidden]) #client-notes-list');
+        }
         if (tab === 'sms') {
             return document.getElementById('ja-sms-history-' + appId)
                 || document.getElementById('ja-shared-sms-history-' + appId);
