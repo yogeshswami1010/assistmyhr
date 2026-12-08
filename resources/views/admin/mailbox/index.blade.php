@@ -3,7 +3,8 @@
 
 @push('head-script')
 <style>
-    .mailbox { display:grid; grid-template-columns:165px minmax(245px, 340px) minmax(0, 1fr); min-height:560px; height:calc(100dvh - 170px); overflow:hidden; border:1px solid #dce4ee; border-radius:16px; background:#fff; color:#17243b; }
+    .mailbox { display:grid; grid-template-columns:var(--mailbox-folders-width,165px) minmax(245px, 340px) minmax(0, 1fr); min-height:560px; height:calc(100dvh - 170px); overflow:hidden; border:1px solid #dce4ee; border-radius:16px; background:#fff; color:#17243b; }
+    .mailbox[data-folders-collapsed="true"] { --mailbox-folders-width:60px; }
     .mailbox button { font:inherit; cursor:pointer; }
     .mailbox a:focus-visible, .mailbox button:focus-visible, .mailbox input:focus-visible { outline:2px solid #2864d7; outline-offset:-2px; }
     .mailbox-folders { background:#f4f7fc; border-right:1px solid #e0e7f0; padding:14px 10px; overflow:auto; }
@@ -11,7 +12,14 @@
     .mailbox-folder:hover, .mailbox-folder[aria-current] { background:#e4edff; color:#1b4da6; }
     .mailbox-folder[aria-current] { font-weight:750; }
     .mailbox-folder i { width:15px; text-align:center; }
-    .mailbox .mailbox-compose { display:block; flex-shrink:0; margin:0 6px 10px; padding:9px 12px; border:0; border-radius:8px; background:#2457b5; color:#fff; font-size:13px; font-weight:700; }
+    .mailbox .mailbox-compose { display:flex; align-items:center; gap:8px; flex-shrink:0; margin:0 6px 10px; padding:9px 12px; border:0; border-radius:8px; background:#2457b5; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
+    .mailbox .mailbox-folders-toggle { display:grid; place-items:center; width:36px; height:36px; margin:0 0 8px auto; padding:0; flex-shrink:0; border:1px solid #d9e3f0; border-radius:8px; background:#fff; color:#344969; }
+    .mailbox-folders-toggle::before { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 0 2px 2px; transform:rotate(45deg); }
+    .mailbox-folders-toggle[aria-expanded="false"]::before { transform:rotate(225deg); }
+    .mailbox[data-folders-collapsed="true"] .mailbox-folder-label { display:none; }
+    .mailbox[data-folders-collapsed="true"] .mailbox-folder,
+    .mailbox[data-folders-collapsed="true"] .mailbox-compose { justify-content:center; padding-inline:0; min-width:38px; min-height:36px; }
+    .mailbox[data-folders-collapsed="true"] .mailbox-compose { margin-inline:0; }
     .mailbox-list, .mailbox-reader { min-width:0; min-height:0; display:flex; flex-direction:column; }
     .mailbox-list { border-right:1px solid #e0e7f0; }
     .mailbox-search { display:flex; gap:7px; padding:14px; border-bottom:1px solid #e0e7f0; }
@@ -42,6 +50,8 @@
     @media(max-width:1050px) {
         .mailbox { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); height:calc(100dvh - 145px); min-height:400px; }
         .mailbox-folders { display:flex; gap:4px; border-right:0; border-bottom:1px solid #e0e7f0; padding:8px; }
+        .mailbox .mailbox-folders-toggle, .mailbox .mailbox-compose { margin:0; }
+        .mailbox-folder { flex-shrink:0; }
         .mailbox-list { border-right:0; }
         .mailbox-reader, .mailbox[data-reading="true"] .mailbox-list { display:none; }
         .mailbox[data-reading="true"] .mailbox-reader { display:flex; }
@@ -56,14 +66,15 @@
         'unread' => ['Unread', 'circle'], 'candidate' => ['Candidates', 'user'], 'client' => ['Clients', 'building']];
 @endphp
 <div class="mailbox" id="ats-mailbox">
-    <nav class="mailbox-folders" aria-label="Mail folders">
+    <nav class="mailbox-folders" id="mailbox-folders" aria-label="Mail folders">
+        <button type="button" class="mailbox-folders-toggle" id="mailbox-folders-toggle" aria-controls="mailbox-folders" aria-expanded="true" aria-label="Collapse mail folders" title="Collapse mail folders"></button>
         @if($user->cans('edit_job_applications'))
-            <button type="button" class="mailbox-compose" id="mailbox-compose" aria-haspopup="dialog">Send Mail</button>
+            <button type="button" class="mailbox-compose" id="mailbox-compose" aria-haspopup="dialog" aria-label="Send Mail" title="Send Mail"><i class="fa fa-pencil" aria-hidden="true"></i><span class="mailbox-folder-label">Send Mail</span></button>
         @endif
         @foreach($folders as $value => [$label, $icon])
             @continue($value === 'candidate' && !$user->cans('edit_job_applications'))
-            <a class="mailbox-folder" href="{{ route('admin.mailbox.index', ['filter' => $value]) }}" @if($filter === $value) aria-current="page" @endif>
-                <i class="fa fa-{{ $icon }}" aria-hidden="true"></i>{{ $label }}
+            <a class="mailbox-folder" href="{{ route('admin.mailbox.index', ['filter' => $value]) }}" aria-label="{{ $label }}" title="{{ $label }}" @if($filter === $value) aria-current="page" @endif>
+                <i class="fa fa-{{ $icon }}" aria-hidden="true"></i><span class="mailbox-folder-label">{{ $label }}</span>
             </a>
         @endforeach
     </nav>
@@ -128,6 +139,26 @@
 <script>
     (() => {
         const mailbox = document.getElementById('ats-mailbox');
+        const foldersToggle = document.getElementById('mailbox-folders-toggle');
+        const folderPreference = 'ats-mailbox-folders-collapsed';
+        function setFolderCollapse(collapsed) {
+            mailbox.dataset.foldersCollapsed = String(collapsed);
+            foldersToggle.setAttribute('aria-expanded', String(!collapsed));
+            const label = collapsed ? 'Expand mail folders' : 'Collapse mail folders';
+            foldersToggle.setAttribute('aria-label', label);
+            foldersToggle.title = label;
+        }
+        try {
+            setFolderCollapse(localStorage.getItem(folderPreference) === 'true');
+        } catch {
+            setFolderCollapse(false);
+        }
+        foldersToggle.addEventListener('click', () => {
+            const collapsed = mailbox.dataset.foldersCollapsed !== 'true';
+            setFolderCollapse(collapsed);
+            try { localStorage.setItem(folderPreference, String(collapsed)); } catch { /* Storage can be unavailable. */ }
+        });
+
         const reader = document.getElementById('mailbox-reader-content');
         let selected;
 
