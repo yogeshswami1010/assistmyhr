@@ -120,8 +120,33 @@
 #ja-pdf-scroll::-webkit-scrollbar-thumb { background:#111;border-radius:10px;border:2px solid #D1D5DB; }
 .ja-right-panel { display:flex;flex-direction:column;overflow:hidden;background:#F8F7F4; }
 .ja-tabs { display:flex;background:#fff;border-bottom:1px solid #E8E6E1;flex-shrink:0;padding:0 16px;}
-.ja-client-note-tabs { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px; }
-.ja-client-note-tabs [aria-pressed="true"] { background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8; }
+.ja-client-note-tabs {
+    display:inline-flex;
+    flex-wrap:wrap;
+    gap:4px;
+    max-width:100%;
+    margin-bottom:14px;
+    padding:4px;
+    border:1px solid #D5DEEA;
+    border-radius:12px;
+    background:#F8FAFD;
+}
+.ja-client-note-tab {
+    min-height:40px;
+    padding:8px 14px;
+    border:0;
+    border-radius:8px;
+    background:transparent;
+    color:#334764;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:700;
+    line-height:1.25;
+    cursor:pointer;
+}
+.ja-client-note-tab:hover { background:#E8EFFB;color:#173C77; }
+.ja-client-note-tab[aria-pressed="true"] { background:#1D4ED8;color:#FFF; }
+.ja-client-note-tab:focus-visible { outline:2px solid #1E3A8A;outline-offset:2px; }
 .ja-tab { padding:11px 13px;font-size:12.5px;font-weight:600;color:#8A94A6;cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:5px;transition:color .15s;flex-shrink:0; }
 .ja-tab.active { color:#2563EB;border-bottom-color:#2563EB; }
 .ja-tab:hover:not(.active) { color:#1A1E2E; }
@@ -1065,8 +1090,8 @@ function jaSaveMarketingLabel(appId) {
                 {{-- ── CLIENT NOTES TAB ── --}}
                 <div id="ja-tab-client-notes" class="ja-tab-pane" style="display:none">
                     <div class="ja-client-note-tabs" role="group" aria-label="Client notes views">
-                        <button type="button" class="ja-note-btn" data-client-notes-view="client-notes" aria-controls="ja-job-client-notes" aria-pressed="true">Job Notes</button>
-                        <button type="button" class="ja-note-btn" data-client-notes-view="general-comments" aria-controls="ja-tab-general-comments" aria-pressed="false">General Comments</button>
+                        <button type="button" class="ja-client-note-tab" data-client-notes-view="client-notes" aria-controls="ja-job-client-notes" aria-pressed="true">Job Notes</button>
+                        <button type="button" class="ja-client-note-tab" data-client-notes-view="general-comments" aria-controls="ja-tab-general-comments" aria-pressed="false">General Comments</button>
                     </div>
                     <div id="ja-job-client-notes">
                         <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;gap:8px">
