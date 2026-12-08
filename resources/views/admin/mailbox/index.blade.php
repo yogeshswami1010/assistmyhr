@@ -61,7 +61,7 @@
         @endif
         @foreach($folders as $value => [$label, $icon])
             @continue($value === 'candidate' && !$user->cans('edit_job_applications'))
-            <a class="mailbox-folder" href="{{ route('admin.mailbox.index', array_filter(['filter' => $value, 'q' => $search], fn ($value) => $value !== '')) }}" @if($filter === $value) aria-current="page" @endif>
+            <a class="mailbox-folder" href="{{ route('admin.mailbox.index', ['filter' => $value]) }}" @if($filter === $value) aria-current="page" @endif>
                 <i class="fa fa-{{ $icon }}" aria-hidden="true"></i>{{ $label }}
             </a>
         @endforeach
