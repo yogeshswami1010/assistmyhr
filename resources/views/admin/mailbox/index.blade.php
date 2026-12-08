@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('hide-ra-page-header', true)
 
 @push('head-script')
 <style>
