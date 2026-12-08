@@ -927,7 +927,7 @@
 
     function jaTableSyncFilterBadge() {
         var n = 0;
-        if (($('#status').val()    || 'all') !== 'all') n++;
+        if (jaStatusNameFilter || ($('#status').val() || 'all') !== 'all') n++;
         if (($('#company').val()   || 'all') !== 'all') n++;
         if (($('#jobs').val()      || 'all') !== 'all') n++;
         if (($('#location').val()  || 'all') !== 'all') n++;
@@ -1246,16 +1246,17 @@ const savedFilters = jaReadSavedFilters();
 const statusFromUrl = params.get('status');
 const jobFromUrl = params.get('jobs');
 
-// Direct links from ATS Overview must override stale saved location/company
-// filters so the selected job and only that job are loaded.
-if (jobFromUrl) {
+// Explicit dashboard and ATS Overview links start with their own filters.
+if (jobFromUrl || jaStatusNameFilter) {
     savedFilters.company = 'all';
     savedFilters.location = 'all';
-    savedFilters.jobs = jobFromUrl;
+    savedFilters.jobs = jobFromUrl || 'all';
     savedFilters.knockout = false;
     savedFilters.status = statusFromUrl || 'all';
 }
-const restoredStatus = statusFromUrl || savedFilters.status || 'all';
+const matchingStage = jaStatusNameFilter && Array.from(document.querySelectorAll('#status option'))
+    .find(option => option.textContent.trim().toLowerCase() === jaStatusNameFilter.trim().toLowerCase());
+const restoredStatus = statusFromUrl || matchingStage?.value || savedFilters.status || 'all';
 
 function jaRestoreSelect(selector, value) {
     var wanted = value == null ? 'all' : String(value);

@@ -152,7 +152,7 @@
                 @endif
 
                 @if($user->cans('view_job_applications'))
-                    <a href="{{ route('admin.job-applications.table') }}" class="rd-sc rd-c-white rd-c-violet rd-a rd-a4">
+                    <a href="{{ route('admin.job-applications.table', ['status_name' => 'applied']) }}" class="rd-sc rd-c-white rd-c-violet rd-a rd-a4">
                 @else
                     <div class="rd-sc rd-sc-static rd-c-white rd-c-violet rd-a rd-a4">
                 @endif
