@@ -7,13 +7,13 @@
     .mailbox[data-folders-collapsed="true"] { --mailbox-folders-width:60px; }
     .mailbox button { font:inherit; cursor:pointer; }
     .mailbox a:focus-visible, .mailbox button:focus-visible, .mailbox input:focus-visible { outline:2px solid #2864d7; outline-offset:-2px; }
-    .mailbox-folders { background:#f4f7fc; border-right:1px solid #e0e7f0; padding:14px 10px; overflow:auto; }
-    .mailbox-folder { display:flex; align-items:center; gap:9px; padding:9px 11px; border-radius:8px; color:#344969; font-size:13px; white-space:nowrap; }
+    .mailbox-folders { display:flex; flex-direction:column; background:#f4f7fc; border-right:1px solid #e0e7f0; padding:14px 10px; overflow:auto; }
+    .mailbox-folder { display:flex; flex-shrink:0; align-items:center; gap:9px; padding:9px 11px; border-radius:8px; color:#344969; font-size:13px; white-space:nowrap; }
     .mailbox-folder:hover, .mailbox-folder[aria-current] { background:#e4edff; color:#1b4da6; }
     .mailbox-folder[aria-current] { font-weight:750; }
     .mailbox-folder i { width:15px; text-align:center; }
     .mailbox .mailbox-compose { display:flex; align-items:center; gap:8px; flex-shrink:0; margin:0 6px 10px; padding:9px 12px; border:0; border-radius:8px; background:#2457b5; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
-    .mailbox .mailbox-folders-toggle { display:grid; place-items:center; width:36px; height:36px; margin:0 0 8px auto; padding:0; flex-shrink:0; border:1px solid #d9e3f0; border-radius:8px; background:#fff; color:#344969; }
+    .mailbox .mailbox-folders-toggle { display:grid; place-items:center; width:36px; height:36px; margin:auto auto 0; padding:0; flex-shrink:0; border:1px solid #d9e3f0; border-radius:8px; background:#fff; color:#344969; }
     .mailbox-folders-toggle::before { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 0 2px 2px; transform:rotate(45deg); }
     .mailbox-folders-toggle[aria-expanded="false"]::before { transform:rotate(225deg); }
     .mailbox[data-folders-collapsed="true"] .mailbox-folder-label { display:none; }
@@ -49,9 +49,8 @@
     .mailbox-back { display:none; border:0; background:#f4f7fc; padding:10px 14px; text-align:left; color:#1b4da6; }
     @media(max-width:1050px) {
         .mailbox { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); height:calc(100dvh - 145px); min-height:400px; }
-        .mailbox-folders { display:flex; gap:4px; border-right:0; border-bottom:1px solid #e0e7f0; padding:8px; }
+        .mailbox-folders { flex-direction:row; gap:4px; border-right:0; border-bottom:1px solid #e0e7f0; padding:8px; }
         .mailbox .mailbox-folders-toggle, .mailbox .mailbox-compose { margin:0; }
-        .mailbox-folder { flex-shrink:0; }
         .mailbox-list { border-right:0; }
         .mailbox-reader, .mailbox[data-reading="true"] .mailbox-list { display:none; }
         .mailbox[data-reading="true"] .mailbox-reader { display:flex; }
@@ -67,7 +66,6 @@
 @endphp
 <div class="mailbox" id="ats-mailbox">
     <nav class="mailbox-folders" id="mailbox-folders" aria-label="Mail folders">
-        <button type="button" class="mailbox-folders-toggle" id="mailbox-folders-toggle" aria-controls="mailbox-folders" aria-expanded="true" aria-label="Collapse mail folders" title="Collapse mail folders"></button>
         @if($user->cans('edit_job_applications'))
             <button type="button" class="mailbox-compose" id="mailbox-compose" aria-haspopup="dialog" aria-label="Send Mail" title="Send Mail"><i class="fa fa-pencil" aria-hidden="true"></i><span class="mailbox-folder-label">Send Mail</span></button>
         @endif
@@ -77,6 +75,7 @@
                 <i class="fa fa-{{ $icon }}" aria-hidden="true"></i><span class="mailbox-folder-label">{{ $label }}</span>
             </a>
         @endforeach
+        <button type="button" class="mailbox-folders-toggle" id="mailbox-folders-toggle" aria-controls="mailbox-folders" aria-expanded="true" aria-label="Collapse mail folders" title="Collapse mail folders"></button>
     </nav>
 
     <section class="mailbox-list" aria-labelledby="mailbox-folder-heading">
