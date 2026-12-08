@@ -24,7 +24,7 @@ class ClientReviewEmailReply
             $sent = CandidateClientReviewMessage::query()->where('submission_id', strtolower($match[1]))
                 ->where('direction', 'outbound')->where('mail_status', 'sent')
                 ->whereHas('review', fn ($query) => $query->whereRaw('LOWER(client_email) = ?', [$sender]))
-                ->with('review:id,job_application_id')->first();
+                ->with('review:id,job_application_id,client_email')->first();
             if (!$sent) continue;
 
             $replyId = Uuid::uuid5(Uuid::NAMESPACE_URL, 'ats-client-review:'.$sent->candidate_client_review_id.':'.$reply['message_id'])->toString();
@@ -33,9 +33,15 @@ class ClientReviewEmailReply
                 'direction' => 'inbound',
                 'body_text' => trim($body()),
                 'mail_status' => 'received',
-                'notification_skipped_at' => now(),
                 'created_at' => $reply['received_at'],
             ]);
+            if ($message->wasRecentlyCreated) {
+                try {
+                    app(CandidateClientReviewService::class)->notify($sent->review, $message);
+                } catch (\Throwable $error) {
+                    report($error);
+                }
+            }
 
             return ['application_id' => $sent->review->job_application_id, 'status' => $message->wasRecentlyCreated ? 'imported' : 'unchanged', 'id' => $message->id];
         }

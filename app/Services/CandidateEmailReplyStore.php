@@ -53,6 +53,7 @@ class CandidateEmailReplyStore
             if ($existing->isDirty()) { $existing->save(); $status = 'repaired'; }
         } else {
             CandidateEmailMessage::create($data);
+            app(TeamConversationAlert::class)->dispatch($applicationId, 'email-conversation', 'New candidate email in the ATS', $from);
             $status = 'imported';
         }
         return ['application_id' => $applicationId, 'status' => $status];

@@ -5,6 +5,7 @@ use App\JobApplication;
 use App\Services\CandidateEmailThread;
 use App\Services\CandidateEmailContent;
 use App\Services\ClientReviewEmailReply;
+use App\Services\TeamConversationAlert;
 use Illuminate\Http\Request;
 
 class CandidateEmailWebhookController extends Controller
@@ -31,6 +32,7 @@ class CandidateEmailWebhookController extends Controller
         $existing = $messageId ? CandidateEmailMessage::where('direction', 'inbound')->whereIn('message_id', [$messageId, '<'.$messageId.'>'])->first() : null;
         if ($existing) return response()->json(['accepted' => true, 'id' => $existing->id]);
         $message = CandidateEmailMessage::create(['job_application_id' => $applicationId, 'direction' => 'inbound', 'from_address' => $data['from'], 'to_address' => $data['to'], 'subject' => $data['subject'] ?? '', 'body' => $data['text'] ?? CandidateEmailContent::plain($data['html'] ?? ''), 'message_id' => $messageId, 'in_reply_to' => CandidateEmailThread::ids($data['in_reply_to'] ?? '')[0] ?? null, 'received_at' => now()]);
+        app(TeamConversationAlert::class)->dispatch($applicationId, 'email-conversation', 'New candidate email in the ATS', $data['from']);
         return response()->json(['accepted' => true, 'id' => $message->id]);
     }
 }

@@ -95,8 +95,9 @@ class TelnyxWebhookController extends Controller
         ]);
         if (!$inboundMessage->wasRecentlyCreated) return response('OK');
 
-        // A reply belongs to the team member who most recently sent an SMS
-        // to this applicant. Do not notify every ATS team member.
+        app(\App\Services\TeamConversationAlert::class)->dispatch($application->id, 'sms', 'New candidate SMS in the ATS');
+
+        // Keep the in-app notification for the team member who last sent an SMS.
         $replyOwner = $lastOutboundMessage?->user;
         if ($replyOwner) {
             $inboundMessage->loadMissing('application.job');
@@ -112,9 +113,9 @@ class TelnyxWebhookController extends Controller
                         $context = app(TenantContext::class);
                         $context->activate($tenant);
                     }
-                    $replyOwner->notify(new ApplicantSmsReply($inboundMessage));
+                    $replyOwner->notifyNow(new ApplicantSmsReply($inboundMessage), ['database']);
                 } catch (\Throwable $e) {
-                    Log::error('Applicant SMS reply email failed.', [
+                    Log::error('Applicant SMS in-app notification failed.', [
                         'sms_message_id' => $inboundMessage->id,
                         'user_id' => $replyOwner->id,
                         'error' => $e->getMessage(),

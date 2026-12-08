@@ -68,22 +68,8 @@ class CandidateClientReviewService
                 throw new \LogicException('Only client feedback from this review can notify the ATS team.');
             }
             if ($locked->notification_sent_at || $locked->notification_skipped_at) return;
-            $clientAddress = strtolower(trim($review->client_email));
-            $recipient = trim((string) data_get(config('mail.ai_search_smtp'), 'from.address'));
-            if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || strtolower($recipient) === $clientAddress) {
-                // Feedback remains in ATS. Never send it back to the submitting client
-                // or fall back to a team member's personal mailbox.
-                $locked->update(['notification_skipped_at' => now()]);
-                return;
-            }
-            $html = view('email.client-review-reply', [
-                'review' => $review, 'message' => $locked,
-                'atsUrl' => tenant_route('admin.job-applications.table', ['review_candidate' => $review->job_application_id]),
-            ])->render();
-            $this->mailer()->html($html, function ($mail) use ($review, $recipient) {
-                $mail->to($recipient)->replyTo($review->client_email)->subject('Client review: '.$review->candidate_name);
-            });
-            $locked->update(['notification_sent_at' => now()]);
+            $sent = app(TeamConversationAlert::class)->send($review->job_application_id, 'client-reviews', 'New client review reply in the ATS', $review->client_email);
+            $locked->update([$sent ? 'notification_sent_at' : 'notification_skipped_at' => now()]);
         });
     }
 }
