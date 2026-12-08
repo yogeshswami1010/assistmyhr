@@ -810,7 +810,7 @@
     }
 
     $('#myTable')
-        .on('mouseenter focusin click', '.ja-job-board-help', function () {
+        .on('mouseenter focusin click', '.ja-job-board-source', function () {
             jobBoardTooltip.textContent = this.getAttribute('aria-label');
             jobBoardTooltip.hidden = false;
 
@@ -821,8 +821,8 @@
             jobBoardTooltip.style.left = `${left}px`;
             jobBoardTooltip.style.top = `${top}px`;
         })
-        .on('mouseleave focusout', '.ja-job-board-help', hideJobBoardTooltip)
-        .on('keydown', '.ja-job-board-help', function (event) {
+        .on('mouseleave focusout', '.ja-job-board-source', hideJobBoardTooltip)
+        .on('keydown', '.ja-job-board-source', function (event) {
             if (event.key === 'Escape') hideJobBoardTooltip();
         });
     window.addEventListener('scroll', hideJobBoardTooltip, true);

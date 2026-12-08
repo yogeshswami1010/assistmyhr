@@ -550,8 +550,7 @@ class AdminJobApplicationController extends AdminBaseController
                 return '<div class="ja-applicant">'
                     . '<span class="ja-applicant-avatar" aria-hidden="true">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>'
                     . '<div><button type="button" class="show-detail ja-applicant-name" data-row-id="' . $row->id . '">' . e($name) . '</button>'
-                    . ($source ? '<span class="ja-job-board-attribution"><span class="ja-job-board-source">' . e($source) . '</span>'
-                        . '<button type="button" class="ja-job-board-help" aria-label="' . $sourceHelp . '">?</button></span>' : '')
+                    . ($source ? '<button type="button" class="ja-job-board-source" aria-label="' . $sourceHelp . '">' . e($source) . '</button>' : '')
                     . '</div></div>';
             })
             ->editColumn('title', function ($row) {

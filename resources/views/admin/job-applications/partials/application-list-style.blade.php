@@ -95,11 +95,12 @@
     }
     .ja-applicant-name { padding: 0; border: 0; background: none; color: inherit; text-align: start; font-weight: 750; }
     .ja-applicant-name:hover { color: var(--ja-blue); }
-    .ja-job-board-attribution { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
     .ja-job-board-source {
         display: block;
         width: fit-content;
         max-width: 100%;
+        margin-top: 2px;
+        border: 0;
         padding: 2px 8px;
         border-radius: 999px;
         background: #e0edff;
@@ -108,23 +109,10 @@
         font-weight: 700;
         line-height: 1.4;
         overflow-wrap: anywhere;
-    }
-    .ja-job-board-help {
-        display: inline-grid;
-        flex: 0 0 16px;
-        height: 16px;
-        place-items: center;
-        padding: 0;
-        border: 1px solid #94a3b8;
-        border-radius: 50%;
-        background: #fff;
-        color: #334155;
-        font-size: 11px;
-        font-weight: 700;
-        line-height: 1;
+        text-align: start;
         cursor: help;
     }
-    .ja-job-board-help:focus-visible { outline: 2px solid var(--ja-blue); outline-offset: 2px; }
+    .ja-job-board-source:focus-visible { outline: 2px solid var(--ja-blue); outline-offset: 2px; }
     .ja-job-board-tooltip {
         position: fixed;
         z-index: 10000;
