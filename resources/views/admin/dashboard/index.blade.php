@@ -18,7 +18,6 @@
         </form>
     @endif
     @if(config('saas.enabled') && ($dashboardTenant = app(\App\Saas\TenantContext::class)->current()))
-        <a href="{{ route('saas.workspace', $dashboardTenant->slug) }}" class="inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-4 py-2 rounded-xl" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">Company Login</a>
         <button type="button" data-ats-install class="rounded-xl px-4 py-2 text-[12.5px] font-semibold" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">Install ATS app</button>
     @endif
     @if($tourAvailable ?? false)
