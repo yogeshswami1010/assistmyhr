@@ -1546,11 +1546,22 @@ if ((savedFilters.company || 'all') !== 'all') {
         var openTab = params.get('tab') || 'notes';
         if (!openId) return;
 
+        let mailboxReturnUrl;
+        if (params.get('from') === 'mailbox') {
+            const url = new URL(@json(tenant_route('admin.mailbox.index', [], false)), window.location.origin);
+            for (const key of ['filter', 'q', 'page']) {
+                const value = params.get(`mailbox_${key}`);
+                if (value) url.searchParams.set(key, value);
+            }
+            mailboxReturnUrl = url.href;
+        }
+
         function tryOpenSidebar() {
             var url = "{{ route('admin.job-applications.show', ':id') }}".replace(':id', openId);
             var $sidebar  = $('#right-sidebar');
             var $backdrop = $('#right-sidebar-backdrop');
 
+            if (mailboxReturnUrl) $sidebar.data('closeReturnUrl', mailboxReturnUrl);
             $sidebar.removeClass('translate-x-full').addClass('translate-x-0');
             $backdrop.removeClass('hidden').css({ display: 'block', visibility: 'visible' });
 

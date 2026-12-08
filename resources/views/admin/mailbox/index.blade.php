@@ -120,7 +120,7 @@
                         @if($message->source === 'client' && !$inbound && $message->mail_status !== 'sent')
                             <p>{{ $message->mail_status === 'failed' ? 'Email failed' : 'Email pending' }}</p>
                         @endif
-                        <a class="mailbox-thread" href="{{ route('admin.job-applications.table', ['open' => $message->job_application_id, 'tab' => $message->source === 'client' ? 'client-reviews' : 'email-conversation']) }}">Open conversation →</a>
+                        <a class="mailbox-thread" href="{{ tenant_route('admin.job-applications.table', ['open' => $message->job_application_id, 'tab' => $message->source === 'client' ? 'client-reviews' : 'email-conversation', 'from' => 'mailbox', 'mailbox_filter' => $filter, 'mailbox_q' => $search, 'mailbox_page' => $messages->currentPage()]) }}">Open conversation →</a>
                     </header>
                     <p class="mailbox-reader-body">{{ $message->body }}</p>
                 </template>

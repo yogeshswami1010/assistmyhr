@@ -415,6 +415,11 @@
         var $sidebar = $("#right-sidebar");
         var $backdrop = $("#right-sidebar-backdrop");
         if ($sidebar.length === 0) return;
+        const returnUrl = $sidebar.data('closeReturnUrl');
+        if (returnUrl) {
+            window.location.replace(returnUrl);
+            return;
+        }
         $sidebar.removeClass('translate-x-0').addClass('translate-x-full');
         // Clear the overlay even when a profile opener added an inline
         // display:block style. The hidden utility alone cannot override that
