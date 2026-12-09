@@ -1,26 +1,43 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ isset($job) ? $job['job_title'] : 'Current job openings' }}</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:24px;background:#f8fafc;color:#17233b;font:15px/1.6 system-ui,sans-serif}h1{font-size:26px;margin:0}header p{color:#64748b;margin:6px 0 24px}.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}article{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:24px}h2{font-size:19px;margin:0 0 8px}.meta{color:#64748b;font-size:13px}a{color:#2563eb}.apply{display:inline-block;border:0;cursor:pointer;padding:10px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:600;margin-top:12px}.widget-details{white-space:pre-wrap}.widget-form{display:grid;gap:12px;margin-top:16px}.widget-form label{display:block;font-weight:600}.widget-form input:not([type=checkbox]),.widget-form select,.widget-form textarea{display:block;width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:inherit;font:inherit}.widget-form button{justify-self:start}.widget-error{color:#991b1b}.pagination{display:flex;gap:20px;align-items:center;margin:24px 0}
- .job-nav{margin-top:12px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1e40af;cursor:pointer;font-weight:600}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#f8fafc;color:#17233b;font:15px/1.6 system-ui,sans-serif}h1{font-size:26px;margin:0}header p{color:#64748b;margin:6px 0 24px}article{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:24px}h2{font-size:19px;margin:0 0 8px}.meta{color:#64748b;font-size:13px}a{color:#2563eb}.apply{display:inline-block;border:0;cursor:pointer;padding:10px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:600;margin-top:12px}.widget-details{white-space:pre-wrap}.widget-form{display:grid;gap:12px;margin-top:16px}.widget-form label{display:block;font-weight:600}.widget-form input:not([type=checkbox]),.widget-form select,.widget-form textarea{display:block;width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:inherit;font:inherit}.widget-form button{justify-self:start}.widget-error{color:#991b1b}.pagination{display:flex;gap:20px;align-items:center;margin:24px 0}
 </style>
 @if(isset($job))
     <link rel="stylesheet" href="{{ asset('css/jobs-widget-detail.css') }}?v={{ filemtime(public_path('css/jobs-widget-detail.css')) }}">
+@else
+    <link rel="stylesheet" href="{{ asset('css/jobs-widget-list.css') }}?v={{ filemtime(public_path('css/jobs-widget-list.css')) }}">
 @endif
-</head><body @class(['widget-detail-page' => isset($job)])>
+</head><body @class(['widget-detail-page' => isset($job), 'widget-list-page' => !isset($job)])>
 @if(isset($job))
     @include('front.partials.jobs-widget-detail', ['job' => $job])
 @else
-<header><h1>Current job openings</h1><p>{{ $feed['total_jobs'] }} active positions</p></header>
+<header class="job-list-heading"><h1>Current job openings</h1><p>{{ $feed['total_jobs'] }} {{ \Illuminate\Support\Str::plural('active job', $feed['total_jobs']) }}</p></header>
 <div class="jobs">
 @forelse($feed['jobs'] as $job)
-    <article>
-        <h2>{{ $job['job_title'] }}</h2>
-        <p class="meta">{{ implode(' · ', array_filter([$job['company'], $job['location'], $job['job_type']])) }}</p>
-        @if($job['salary'])<p>{{ $job['salary'] }}</p>@endif
-        <button type="button" class="job-nav" data-view-job="{{ (int) $job['id'] }}">View job details</button>
-        <button type="button" class="apply" data-apply="{{ (int) $job['id'] }}" aria-expanded="false" aria-controls="widget-application-{{ (int) $job['id'] }}">Apply now</button>
-        <div id="widget-application-{{ (int) $job['id'] }}" hidden><p data-load-status role="status"></p></div>
+    <article class="job-row">
+        <div class="job-row-identity">
+            <div class="job-row-logo" aria-hidden="true">
+                @if($job['company_logo_url'])
+                    <img src="{{ $job['company_logo_url'] }}" alt="" loading="lazy">
+                @else
+                    {{ $job['company'] ? \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($job['company'], 0, 1)) : 'J' }}
+                @endif
+            </div>
+            <div class="job-row-title">
+                <div class="job-row-badges">
+                    @if($job['job_code'])<span>Job Code: {{ $job['job_code'] }}</span>@endif
+                    <span>Open</span>
+                </div>
+                <h2>{{ $job['job_title'] }}</h2>
+                @if($job['location'])<p class="job-row-location">{{ $job['location'] }}</p>@endif
+            </div>
+        </div>
+        <dl class="job-row-facts">
+            @if($job['salary'])<div><dt>Salary</dt><dd>{{ $job['salary'] }}</dd></div>@endif
+            @if($job['experience'])<div><dt>Experience</dt><dd>{{ $job['experience'] }}</dd></div>@endif
+        </dl>
+        <button type="button" class="job-row-action" data-view-job="{{ (int) $job['id'] }}" aria-label="View details for {{ $job['job_title'] }}">View Details <span aria-hidden="true">&rarr;</span></button>
     </article>
 @empty
     <p>No open positions right now. Please check back soon.</p>

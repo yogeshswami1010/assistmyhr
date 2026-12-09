@@ -203,6 +203,8 @@ class JobController extends Controller
             'location' => $job->publicLocationLabel(),
             'category' => $job->category?->name ?? '',
             'company' => $job->company?->show_in_frontend === 'true' ? $job->company->company_name : '',
+            'company_logo_url' => $job->company?->show_in_frontend === 'true' && filled($job->company->logo)
+                ? $job->company->logo_url : null,
             'job_type' => $job->jobType?->job_type ?? '',
             'salary' => $job->publicSalaryLabel(),
             'experience' => $job->work_experience_label,
