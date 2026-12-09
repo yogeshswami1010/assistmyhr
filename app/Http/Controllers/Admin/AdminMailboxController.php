@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\JobApplication;
+use App\Services\AtsEmailAttachments;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -81,6 +82,9 @@ class AdminMailboxController extends AdminBaseController
             $returnMessage = $mail->where('mail.source', $source)->where('mail.id', $id)->first($columns);
             if ($returnMessage) $this->messageRows = collect([$returnMessage])->concat($this->messageRows);
         }
+        $this->attachments = $this->messageRows->groupBy('source')->map(fn ($rows, $source) =>
+            AtsEmailAttachments::links($source, $rows->pluck('id')->all())
+        )->all();
 
         return response()->view('admin.mailbox.index', $this->data)->header('Cache-Control', 'no-store');
     }

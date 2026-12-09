@@ -24,9 +24,10 @@
         });
     };
     async function request(url, data) {
+        const multipart = data instanceof FormData;
         const response = await fetch(url, {method: data ? 'POST' : 'GET', headers: {
-            'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': root.dataset.token,
-        }, ...(data ? {body: JSON.stringify(data)} : {})});
+            'Accept': 'application/json', ...(!multipart ? {'Content-Type': 'application/json'} : {}), 'X-CSRF-TOKEN': root.dataset.token,
+        }, ...(data ? {body: multipart ? data : JSON.stringify(data)} : {})});
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Request failed. Refresh the page and check your connection.');
         return result;
@@ -72,6 +73,10 @@
         el('title').textContent = selectedRecipients ? (channel === 'email' ? 'Send email' : 'Send SMS') : (channel === 'email' ? 'Bulk email' : 'Bulk SMS');
         el('send').textContent = selectedRecipients ? 'Send message' : 'Send to selected candidates';
         el('email-fields').hidden = channel !== 'email';
+        if (el('attachment-fields')) {
+            el('attachment-fields').hidden = channel !== 'email';
+            el('attachments').value = '';
+        }
         if (el('signature')) el('signature').hidden = true;
         el('template-panel').hidden = channel !== 'email';
         el('subject').required = channel === 'email';
@@ -212,6 +217,8 @@
         if (sending || !recipients.length) return;
         const message = el('message').value.trim(), subject = el('subject').value.trim();
         if (!message || (channel === 'email' && !subject)) return feedback('Enter the subject and message before sending.');
+        const files = channel === 'email' ? Array.from(el('attachments')?.files ?? []) : [];
+        if (files.length > 3 || files.some(file => file.size > 2 * 1024 * 1024)) return feedback('Choose up to 3 attachments, 2 MB each.');
         sending = true;
         const controls = Array.from(el('form').querySelectorAll('button,input,select,textarea'));
         controls.forEach(control => { control.disabled = true; });
@@ -222,7 +229,16 @@
             const recipient = recipients[index];
             feedback('Sending ' + (index + 1) + ' of ' + recipients.length + '… Keep this window open.');
             try {
-                const response = await request(root.dataset.sendUrl, {channel, subject, message, source: root.dataset.source, recipients: [{type: recipient.type, id: recipient.id}]});
+                const payload = {channel, subject, message, source: root.dataset.source};
+                let data = {...payload, recipients: [{type: recipient.type, id: recipient.id}]};
+                if (files.length) {
+                    data = new FormData();
+                    for (const [key, value] of Object.entries(payload)) data.append(key, value);
+                    data.append('recipients[0][type]', recipient.type);
+                    data.append('recipients[0][id]', recipient.id);
+                    for (const file of files) data.append('attachments[]', file);
+                }
+                const response = await request(root.dataset.sendUrl, data);
                 const result = response.results[0];
                 if (result.status === 'sent') sent++;
                 else {

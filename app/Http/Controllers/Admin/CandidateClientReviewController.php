@@ -5,6 +5,7 @@ use App\CandidateClientReview;
 use App\CandidateClientReviewMessage;
 use App\JobApplication;
 use App\Services\CandidateClientReviewService;
+use App\Services\AtsEmailAttachments;
 use App\Services\CandidateEmailContent;
 use App\Services\CandidateEmailFailure;
 use App\Services\ClientReviewContent;
@@ -35,6 +36,7 @@ class CandidateClientReviewController extends AdminBaseController
         CandidateClientReviewMessage::whereIn('id', $ids)->where('direction', 'inbound')->whereNull('read_at')->update(['read_at' => now()]);
         return response()->json(['view' => view('admin.job-applications.partials.client-review-conversation', [
             'reviews' => $reviews, 'canEdit' => $this->user->cans('edit_job_applications'), 'applicationId' => $application,
+            'attachments' => AtsEmailAttachments::links('client', $ids->all()),
         ])->render(), 'unread' => 0])->header('Cache-Control', 'no-store');
     }
 
@@ -53,7 +55,8 @@ class CandidateClientReviewController extends AdminBaseController
             'subject' => ['required', 'string', 'max:191'],
             'message_payload' => ['required', 'string', 'max:70000'],
             'submission_id' => ['required', 'uuid'],
-        ]);
+        ] + AtsEmailAttachments::rules());
+        $files = AtsEmailAttachments::uploads($request->file('attachments', []));
         $bodyHtml = ClientReviewContent::decode($data['message_payload']);
         $candidate = $this->candidate($application);
         $document = $candidate->resumeDocument;
@@ -70,10 +73,7 @@ class CandidateClientReviewController extends AdminBaseController
         ]);
         abort_unless((int) $review->job_application_id === $application && (int) $review->user_id === (int) $this->user->id
             && $review->client_email === strtolower(trim($data['client_email'])), 409);
-        $message = $review->messages()->firstOrCreate(['submission_id' => $data['submission_id']], [
-            'user_id' => $this->user->id, 'direction' => 'outbound', 'body_html' => $review->body_html,
-            'body_text' => CandidateEmailContent::plain($review->body_html), 'mail_status' => 'pending',
-        ]);
+        $message = $this->outboundMessage($review, $data['submission_id'], $review->body_html, $files);
         return $this->deliver($review, $message, $service);
     }
 
@@ -82,12 +82,9 @@ class CandidateClientReviewController extends AdminBaseController
         $this->authorizeReview(true);
         $this->scope($application, $review);
         abort_unless($review->isAvailable(), 410, 'This review link is no longer active. Send a new invitation.');
-        $data = $request->validate(['message_payload' => ['required', 'string', 'max:70000'], 'submission_id' => ['required', 'uuid']]);
+        $data = $request->validate(['message_payload' => ['required', 'string', 'max:70000'], 'submission_id' => ['required', 'uuid']] + AtsEmailAttachments::rules());
         $html = ClientReviewContent::decode($data['message_payload']);
-        $message = $review->messages()->firstOrCreate(['submission_id' => $data['submission_id']], [
-            'user_id' => $this->user->id, 'direction' => 'outbound', 'body_html' => $html,
-            'body_text' => CandidateEmailContent::plain($html), 'mail_status' => 'pending',
-        ]);
+        $message = $this->outboundMessage($review, $data['submission_id'], $html, AtsEmailAttachments::uploads($request->file('attachments', [])));
         abort_unless($message->direction === 'outbound' && (int) $message->user_id === (int) $this->user->id, 409);
         return $this->deliver($review, $message, $service);
     }
@@ -98,6 +95,19 @@ class CandidateClientReviewController extends AdminBaseController
         $this->scope($application, $review);
         $message = $review->messages()->where('direction', 'outbound')->findOrFail($message);
         return $this->deliver($review, $message, $service);
+    }
+
+    private function outboundMessage(CandidateClientReview $review, string $submissionId, string $html, array $files): CandidateClientReviewMessage
+    {
+        return $review->getConnection()->transaction(function () use ($review, $submissionId, $html, $files) {
+            $message = $review->messages()->firstOrCreate(['submission_id' => $submissionId], [
+                'user_id' => $this->user->id, 'direction' => 'outbound', 'body_html' => $html,
+                'body_text' => CandidateEmailContent::plain($html), 'mail_status' => 'pending',
+            ]);
+            if ($message->wasRecentlyCreated) AtsEmailAttachments::save('client', $message->id, $files);
+
+            return $message;
+        });
     }
 
     public function revoke(int $application, CandidateClientReview $review)

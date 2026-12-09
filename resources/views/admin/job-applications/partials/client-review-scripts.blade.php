@@ -136,11 +136,22 @@
             data.client_email = form.elements.client_email.value;
             data.subject = form.elements.subject.value;
         }
+        var files = Array.from(form.querySelector('[name="attachments[]"]')?.files ?? []);
+        if (files.length > 3 || files.some(file => file.size > 2 * 1024 * 1024)) {
+            feedback(output, 'Choose up to 3 attachments, 2 MB each.', true);
+            return;
+        }
+        if (files.length) {
+            var multipart = new FormData();
+            Object.entries(data).forEach(([key, value]) => multipart.append(key, value));
+            files.forEach(file => multipart.append('attachments[]', file));
+            data = multipart;
+        }
         form.dataset.busy = '1';
         editor.contentEditable = 'false';
         form.querySelectorAll('button,input,select,textarea').forEach(function (control) { control.disabled = true; });
         feedback(output, 'Sending…', false);
-        $.ajax({url: url, type: 'POST', data: data}).done(function (response) {
+        $.ajax({url: url, type: 'POST', data: data, ...(files.length ? {processData: false, contentType: false} : {})}).done(function (response) {
             if (!panel.isConnected) return;
             form.reset();
             editor.innerHTML = '';
@@ -161,6 +172,7 @@
             feedback(output, errorMessage(xhr) + (saved ? ' The conversation is saved; use Retry email below.' : ''), true);
             if (saved && replyId) {
                 // The failed message is already stored in the thread; reveal its retry action.
+                form.reset();
                 editor.innerHTML = '';
                 editor.dataset.reviewDirty = '0';
                 delete form.dataset.submissionId;

@@ -84,4 +84,39 @@ final class CandidateEmailContent
         $walk($structure, '');
         return trim(implode("\n", $plain ?: $html));
     }
+
+    public static function attachments(object $structure, callable $fetch, callable $decodeName): array
+    {
+        $files = [];
+        $walk = function ($part, string $section) use (&$walk, &$files, $fetch, $decodeName) {
+            if (count($files) >= AtsEmailAttachments::MAX_FILES) return;
+            $name = null;
+            foreach (array_merge($part->dparameters ?? [], $part->parameters ?? []) as $parameter) {
+                if (in_array(strtolower($parameter->attribute), ['filename', 'name'], true)) {
+                    $name = $decodeName($parameter->value);
+                    break;
+                }
+            }
+            if ($name !== null || strtoupper($part->disposition ?? '') === 'ATTACHMENT') {
+                if (($part->bytes ?? 0) > AtsEmailAttachments::MAX_BYTES * 3) return;
+                $raw = $fetch($section);
+                if (!is_string($raw)) throw new \RuntimeException('Could not read a mailbox attachment.');
+                $content = match ((int) ($part->encoding ?? 0)) {
+                    3 => base64_decode($raw, true),
+                    4 => quoted_printable_decode($raw),
+                    default => $raw,
+                };
+                if (is_string($content) && strlen($content) <= AtsEmailAttachments::MAX_BYTES) {
+                    $files[] = ['name' => $name ?? 'attachment', 'content' => $content];
+                }
+                return;
+            }
+            foreach ($part->parts ?? [] as $index => $child) {
+                $walk($child, $section === '' ? (string) ($index + 1) : $section.'.'.($index + 1));
+            }
+        };
+        $walk($structure, '');
+
+        return $files;
+    }
 }

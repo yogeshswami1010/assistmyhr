@@ -447,7 +447,12 @@ function jaSaveMarketingLabel(appId) {
 
                 <div id="ja-tab-email-conversation" class="ja-tab-pane" style="display:none">
                     <div class="ja-card">
-                        <div class="ja-card-title"><i class="fa fa-envelope-o" style="font-size:11px"></i> Email Conversation</div>
+                        <div class="ja-card-title" style="justify-content:space-between;">
+                            <span><i class="fa fa-envelope-o" aria-hidden="true"></i> Email Conversation</span>
+                            @if($user->cans('view_job_applications') && $user->cans('edit_job_applications'))
+                                <button type="button" class="ja-btn ja-btn-blue" onclick="ccOpen('email', [{type: 'application', id: {{ (int) $application->id }}}])">Send email</button>
+                            @endif
+                        </div>
                         <div id="ja-email-conversation-{{ $application->id }}" style="display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 245px);overflow-y:auto;padding:4px 2px;">
                             <div class="ja-tab-loading"><i class="fa fa-spinner fa-spin"></i> Loading email conversation...</div>
                         </div>
@@ -1550,7 +1555,7 @@ window.jaLoadCandidateEmailConversation = function (applicationId) {
         var badge = document.getElementById('ja-email-unread-' + applicationId);
         if (badge) badge.style.display = 'none';
         var fingerprint = JSON.stringify(messages.map(function (message) {
-            return [message.id, message.direction, message.subject, message.display_body || message.body, message.quoted_body, message.received_at, message.created_at, message.user && message.user.name];
+            return [message.id, message.direction, message.subject, message.display_body || message.body, message.quoted_body, message.received_at, message.created_at, message.user && message.user.name, message.attachments];
         }));
         if ($(box).data('fingerprint') === fingerprint) return;
         var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
@@ -1567,6 +1572,11 @@ window.jaLoadCandidateEmailConversation = function (applicationId) {
             var body = escapeText(message.display_body === undefined ? message.body : message.display_body).replace(/\n/g, '<br>');
             if (message.quoted_body) {
                 body += '<details style="margin-top:8px;font-size:11px;opacity:.85"><summary style="cursor:pointer;font-weight:600">Show quoted email</summary><div style="margin-top:6px;max-height:220px;overflow:auto;line-height:1.45">' + escapeText(message.quoted_body).replace(/\n/g, '<br>') + '</div></details>';
+            }
+            if (message.attachments?.length) {
+                body += '<ul style="margin:8px 0;padding-left:18px">' + message.attachments.map(function (file) {
+                    return '<li><a style="color:inherit;text-decoration:underline" download href="' + escapeText(file.url) + '">' + escapeText(file.name) + '</a></li>';
+                }).join('') + '</ul>';
             }
             var date = new Date(message.received_at || message.created_at);
             var timestamp = isNaN(date.getTime()) ? '' : date.toLocaleString();

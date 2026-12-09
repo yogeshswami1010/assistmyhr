@@ -121,7 +121,9 @@ class MicrosoftReplyInbox
                     'in_reply_to' => $headers['in-reply-to'] ?? '', 'references' => $headers['references'] ?? '',
                     'received_at' => \Carbon\Carbon::parse($message['receivedDateTime'])->utc()->format('Y-m-d H:i:s'),
                 ], static fn () => strtolower($message['body']['contentType'] ?? '') === 'html'
-                    ? CandidateEmailContent::plain($message['body']['content'] ?? '') : (string) ($message['body']['content'] ?? ''));
+                    ? CandidateEmailContent::plain($message['body']['content'] ?? '') : (string) ($message['body']['content'] ?? ''),
+                    !empty($message['id']) && ($message['hasAttachments'] ?? true)
+                        ? fn () => $this->attachments($message['id'], $token) : null);
                 if ($result && $result['status'] === 'imported') $count++;
             }
             $next = $data['@odata.nextLink'] ?? null;
@@ -138,9 +140,29 @@ class MicrosoftReplyInbox
     private function initialUrl(): string
     {
         return self::GRAPH.'me/mailFolders/inbox/messages/delta?'.http_build_query([
-            '$select' => 'id,internetMessageId,from,subject,body,receivedDateTime,internetMessageHeaders,isDraft',
+            '$select' => 'id,internetMessageId,from,subject,body,receivedDateTime,internetMessageHeaders,isDraft,hasAttachments',
             '$orderby' => 'receivedDateTime desc',
         ], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    private function attachments(string $messageId, string $token): array
+    {
+        $url = self::GRAPH.'me/messages/'.rawurlencode($messageId).'/attachments';
+        $metadata = $this->get($url.'?$select=id,name,size,isInline', $token);
+        $files = [];
+        foreach ($metadata['value'] ?? [] as $attachment) {
+            if (count($files) >= AtsEmailAttachments::MAX_FILES) break;
+            if (empty($attachment['id']) || !empty($attachment['isInline'])
+                || ($attachment['size'] ?? PHP_INT_MAX) > AtsEmailAttachments::MAX_BYTES) continue;
+
+            $details = $this->get($url.'/'.rawurlencode($attachment['id']), $token);
+            $content = base64_decode((string) ($details['contentBytes'] ?? ''), true);
+            if (isset($details['contentBytes']) && is_string($content) && strlen($content) <= AtsEmailAttachments::MAX_BYTES) {
+                $files[] = ['name' => (string) ($attachment['name'] ?? 'attachment'), 'content' => $content];
+            }
+        }
+
+        return $files;
     }
 
     private function accessToken(CandidateReplyMailbox $mailbox, bool $force = false): string

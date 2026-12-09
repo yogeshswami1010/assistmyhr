@@ -123,6 +123,11 @@
                         <a class="mailbox-thread" href="{{ tenant_route('admin.job-applications.table', ['open' => $message->job_application_id, 'tab' => $message->source === 'client' ? 'client-reviews' : 'email-conversation', 'from' => 'mailbox', 'mailbox_filter' => $filter, 'mailbox_q' => $search, 'mailbox_page' => $messages->currentPage(), 'mailbox_message' => $key]) }}">Open conversation →</a>
                     </header>
                     <p class="mailbox-reader-body">{{ $message->body }}</p>
+                    @if(!empty($attachments[$message->source][$message->id]))
+                        <div class="mailbox-reader-header">
+                            @include('admin.partials.email-attachment-links', ['files' => $attachments[$message->source][$message->id]])
+                        </div>
+                    @endif
                 </template>
             @empty
                 <p class="mailbox-empty">No messages match your filters.</p>

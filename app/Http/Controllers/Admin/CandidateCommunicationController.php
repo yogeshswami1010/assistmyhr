@@ -10,6 +10,7 @@ use App\CandidateEmailMessage;
 use App\SmsSetting;
 use App\Services\TelnyxSmsService;
 use App\Services\CandidateEmailFailure;
+use App\Services\AtsEmailAttachments;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -50,11 +51,13 @@ class CandidateCommunicationController extends AdminBaseController
         $this->authorizeMessaging();
         $messages = CandidateEmailMessage::with('user:id,name')->where('job_application_id', $application->id)->orderBy('received_at')->orderBy('id')->get();
         CandidateEmailMessage::whereIn('id', $messages->pluck('id'))->where('direction', 'inbound')->whereNull('read_at')->update(['read_at' => now()]);
-        $displayMessages = $messages->map(function ($message) {
+        $attachments = AtsEmailAttachments::links('candidate', $messages->pluck('id')->all());
+        $displayMessages = $messages->map(function ($message) use ($attachments) {
             $data = $message->toArray();
             $content = \App\Services\CandidateEmailContent::presentation((string) $message->body, $message->direction === 'inbound');
             $data['display_body'] = $content['reply'];
             $data['quoted_body'] = $content['quoted'];
+            $data['attachments'] = $attachments[$message->id] ?? [];
             return $data;
         });
         return response()->json(['messages' => $displayMessages, 'unread' => 0])->header('Cache-Control', 'no-store');
@@ -128,7 +131,8 @@ class CandidateCommunicationController extends AdminBaseController
             'source' => ['nullable', 'in:ai-search,candidates'],
             'subject' => ['required_if:channel,email', 'nullable', 'string', 'max:191'],
             'message' => ['required', 'string', $request->input('channel') === 'sms' ? 'max:1600' : 'max:10000'],
-        ]);
+        ] + AtsEmailAttachments::rules());
+        $files = $data['channel'] === 'email' ? AtsEmailAttachments::uploads($request->file('attachments', [])) : [];
         $results = [];
         $seen = [];
         foreach ($data['recipients'] as $recipient) {
@@ -162,11 +166,15 @@ class CandidateCommunicationController extends AdminBaseController
                     $subject = $personalize($data['subject']);
                     $from = data_get(config('mail.ai_search_smtp'), 'from.address', config('mail.from.address'));
                     $messageId = 'ats-'.Str::uuid().'@'.(explode('@', $from)[1] ?? 'localhost');
-                    $this->mailer($data['source'] ?? 'candidates')->html(\App\Services\CandidateEmailBody::render($message, $this->user->email_signature, $this->user->email_signature_image_url, $this->user->email_signature_html), function ($mail) use ($address, $name, $subject, $messageId) {
+                    $this->mailer($data['source'] ?? 'candidates')->html(\App\Services\CandidateEmailBody::render($message, $this->user->email_signature, $this->user->email_signature_image_url, $this->user->email_signature_html), function ($mail) use ($address, $name, $subject, $messageId, $files) {
                         $mail->to($address, $name)->subject($subject);
                         $mail->getSymfonyMessage()->getHeaders()->addIdHeader('Message-ID', $messageId);
+                        AtsEmailAttachments::attach($mail, $files);
                     });
-                    if (!$registration) CandidateEmailMessage::create(['job_application_id' => $candidate->id, 'user_id' => $this->user->id, 'direction' => 'outbound', 'from_address' => $from, 'to_address' => $address, 'subject' => $subject, 'body' => $message, 'message_id' => $messageId, 'received_at' => now()]);
+                    if (!$registration) {
+                        $email = CandidateEmailMessage::create(['job_application_id' => $candidate->id, 'user_id' => $this->user->id, 'direction' => 'outbound', 'from_address' => $from, 'to_address' => $address, 'subject' => $subject, 'body' => $message, 'message_id' => $messageId, 'received_at' => now()]);
+                        AtsEmailAttachments::save('candidate', $email->id, $files);
+                    }
                 } else {
                     if (mb_strlen($message) > 1600) {
                         throw new \RuntimeException('Personalized SMS exceeds 1600 characters.');

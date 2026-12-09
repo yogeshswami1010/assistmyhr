@@ -14,6 +14,7 @@
         <div style="font-size:11px;font-weight:700;margin-bottom:7px">{{ $item->direction === 'outbound' ? ($item->user?->name ?? 'ATS team') : $review->client_email }}</div>
         @if($item->direction === 'outbound')<div class="ja-review-html">{!! \App\Services\ClientReviewContent::clean($item->body_html ?? '') !!}</div>
         @else<div style="font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->body_text }}</div>@endif
+        @include('admin.partials.email-attachment-links', ['files' => $attachments[$item->id] ?? []])
         <div class="ja-review-meta">{{ $item->created_at->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
             @if($item->direction === 'outbound') · {{ $item->mail_status === 'sent' ? 'Email sent' : ($item->mail_status === 'failed' ? 'Email failed' : 'Pending') }}
             @elseif(!$item->notification_sent_at && !$item->notification_skipped_at) · Saved in ATS; email notification pending

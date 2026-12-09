@@ -10,9 +10,9 @@ class CandidateEmailReplyStore
 {
     private array $sentBySender = [];
 
-    public function store(array $reply, callable $body): ?array
+    public function store(array $reply, callable $body, ?callable $attachments = null): ?array
     {
-        $clientReply = (new ClientReviewEmailReply)->store($reply, $body);
+        $clientReply = (new ClientReviewEmailReply)->store($reply, $body, $attachments);
         if ($clientReply) return $clientReply;
 
         $from = strtolower(trim($reply['from_address']));
@@ -52,10 +52,11 @@ class CandidateEmailReplyStore
             $existing->fill($data);
             if ($existing->isDirty()) { $existing->save(); $status = 'repaired'; }
         } else {
-            CandidateEmailMessage::create($data);
+            $existing = CandidateEmailMessage::create($data);
             app(TeamConversationAlert::class)->dispatch($applicationId, 'email-conversation', 'New candidate email in the ATS', $from);
             $status = 'imported';
         }
+        if ($attachments) AtsEmailAttachments::save('candidate', $existing->id, $attachments());
         return ['application_id' => $applicationId, 'status' => $status];
     }
 }

@@ -14,7 +14,7 @@ class ClientReviewEmailReply
         return 'ats-review-'.$submissionId.'@'.$domain;
     }
 
-    public function store(array $reply, callable $body): ?array
+    public function store(array $reply, callable $body, ?callable $attachments = null): ?array
     {
         $parents = array_merge(CandidateEmailThread::ids($reply['in_reply_to'] ?? null), CandidateEmailThread::ids($reply['references'] ?? null));
         foreach ($parents as $parent) {
@@ -35,6 +35,7 @@ class ClientReviewEmailReply
                 'mail_status' => 'received',
                 'created_at' => $reply['received_at'],
             ]);
+            if ($attachments) AtsEmailAttachments::save('client', $message->id, $attachments());
             if ($message->wasRecentlyCreated) {
                 try {
                     app(CandidateClientReviewService::class)->notify($sent->review, $message);

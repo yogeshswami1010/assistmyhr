@@ -71,16 +71,18 @@ class ImportCandidateEmailReplies extends Command
                     $inReplyTo = (string) ($header->in_reply_to ?? '');
                     $references = (string) ($header->references ?? '');
                     $receivedAt = isset($header->udate) ? date('Y-m-d H:i:s', $header->udate) : now()->format('Y-m-d H:i:s');
+                    $structure = null;
+                    $getStructure = function () use (&$structure, $inbox, $number) {
+                        return $structure ??= (imap_fetchstructure($inbox, $number) ?: throw new \RuntimeException('Unable to read MIME structure.'));
+                    };
+                    $fetchPart = fn ($part) => $part === ''
+                        ? imap_body($inbox, $number, FT_PEEK) : imap_fetchbody($inbox, $number, $part, FT_PEEK);
                     $result = $store->store([
                         'from_address' => $from, 'to_address' => $smtp['from']['address'] ?? $smtp['username'],
                         'subject' => $subject, 'message_id' => $messageId, 'in_reply_to' => $inReplyTo,
                         'references' => $references, 'received_at' => $receivedAt,
-                    ], function () use ($inbox, $number) {
-                        $structure = imap_fetchstructure($inbox, $number);
-                        if (!$structure) throw new \RuntimeException('Unable to read MIME structure.');
-                        return CandidateEmailContent::body($structure, fn ($part) => $part === ''
-                            ? imap_body($inbox, $number, FT_PEEK) : imap_fetchbody($inbox, $number, $part, FT_PEEK));
-                    });
+                    ], fn () => CandidateEmailContent::body($getStructure(), $fetchPart),
+                        fn () => CandidateEmailContent::attachments($getStructure(), $fetchPart, $this->decodeHeader(...)));
                     if (!$result) {
                         if ($this->option('debug')) $this->warn('Unmatched or ambiguous: '.$from.' | '.$subject);
                         continue;

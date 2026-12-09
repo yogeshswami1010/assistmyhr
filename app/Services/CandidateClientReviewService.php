@@ -50,10 +50,12 @@ class CandidateClientReviewService
         $from = (string) config('mail.ai_search_smtp.from.address');
         $replyAddress = (Schema::hasTable('candidate_reply_mailboxes') ? CandidateReplyMailbox::find(1)?->email : null) ?: $from;
         $messageId = ClientReviewEmailReply::outgoingId($locked->submission_id, $from);
-        $this->mailer()->html($html, function ($mail) use ($review, $replyAddress, $messageId) {
+        $files = AtsEmailAttachments::savedFiles('client', $locked->id);
+        $this->mailer()->html($html, function ($mail) use ($review, $replyAddress, $messageId, $files) {
             $mail->to($review->client_email)->subject($review->subject);
             if (filter_var($replyAddress, FILTER_VALIDATE_EMAIL)) $mail->replyTo($replyAddress);
             $mail->getSymfonyMessage()->getHeaders()->addIdHeader('Message-ID', $messageId);
+            AtsEmailAttachments::attach($mail, $files);
         });
         $locked->update(['mail_status' => 'sent']);
         if (!$review->sent_at) $review->update(['sent_at' => now()]);
