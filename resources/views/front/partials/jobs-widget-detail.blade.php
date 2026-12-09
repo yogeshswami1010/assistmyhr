@@ -3,12 +3,9 @@
     $facts = [
         'Job locations' => $job['location'],
         'Salary' => $job['salary'],
-        'Job category' => $job['category'],
         'Total positions' => $job['open_positions'],
         'Work experience' => $job['experience'],
         'Employment type' => $job['job_type'],
-        'Job reference' => $job['job_code'],
-        'Start date' => $job['start_date'],
         'Application deadline' => $job['end_date'],
     ];
 @endphp
