@@ -45,9 +45,8 @@
             @endif
         </label>
     @endforeach
-    @if($fields['term_agreement']['required'])
+    @if(filled($terms))
         <details><summary>Application terms</summary><p class="widget-details">{{ html_entity_decode(strip_tags($terms ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8') }}</p></details>
-        <label><input type="checkbox" name="term_agreement" value="yes" required> I agree to the application terms</label>
     @endif
     <p class="widget-error" role="alert" hidden></p>
     <button type="submit" class="apply">Submit application</button>

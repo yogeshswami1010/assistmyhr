@@ -38,7 +38,7 @@ class JobsWidgetController extends Controller
     {
         $this->authorizeWidget($request, $integration);
 
-        return $jobs->apply($request, $id, $applications);
+        return $jobs->apply($request, $id, $applications, fromWidget: true);
     }
 
     private function authorizeWidget(Request $request, JobApiIntegration $integration, array $ignored = []): void

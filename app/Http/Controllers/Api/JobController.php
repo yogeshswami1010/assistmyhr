@@ -61,7 +61,7 @@ class JobController extends Controller
         ]);
     }
 
-    public function apply(Request $request, int $id, FrontJobsController $applications)
+    public function apply(Request $request, int $id, FrontJobsController $applications, bool $fromWidget = false)
     {
         $job = $this->applicableJob($request, $id);
         $request->merge(['job_id' => $job->id]);
@@ -91,7 +91,6 @@ class JobController extends Controller
         }
         foreach ([
             'photo' => 'image|mimes:jpeg,png|max:2048',
-            'term_agreement' => 'accepted',
             'gender' => 'in:male,female,others',
             'dob' => 'date|before:today',
             'country' => 'integer|min:1',
@@ -100,6 +99,10 @@ class JobController extends Controller
             'zip_code' => 'string|max:30',
         ] as $field => $rule) {
             $rules[$field] = ($fields[$field]['required'] ? 'required|' : 'nullable|').$rule;
+        }
+
+        if (!$fromWidget && $fields['term_agreement']['required']) {
+            $rules['term_agreement'] = 'required|accepted';
         }
 
         $data = validator($request->all(), $rules)->validate();
