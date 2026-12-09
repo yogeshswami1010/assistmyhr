@@ -84,14 +84,11 @@ async function submitApplication(event) {
             error.hidden = false;
             return;
         }
-        const confirmation = document.createElement('p');
-        confirmation.dataset.success = '';
-        confirmation.setAttribute('role', 'status');
-        confirmation.tabIndex = -1;
-        confirmation.textContent = 'Application submitted. Thank you for applying.';
-        confirmation.className = 'widget-confirmation';
+        const confirmation = document.getElementById('widget-confirmation-template').content.cloneNode(true);
+        const heading = confirmation.querySelector('h1');
+        document.body.classList.add('widget-confirmed');
         document.body.replaceChildren(confirmation);
-        confirmation.focus();
+        heading.focus();
     } catch {
         error.textContent = 'We could not confirm the submission. Check for a confirmation email before trying again.';
         error.hidden = false;

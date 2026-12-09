@@ -1,7 +1,44 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ isset($job) ? $job['job_title'] : 'Current job openings' }}</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:24px;background:#f8fafc;color:#17233b;font:15px/1.6 system-ui,sans-serif}h1{font-size:26px;margin:0}header p{color:#64748b;margin:6px 0 24px}article{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:24px}h2{font-size:19px;margin:0 0 8px}.meta{color:#64748b;font-size:13px}a{color:#2563eb}.apply{display:inline-block;border:0;cursor:pointer;padding:10px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:600;margin-top:12px}.widget-details{white-space:pre-wrap}.widget-form{display:grid;gap:12px;margin-top:16px}.widget-form label{display:block;font-weight:600}.widget-form input:not([type=checkbox]),.widget-form select,.widget-form textarea{display:block;width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:inherit;font:inherit}.widget-form button{justify-self:start}.widget-error{color:#991b1b}.widget-confirmation{margin:48px auto;padding:24px;max-width:620px;text-align:center;font-size:20px;font-weight:700;color:#172b50}.pagination{display:flex;gap:20px;align-items:center;margin:24px 0}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#f8fafc;color:#17233b;font:15px/1.6 system-ui,sans-serif}h1{font-size:26px;margin:0}header p{color:#64748b;margin:6px 0 24px}article{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:24px}h2{font-size:19px;margin:0 0 8px}.meta{color:#64748b;font-size:13px}a{color:#2563eb}.apply{display:inline-block;border:0;cursor:pointer;padding:10px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:600;margin-top:12px}.widget-details{white-space:pre-wrap}.widget-form{display:grid;gap:12px;margin-top:16px}.widget-form label{display:block;font-weight:600}.widget-form input:not([type=checkbox]),.widget-form select,.widget-form textarea{display:block;width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:inherit;font:inherit}.widget-form button{justify-self:start}.widget-error{color:#991b1b}.pagination{display:flex;gap:20px;align-items:center;margin:24px 0}
+
+body.widget-confirmed {
+    display: grid;
+    min-height: 100vh;
+    min-height: 100svh;
+    place-items: center;
+    padding: 24px;
+    background: radial-gradient(ellipse at 50% 20%, #e8f1ff 0, #f6f8fc 66%);
+}
+.widget-confirmation {
+    width: min(100%, 490px);
+    padding: clamp(30px, 7vw, 56px) 24px;
+    border: 1px solid #dbe6f5;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: 0 18px 54px #172f6112;
+    text-align: center;
+}
+.widget-confirmation-icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 22px;
+    border: 1px solid #d8e7ff;
+    border-radius: 50%;
+    background: #edf4ff;
+    color: #2563eb;
+}
+.widget-confirmation h1 {
+    color: #172b50;
+    font-size: clamp(23px, 5vw, 32px);
+    line-height: 1.2;
+    letter-spacing: -.025em;
+}
+.widget-confirmation h1:focus-visible { outline: 2px solid #2563eb; outline-offset: 6px; border-radius: 4px; }
+.widget-confirmation p { margin: 10px 0 0; color: #4d607d; }
 </style>
 @if(isset($job))
     <link rel="stylesheet" href="{{ asset('css/jobs-widget-detail.css') }}?v={{ filemtime(public_path('css/jobs-widget-detail.css')) }}">
@@ -50,5 +87,16 @@
 </main>
 @if($feed['pagination']['last_page']>1)<nav class="pagination" aria-label="Jobs pages">@if($feed['pagination']['current_page']>1)<a href="{{ $request->fullUrlWithQuery(['page'=>$feed['pagination']['current_page']-1]) }}">Previous</a>@endif<span>Page {{ $feed['pagination']['current_page'] }} of {{ $feed['pagination']['last_page'] }}</span>@if($feed['pagination']['has_more'])<a href="{{ $request->fullUrlWithQuery(['page'=>$feed['pagination']['current_page']+1]) }}">Next</a>@endif</nav>@endif
 @endif
+<template id="widget-confirmation-template">
+    <main class="widget-confirmation" aria-labelledby="widget-confirmation-title">
+        <div class="widget-confirmation-icon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m5 12 4 4L19 6"/>
+            </svg>
+        </div>
+        <h1 id="widget-confirmation-title" tabindex="-1">Application submitted</h1>
+        <p>Thank you for applying.</p>
+    </main>
+</template>
 <script src="{{ asset('js/jobs-widget.js') }}?v={{ filemtime(public_path('js/jobs-widget.js')) }}" defer></script>
 </body></html>
