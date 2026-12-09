@@ -12,8 +12,11 @@
 @if(isset($job))
     @include('front.partials.jobs-widget-detail', ['job' => $job])
 @else
-<header class="job-list-heading"><h1>Current job openings</h1><p>{{ $feed['total_jobs'] }} {{ \Illuminate\Support\Str::plural('active job', $feed['total_jobs']) }}</p></header>
-<div class="jobs">
+<header class="job-list-heading">
+    <h1>Current job openings</h1>
+    <p>{{ $feed['total_jobs'] }} {{ \Illuminate\Support\Str::plural('active job', $feed['total_jobs']) }}</p>
+</header>
+<main class="jobs" aria-label="Open jobs">
 @forelse($feed['jobs'] as $job)
     <article class="job-row">
         <div class="job-row-identity">
@@ -28,24 +31,23 @@
                 @endif
             </div>
             <div class="job-row-title">
-                <div class="job-row-badges">
-                    @if($job['job_code'])<span>Job Code: {{ $job['job_code'] }}</span>@endif
-                    <span>Open</span>
-                </div>
                 <h2>{{ $job['job_title'] }}</h2>
-                @if($job['location'])<p class="job-row-location">{{ $job['location'] }}</p>@endif
+                @if($job['location'] || $job['job_type'])
+                    <p class="job-row-location">{{ implode(' · ', array_filter([$job['location'], $job['job_type']])) }}</p>
+                @endif
+                @if($job['job_code'])<p class="job-row-reference">Job code {{ $job['job_code'] }}</p>@endif
             </div>
         </div>
-        <dl class="job-row-facts">
-            @if($job['salary'])<div><dt>Salary</dt><dd>{{ $job['salary'] }}</dd></div>@endif
-            @if($job['experience'])<div><dt>Experience</dt><dd>{{ $job['experience'] }}</dd></div>@endif
+        <dl class="job-row-facts" aria-label="Job facts">
+            <div><dt>Salary</dt><dd>{{ $job['salary'] ?: 'Not listed' }}</dd></div>
+            <div><dt>Experience</dt><dd>{{ $job['experience'] ?: 'Not listed' }}</dd></div>
         </dl>
         <button type="button" class="job-row-action" data-view-job="{{ (int) $job['id'] }}" aria-label="View details for {{ $job['job_title'] }}">View Details <span aria-hidden="true">&rarr;</span></button>
     </article>
 @empty
-    <p>No open positions right now. Please check back soon.</p>
+    <p class="job-list-empty">No open positions right now. Please check back soon.</p>
 @endforelse
-</div>
+</main>
 @if($feed['pagination']['last_page']>1)<nav class="pagination" aria-label="Jobs pages">@if($feed['pagination']['current_page']>1)<a href="{{ $request->fullUrlWithQuery(['page'=>$feed['pagination']['current_page']-1]) }}">Previous</a>@endif<span>Page {{ $feed['pagination']['current_page'] }} of {{ $feed['pagination']['last_page'] }}</span>@if($feed['pagination']['has_more'])<a href="{{ $request->fullUrlWithQuery(['page'=>$feed['pagination']['current_page']+1]) }}">Next</a>@endif</nav>@endif
 @endif
 <script src="{{ asset('js/jobs-widget.js') }}?v={{ filemtime(public_path('js/jobs-widget.js')) }}" defer></script>
