@@ -13,7 +13,7 @@ class JobsWidgetController extends Controller
 {
     public function __invoke(Request $request, JobApiIntegration $integration, JobController $jobs)
     {
-        $this->authorizeWidget($request, $integration, ['page', 'apply']);
+        $this->authorizeWidget($request, $integration, ['page', 'apply', 'job']);
         if ($request->query('apply') !== null) {
             $data = $request->validate(['apply' => 'required|integer|min:1']);
             $id = (int) $data['apply'];
@@ -25,6 +25,14 @@ class JobsWidgetController extends Controller
                 'submitUrl' => URL::temporarySignedRoute('jobs.widget.submit', now()->addHour(), $parameters),
                 'terms' => $form['fields']['term_agreement']['required'] ? ApplicationSetting::first()?->legal_term : null,
             ])->header('Cache-Control', 'no-store');
+        }
+
+        if ($request->query('job') !== null) {
+            $data = $request->validate(['job' => 'required|integer|min:1']);
+            $job = $jobs->show($request, (int) $data['job'])->getData(true)['job'];
+
+            return response()->view('front.jobs-widget', compact('job', 'request'))
+                ->header('Cache-Control', 'no-store');
         }
 
         $apiRequest = $request->duplicate();

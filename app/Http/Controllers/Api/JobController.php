@@ -196,6 +196,7 @@ class JobController extends Controller
             'job_type' => $job->jobType?->job_type ?? '',
             'salary' => $job->publicSalaryLabel(),
             'experience' => $job->work_experience_label,
+            'open_positions' => $job->total_positions === null ? null : (int) $job->total_positions,
             'start_date' => $job->start_date?->format('Y-m-d'),
             'end_date' => $job->end_date?->format('Y-m-d'),
             'detail_url' => tenant_route('jobs.jobDetail', [$job->slug, $location?->id]),

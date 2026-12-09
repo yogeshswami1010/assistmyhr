@@ -89,3 +89,15 @@ async function submitApplication(event) {
         submit.disabled = false;
     }
 }
+
+document.querySelectorAll('[data-view-job]').forEach(button => {
+    button.addEventListener('click', () => {
+        // Leave the signed parameters byte-for-byte intact.
+        location.assign(location.pathname + location.search + '&job=' + encodeURIComponent(button.dataset.viewJob));
+    });
+});
+
+document.querySelector('[data-back-to-jobs]')?.addEventListener('click', () => {
+    const query = location.search.slice(1).split('&').filter(parameter => !parameter.startsWith('job='));
+    location.assign(location.pathname + '?' + query.join('&'));
+});
