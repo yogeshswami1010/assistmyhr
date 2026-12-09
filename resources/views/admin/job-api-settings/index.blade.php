@@ -102,7 +102,7 @@
 
     <section class="rounded-2xl border border-[#E8E6E1] bg-white p-6">
         <h2 class="text-lg font-bold">Website jobs widget — HTML + CSS</h2>
-        <p class="mt-2 text-sm text-slate-600">Create an API feed above, then copy this into your website's HTML or Custom HTML block. The feed link is included automatically; your API key stays private. Jobs refresh every minute. Apply opens the ATS application form. Adjust the iframe height in the CSS to fit your website.</p>
+        <p class="mt-2 text-sm text-slate-600">Create an API feed above, then copy this into your website's HTML or Custom HTML block. The feed link is included automatically; your API key stays private. Job details and applications open inside the careers widget. Applications are saved in the ATS. Adjust the iframe height in the CSS to fit your website.</p>
         @forelse($integrations as $integration)
         <div class="mt-5 rounded-xl border p-4"><h3 class="font-semibold">{{ $integration->feed_scope === 'all' ? 'All active jobs' : ($integration->company?->company_name ?? 'Company feed') }} · {{ $integration->enabled ? 'Enabled' : 'Disabled' }}</h3>
         <textarea id="widget-code-{{ $integration->id }}" readonly rows="5" class="mt-3 w-full rounded-lg border p-3 font-mono text-xs" aria-label="HTML and CSS jobs widget">{{ $widgetCodes[$integration->id] }}</textarea>

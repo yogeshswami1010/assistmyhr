@@ -27,3 +27,8 @@ Use the staging base URL from ATS settings. Send these headers on each request:
 The ATS applies its existing duplicate-application settings. On a network
 timeout, avoid silently replaying a submission. A client website which uses
 only static hosting can add a forwarding serverless function without a database.
+
+The copy-and-paste Jobs widget in ATS Settings is an alternative to a custom
+integration. It displays job details and the application form inline and
+submits to the same ATS intake handler. Existing widget embeds pick up the
+updated behavior when the ATS deploys this version.
