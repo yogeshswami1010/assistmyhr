@@ -287,24 +287,38 @@ class AdminConsortiumRegistrationController extends AdminBaseController
     public function toggleTempStaffing(Request $request, ConsortiumRegistration $registration)
     {
         $add = $request->boolean('add');
-        $registration->forceFill([
-            'is_temp_staffing' => $add,
-            'temp_staffing_at' => $add ? now() : null,
-            'temp_staffing_by' => $add ? $this->user->id : null,
-        ])->save();
+        $registration->getConnection()->transaction(function () use ($registration, $add) {
+            $candidate = $registration->newQuery()->lockForUpdate()->findOrFail($registration->id);
+            if ((bool) $candidate->is_temp_staffing === $add) {
+                return;
+            }
+            $candidate->forceFill([
+                'is_temp_staffing' => $add,
+                'temp_staffing_at' => $add ? now() : null,
+                'temp_staffing_by' => $add ? $this->user->id : null,
+            ])->save();
+            $candidate->tempStaffingHistories()->create([
+                'user_id' => $this->user->id,
+                'action' => $add ? 'added' : 'removed',
+            ]);
+        });
 
-        $registration->tempStaffingHistories()->create([
-            'user_id' => $this->user->id,
-            'action' => $add ? 'added' : 'removed',
-        ]);
+        $message = $add ? 'Candidate added to Temp Staffing.' : 'Candidate removed from Temp Staffing.';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'is_temp_staffing' => $add,
+                'message' => $message,
+                'history' => view('admin.consortium-registrations.partials.temp-staffing-history', [
+                    'tempStaffingHistories' => $registration->tempStaffingHistories()->with('user:id,name')->get(),
+                ])->render(),
+            ]);
+        }
 
         $response = $request->boolean('return_to_profile')
             ? redirect()->route('admin.consortium-registrations.show', ['registration' => $registration->id] + $request->query())
             : back();
 
-        return $response->with('success', $add
-            ? 'Candidate added to Temp Staffing.'
-            : 'Candidate removed from Temp Staffing.');
+        return $response->with('success', $message);
     }
     public function destroy(ConsortiumRegistration $registration)
     {

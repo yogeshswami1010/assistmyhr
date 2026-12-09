@@ -57,25 +57,13 @@ body.consortium-profile-fullscreen #consortium-job-application-profile > .ja-two
 </form>
 <button id="consortium-temp-staffing-button" type="submit" form="consortium-temp-staffing-form" class="ja-pdf-btn"
         style="display:none;{{ $registration->is_temp_staffing ? 'background:#EFF6FF;color:#2563EB;border-color:#BFDBFE;' : '' }}"
-        @if($registration->is_temp_staffing) title="Remove from Temp Staffing" @endif>
+        aria-pressed="{{ $registration->is_temp_staffing ? 'true' : 'false' }}"
+        title="{{ $registration->is_temp_staffing ? 'Remove from Temp Staffing' : 'Add to Temp Staffing' }}">
     <i class="fa fa-users" aria-hidden="true"></i>
     <span>{{ $registration->is_temp_staffing ? 'In Temp Staffing' : 'Temp Staffing' }}</span>
 </button>
 <div id="consortium-temp-staffing-history" style="display:none">
-    <div class="ja-card" data-consortium-temp-history-card>
-        <div class="ja-card-title"><i class="fa fa-history"></i> Temp Staffing History</div>
-        @forelse($tempStaffingHistories as $history)
-            <div class="ja-info-row" style="align-items:center">
-                <span class="ja-info-label" style="width:auto">
-                    <span style="width:8px;height:8px;border-radius:50%;background:{{ $history->action === 'added' ? '#10B981' : '#EF4444' }}"></span>
-                    {{ $history->action === 'added' ? 'Added to Temp Staffing' : 'Returned to Consortium Registration' }}
-                </span>
-                <span class="ja-info-val" style="font-size:11px">{{ $history->user?->name ?? 'Unknown team member' }}<br><span style="color:#A0A8B5;font-weight:500">{{ $history->created_at->timezone('America/Toronto')->format('d M Y, h:i A') }} ET</span></span>
-            </div>
-        @empty
-            <p style="margin:0;color:#A0A8B5;font-size:11.5px">No Temp Staffing activity yet.</p>
-        @endforelse
-    </div>
+    @include('admin.consortium-registrations.partials.temp-staffing-history')
 </div>
 @endif
 <div id="consortium-personal-information" style="display:none">
@@ -182,13 +170,45 @@ body.consortium-profile-fullscreen #consortium-job-application-profile > .ja-two
         var $details = $host.find('#ja-tab-details');
         if ($details.length) $details.append($('#consortium-personal-information').html());
         var $toolbar = $host.find('.ja-profile-toolbar .ja-profile-tags').first();
-        if ($toolbar.length) $('#consortium-temp-staffing-button').css('display', 'inline-flex').appendTo($toolbar);
+        var $staffingButton = $('#consortium-temp-staffing-button');
+        var $staffingHistory = $('#consortium-temp-staffing-history');
+        if ($toolbar.length) $staffingButton.css('display', 'inline-flex').appendTo($toolbar);
         var appendTempStaffingHistory = function () {
             var $historyPane = $host.find('#ja-tab-history');
             if (!$historyPane.length || $historyPane.find('[data-consortium-temp-history-card]').length) return;
-            var historyHtml = $('#consortium-temp-staffing-history').html();
+            var historyHtml = $staffingHistory.html();
             if (historyHtml) $historyPane.append(historyHtml);
         };
+        $('#consortium-temp-staffing-form').on('submit', function (event) {
+            event.preventDefault();
+            if ($staffingButton.prop('disabled')) return;
+
+            var $form = $(this);
+            $staffingButton.prop('disabled', true);
+            $.ajax({url: $form.attr('action'), type: 'POST', dataType: 'json', data: $form.serialize()})
+                .done(function (response) {
+                    var isOn = response.is_temp_staffing;
+                    $form.find('[name="add"]').val(isOn ? 0 : 1);
+                    $staffingButton.attr({
+                        'aria-pressed': String(isOn),
+                        title: isOn ? 'Remove from Temp Staffing' : 'Add to Temp Staffing'
+                    }).css({
+                        background: isOn ? '#EFF6FF' : '',
+                        color: isOn ? '#2563EB' : '',
+                        borderColor: isOn ? '#BFDBFE' : ''
+                    }).find('span').text(isOn ? 'In Temp Staffing' : 'Temp Staffing');
+                    $staffingHistory.html(response.history);
+                    $host.find('[data-consortium-temp-history-card]').replaceWith(response.history);
+                    appendTempStaffingHistory();
+                    if (window.toastr) toastr.success(response.message);
+                })
+                .fail(function () {
+                    var message = 'Could not update Temp Staffing. Please try again.';
+                    if (window.toastr) toastr.error(message);
+                    else window.alert(message);
+                })
+                .always(function () { $staffingButton.prop('disabled', false); });
+        });
         var historyPane = $host.find('#ja-tab-history').get(0);
         if (historyPane && window.MutationObserver) {
             new MutationObserver(function () { appendTempStaffingHistory(); }).observe(historyPane, {childList:true, subtree:true});
