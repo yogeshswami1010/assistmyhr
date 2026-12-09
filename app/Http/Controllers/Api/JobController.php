@@ -106,11 +106,16 @@ class JobController extends Controller
             $rules[$field] = ($fields[$field]['required'] ? 'required|' : 'nullable|').$rule;
         }
 
-        if (!$fromWidget && $fields['term_agreement']['required']) {
+        if ($fromWidget) {
+            unset($rules['address'], $rules['city'], $rules['zip_code'], $rules['cover_letter']);
+        } elseif ($fields['term_agreement']['required']) {
             $rules['term_agreement'] = 'required|accepted';
         }
 
         $data = validator($request->all(), $rules)->validate();
+        if ($fromWidget) {
+            $data['cover_letter'] = '';
+        }
         if (isset($data['country']) || isset($data['state'])) {
             $countries = json_decode(file_get_contents(public_path('country-state-city/countries.json')), true)['countries'];
             $states = json_decode(file_get_contents(public_path('country-state-city/states.json')), true)['states'];
