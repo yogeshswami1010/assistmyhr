@@ -39,7 +39,12 @@ class JobController extends Controller
     {
         $job = $this->jobsQuery($request)->whereKey($id)->firstOrFail();
 
-        return response()->json(['status' => true, 'job' => $this->formatJob($job)]);
+        $details = $this->formatJob($job);
+        foreach (['description_html' => $job->job_description, 'requirements_html' => $job->job_requirement] as $key => $content) {
+            $details[$key] = strip_tags(\App\Services\EmailSignatureHtml::clean($content), '<div><p><br><strong><b><em><i><ul><ol><li><h2><h3><h4>');
+        }
+
+        return response()->json(['status' => true, 'job' => $details]);
     }
 
     public function applicationForm(Request $request, int $id)

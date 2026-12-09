@@ -24,12 +24,18 @@ document.querySelectorAll('[data-apply]').forEach(button => {
     button.addEventListener('click', async () => {
         const panel = document.getElementById(button.getAttribute('aria-controls'));
         panel.hidden = !panel.hidden;
-        button.setAttribute('aria-expanded', String(!panel.hidden));
-        if (panel.hidden || panel.querySelector('form, [data-success]')) return;
+        const triggers = document.querySelectorAll('[aria-controls="' + panel.id + '"]');
+        triggers.forEach(trigger => trigger.setAttribute('aria-expanded', String(!panel.hidden)));
+        if (panel.hidden) return;
+        const existing = panel.querySelector('input, [data-success]');
+        if (existing) {
+            existing.focus();
+            return;
+        }
 
         const status = panel.querySelector('[data-load-status]');
         status.textContent = 'Loading application…';
-        button.disabled = true;
+        triggers.forEach(trigger => { trigger.disabled = true; });
         try {
             // Append to the signed query without rewriting its original encoding.
             const url = location.pathname + location.search + '&apply=' + encodeURIComponent(button.dataset.apply);
@@ -41,12 +47,12 @@ document.querySelectorAll('[data-apply]').forEach(button => {
             if (!form) throw new Error('Application form unavailable.');
             await initializeLocations(form);
             form.addEventListener('submit', submitApplication);
-            panel.replaceChildren(form);
+            status.replaceWith(form);
             form.querySelector('input')?.focus();
         } catch {
             status.textContent = 'The application form could not load. Close it and try again.';
         } finally {
-            button.disabled = false;
+            triggers.forEach(trigger => { trigger.disabled = false; });
         }
     });
 });
