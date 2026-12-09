@@ -700,3 +700,109 @@ h6{
  .text-color{
     color: black;
  }
+.ats-attachments {
+    margin: 12px 0;
+}
+
+.ats-attachments-heading {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+    color: #334763;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ats-attachments-heading span {
+    padding: 1px 7px;
+    border-radius: 12px;
+    background: #e7eef8;
+    font-size: 11px;
+}
+
+.ats-attachments-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ats-attachment {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 100%;
+    padding: 8px 10px;
+    border: 1px solid #d4e0ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #1a3762;
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.ats-attachment:hover {
+    border-color: #91b9ee;
+    background: #f1f6ff;
+    color: #164b9f;
+    text-decoration: none;
+}
+
+.ats-attachment:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.ats-attachment-file {
+    flex: none;
+    padding: 8px;
+    border-radius: 6px;
+    background: #eaf2ff;
+    color: #2257a8;
+}
+
+.ats-attachment-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.ats-attachment-download {
+    flex: none;
+    color: #2257a8;
+}
+
+.ats-attachment-picker {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border: 1px dashed #c6d6ea;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.ats-attachment-picker input {
+    width: 100%;
+    font-size: 13px;
+}
+
+.ats-attachment-picker input::file-selector-button {
+    margin-right: 8px;
+    padding: 5px 9px;
+    border: 1px solid #c6d6ea;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a3762;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ats-attachment-picker small {
+    display: block;
+    margin-top: 5px;
+    color: #465a76;
+    font-size: 12px;
+}

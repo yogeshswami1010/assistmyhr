@@ -1570,13 +1570,18 @@ window.jaLoadCandidateEmailConversation = function (applicationId) {
         box.innerHTML = messages.map(function (message) {
             var outbound = message.direction === 'outbound';
             var body = escapeText(message.display_body === undefined ? message.body : message.display_body).replace(/\n/g, '<br>');
+            if (message.attachments?.length) {
+                body += '<section class="ats-attachments" aria-label="Attachments"><div class="ats-attachments-heading">Attachments <span>' +
+                    message.attachments.length + '</span></div><ul class="ats-attachments-list" role="list">' +
+                    message.attachments.map(function (file) {
+                        var name = escapeText(file.name);
+                        return '<li><a class="ats-attachment" download href="' + escapeText(file.url) + '" aria-label="Download ' + name + '">' +
+                            '<i class="fa-solid fa-file-lines ats-attachment-file" aria-hidden="true"></i><span class="ats-attachment-name">' +
+                            name + '</span><i class="fa-solid fa-download ats-attachment-download" aria-hidden="true"></i></a></li>';
+                    }).join('') + '</ul></section>';
+            }
             if (message.quoted_body) {
                 body += '<details style="margin-top:8px;font-size:11px;opacity:.85"><summary style="cursor:pointer;font-weight:600">Show quoted email</summary><div style="margin-top:6px;max-height:220px;overflow:auto;line-height:1.45">' + escapeText(message.quoted_body).replace(/\n/g, '<br>') + '</div></details>';
-            }
-            if (message.attachments?.length) {
-                body += '<ul style="margin:8px 0;padding-left:18px">' + message.attachments.map(function (file) {
-                    return '<li><a style="color:inherit;text-decoration:underline" download href="' + escapeText(file.url) + '">' + escapeText(file.name) + '</a></li>';
-                }).join('') + '</ul>';
             }
             var date = new Date(message.received_at || message.created_at);
             var timestamp = isNaN(date.getTime()) ? '' : date.toLocaleString();
