@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Front\FrontJobsController;
+use App\Http\Requests\FrontJobApplication;
 use App\Job;
+use App\Rules\CheckApplication;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
@@ -36,6 +40,127 @@ class JobController extends Controller
         $job = $this->jobsQuery($request)->whereKey($id)->firstOrFail();
 
         return response()->json(['status' => true, 'job' => $this->formatJob($job)]);
+    }
+
+    public function applicationForm(Request $request, int $id)
+    {
+        $job = $this->applicableJob($request, $id);
+
+        return response()->json([
+            'job_id' => $job->id,
+            'fields' => $this->applicationFields($job),
+            'questions' => $job->questions->map(fn ($question) => [
+                'id' => $question->id,
+                'label' => $question->question,
+                'type' => $question->type,
+                'required' => $question->required === 'yes',
+                'options' => $question->type === 'radio' ? explode(',', $question->answer_type ?? '') : [],
+            ])->values(),
+            'submission_url' => url('/api/jobs/'.$job->id.'/applications'),
+            'upload_limits' => ['extensions' => ['pdf', 'doc', 'docx'], 'max_kb' => 10240],
+        ]);
+    }
+
+    public function apply(Request $request, int $id, FrontJobsController $applications)
+    {
+        $job = $this->applicableJob($request, $id);
+        $request->merge(['job_id' => $job->id]);
+        $fields = $this->applicationFields($job);
+        $rules = [
+            'full_name' => 'required|string|max:191',
+            'email' => ['required', 'email', 'max:191'],
+            'phone' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:191',
+            'cover_letter' => 'nullable|string|max:20000',
+            'resume' => [$fields['resume']['required'] ? 'required' : 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+            'answer' => 'prohibited',
+        ];
+
+        if ($job->questions->isNotEmpty()) {
+            $rules['answer'] = 'sometimes|array:'.implode(',', $job->questions->modelKeys());
+        }
+        foreach ($job->questions as $question) {
+            $rules['answer.'.$question->id] = [
+                $question->required === 'yes' ? 'required' : 'nullable',
+                ...match ($question->type) {
+                    'text' => ['string', 'max:10000'],
+                    'radio' => ['string', Rule::in(explode(',', $question->answer_type ?? ''))],
+                    default => ['file', 'mimes:pdf,doc,docx', 'max:10240'],
+                },
+            ];
+        }
+        foreach ([
+            'photo' => 'image|mimes:jpeg,png|max:2048',
+            'term_agreement' => 'accepted',
+            'gender' => 'in:male,female,others',
+            'dob' => 'date|before:today',
+            'country' => 'integer|min:1',
+            'state' => 'integer|min:1',
+            'city' => 'string|max:191',
+            'zip_code' => 'string|max:30',
+        ] as $field => $rule) {
+            $rules[$field] = ($fields[$field]['required'] ? 'required|' : 'nullable|').$rule;
+        }
+
+        $data = validator($request->all(), $rules)->validate();
+        if (isset($data['country']) || isset($data['state'])) {
+            $countries = json_decode(file_get_contents(public_path('country-state-city/countries.json')), true)['countries'];
+            $states = json_decode(file_get_contents(public_path('country-state-city/states.json')), true)['states'];
+            $countryExists = isset($data['country']) && collect($countries)->contains(fn ($country) => $country['id'] == $data['country']);
+            $stateExists = $countryExists && isset($data['state']) && collect($states)->contains(fn ($state) =>
+                $state['id'] == $data['state'] && $state['country_id'] == $data['country']);
+            if (!$countryExists || !$stateExists) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    $countryExists ? 'state' : 'country' => 'Select a valid country and state.',
+                ]);
+            }
+        }
+
+        // Forward only validated fields. The hosted form accepts internal fields that external clients must never set.
+        $application = FrontJobApplication::createFrom($request);
+        $application->query->replace([]);
+        $application->files->replace([]);
+        $application->replace($data);
+        $application->files->replace(array_intersect_key($request->allFiles(), $data));
+        $application->merge(['job_id' => $job->id]);
+
+        $result = $job->getConnection()->transaction(function () use ($job, $request, $applications, $application) {
+            $this->jobsQuery($request)->withinPublicationWindow()->whereKey($job->id)->lockForUpdate()->firstOrFail(['id']);
+            validator($application->all(), ['email' => [new CheckApplication]])->validate();
+
+            return $applications->saveApplication($application);
+        });
+
+        return response()->json($result, 201);
+    }
+
+    private function applicableJob(Request $request, int $id): Job
+    {
+        return $this->jobsQuery($request)->withinPublicationWindow()->with('questions')->whereKey($id)->firstOrFail();
+    }
+
+    private function applicationFields(Job $job): array
+    {
+        $columns = $job->required_columns ?? [];
+        $sections = $job->section_visibility ?? [];
+        $required = [
+            'full_name' => true,
+            'email' => true,
+            'phone' => false,
+            'address' => false,
+            'cover_letter' => false,
+            'resume' => ($sections['resume'] ?? null) === 'yes',
+            'photo' => ($sections['profile_image'] ?? null) === 'yes',
+            'term_agreement' => ($sections['terms_and_conditions'] ?? null) === 'yes',
+            'gender' => (bool) ($columns['gender'] ?? false),
+            'dob' => (bool) ($columns['dob'] ?? false),
+            'country' => (bool) ($columns['country'] ?? false),
+            'state' => (bool) ($columns['country'] ?? false),
+            'city' => (bool) ($columns['country'] ?? false),
+            'zip_code' => false,
+        ];
+
+        return array_map(fn ($value) => ['required' => $value], $required);
     }
 
     private function jobsQuery(Request $request)
@@ -72,6 +197,7 @@ class JobController extends Controller
             'end_date' => $job->end_date?->format('Y-m-d'),
             'detail_url' => tenant_route('jobs.jobDetail', [$job->slug, $location?->id]),
             'api_detail_url' => url('/api/jobs/'.$job->id),
+            'application_form_url' => url('/api/jobs/'.$job->id.'/application-form'),
             'apply_url' => tenant_route('jobs.jobApply', [$job->slug, $location?->id]),
         ];
     }

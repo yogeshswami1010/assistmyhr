@@ -43,6 +43,13 @@ class InitializeSaasTenant
         } elseif ($api) {
             $token = $request->bearerToken();
             $tenant = $token ? ApiKey::where('token_hash', hash('sha256', $token))->first()?->tenant : null;
+            if (!$tenant && is_string($token) && preg_match('/\Ajobs_[a-f0-9]{64}\z/', $token)) {
+                $workspace = $request->header('X-ATS-Workspace') ?? $request->query('workspace', 'main');
+                if (is_string($workspace) && preg_match('/\A[a-z0-9][a-z0-9-]{1,49}\z/', $workspace)) {
+                    $tenant = Tenant::where('slug', $workspace)->first();
+                }
+            }
+            // The Jobs API middleware still verifies that the bearer key belongs to the selected workspace.
             if (!$tenant || !$tenant->hasAccess()) { return response()->json(['status' => false, 'message' => 'Invalid key or unavailable subscription.'], 401); }
         } else {
             $login = $request->is('login') && $request->isMethod('POST');
