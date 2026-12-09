@@ -36,10 +36,6 @@
         @if($job['requirements_html'])
             <section><h2>Requirements</h2><div>{!! $job['requirements_html'] !!}</div></section>
         @endif
-        <div id="{{ $panelId }}" class="job-detail-application" hidden>
-            <h2>Apply for this Job</h2>
-            <p data-load-status role="status"></p>
-        </div>
     </main>
     <aside aria-label="Job information">
         <dl class="job-detail-card job-detail-facts">
@@ -52,3 +48,7 @@
         <button type="button" class="apply" data-apply="{{ (int) $job['id'] }}" aria-expanded="false" aria-controls="{{ $panelId }}">Apply for this Job</button>
     </aside>
 </div>
+<main id="{{ $panelId }}" class="job-detail-card job-detail-application" aria-labelledby="widget-application-title" hidden>
+    <h1 id="widget-application-title">Apply for this Job</h1>
+    <p data-load-status role="status"></p>
+</main>
