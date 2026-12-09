@@ -3,7 +3,6 @@ async function initializeLocations(form) {
     if (!country) return;
 
     const state = form.elements.namedItem('state');
-    const base = document.currentScript?.dataset.locations;
     const paths = ['countries', 'states'];
     const datasets = await Promise.all(paths.map(async name => {
         const response = await fetch(new URL('../country-state-city/' + name + '.json', widgetScript));
@@ -63,15 +62,19 @@ async function submitApplication(event) {
     const submit = form.querySelector('[type="submit"]');
     if (submit.disabled) return;
     const error = form.querySelector('[role="alert"]');
+    const originalLabel = submit.textContent;
     error.hidden = true;
     submit.disabled = true;
+    submit.textContent = 'Submitting application…';
+    form.setAttribute('aria-busy', 'true');
     try {
         const response = await fetch(form.action, {
             method: 'POST',
             headers: {Accept: 'application/json'},
             body: new FormData(form),
         });
-        const result = await response.json();
+        const result = response.headers.get('Content-Type')?.includes('application/json')
+            ? await response.json() : {};
         if (!response.ok || result.status !== 'success') {
             const message = response.status === 422
                 ? Object.values(result.errors || {}).flat().join(' ')
@@ -86,13 +89,16 @@ async function submitApplication(event) {
         confirmation.setAttribute('role', 'status');
         confirmation.tabIndex = -1;
         confirmation.textContent = 'Application submitted. Thank you for applying.';
-        form.replaceWith(confirmation);
+        confirmation.className = 'widget-confirmation';
+        document.body.replaceChildren(confirmation);
         confirmation.focus();
     } catch {
         error.textContent = 'We could not confirm the submission. Check for a confirmation email before trying again.';
         error.hidden = false;
     } finally {
         submit.disabled = false;
+        submit.textContent = originalLabel;
+        form.removeAttribute('aria-busy');
     }
 }
 

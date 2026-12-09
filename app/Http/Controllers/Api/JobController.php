@@ -137,11 +137,11 @@ class JobController extends Controller
         $application->files->replace(array_intersect_key($request->allFiles(), $data));
         $application->merge(['job_id' => $job->id]);
 
-        $result = $job->getConnection()->transaction(function () use ($job, $request, $applications, $application) {
+        $result = $job->getConnection()->transaction(function () use ($job, $request, $applications, $application, $fromWidget) {
             $this->jobsQuery($request)->withinPublicationWindow()->whereKey($job->id)->lockForUpdate()->firstOrFail(['id']);
             validator($application->all(), ['email' => [new CheckApplication]])->validate();
 
-            return $applications->saveApplication($application);
+            return $applications->saveApplication($application, deferNotifications: $fromWidget);
         });
 
         return response()->json($result, 201);
