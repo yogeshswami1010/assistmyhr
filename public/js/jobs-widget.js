@@ -47,7 +47,6 @@ document.querySelectorAll('[data-apply]').forEach(button => {
             await initializeLocations(form);
             form.addEventListener('submit', submitApplication);
             status.replaceWith(form);
-            document.body.classList.add('widget-applying');
             form.querySelector('input')?.focus();
         } catch {
             status.textContent = 'The application form could not load. Close it and try again.';
