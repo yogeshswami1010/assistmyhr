@@ -48,7 +48,7 @@
     .mailbox-reader-header h2 { margin:0 0 12px; font-size:21px; font-weight:750; }
     .mailbox-reader-header p { margin:5px 0; font-size:13px; color:#465a76; }
     .mailbox-reader-body { margin:0; padding:22px 24px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.65; }
-    .mailbox-reader-attachments { padding:14px 24px; background:#f8fafc; border-bottom:1px solid #e0e7f0; }
+    .mailbox-reader-attachments { padding:14px 24px; background:#f8fafc; border-top:1px solid #e0e7f0; }
     .mailbox-reader-attachments .ats-attachments { margin:0; }
     .mailbox-thread { display:inline-block; margin-top:8px; font-weight:650; font-size:13px; color:#1b4da6; }
     .mailbox-empty { padding:22px; color:#50627d; font-size:13px; }
@@ -124,12 +124,12 @@
                         @endif
                         <a class="mailbox-thread" href="{{ tenant_route('admin.job-applications.table', ['open' => $message->job_application_id, 'tab' => $message->source === 'client' ? 'client-reviews' : 'email-conversation', 'from' => 'mailbox', 'mailbox_filter' => $filter, 'mailbox_q' => $search, 'mailbox_page' => $messages->currentPage(), 'mailbox_message' => $key]) }}">Open conversation →</a>
                     </header>
+                    <p class="mailbox-reader-body">{{ $message->body }}</p>
                     @if(!empty($attachments[$message->source][$message->id]))
                         <div class="mailbox-reader-attachments">
                             @include('admin.partials.email-attachment-links', ['files' => $attachments[$message->source][$message->id]])
                         </div>
                     @endif
-                    <p class="mailbox-reader-body">{{ $message->body }}</p>
                 </template>
             @empty
                 <p class="mailbox-empty">No messages match your filters.</p>

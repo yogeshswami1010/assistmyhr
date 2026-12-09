@@ -64,7 +64,7 @@ class AtsEmailAttachments
         $key = self::key($source);
         return AtsEmailAttachment::whereIn($key, $messageIds)->orderBy('id')->get(['id', $key, 'name'])
             ->groupBy($key)->map(fn ($files) => $files->map(fn ($file) => [
-                'name' => $file->name, 'url' => $file->download_url,
+                'name' => $file->name, 'url' => $file->download_url, 'preview_url' => $file->previewUrl(),
             ])->all())->all();
     }
 

@@ -732,6 +732,7 @@ h6{
 
 .ats-attachment {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     height: 100%;
@@ -744,14 +745,7 @@ h6{
     text-decoration: none;
 }
 
-.ats-attachment:hover {
-    border-color: #91b9ee;
-    background: #f1f6ff;
-    color: #164b9f;
-    text-decoration: none;
-}
-
-.ats-attachment:focus-visible {
+.ats-attachment-actions a:focus-visible {
     outline: 2px solid #2563eb;
     outline-offset: 2px;
 }
@@ -765,15 +759,29 @@ h6{
 }
 
 .ats-attachment-name {
-    flex: 1;
+    flex: 1 1 130px;
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: 600;
 }
 
-.ats-attachment-download {
-    flex: none;
+.ats-attachment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: auto;
+    gap: 4px 8px;
+}
+
+.ats-attachment-actions a {
+    padding: 4px 5px;
+    border-radius: 4px;
     color: #2257a8;
+    font-weight: 650;
+}
+
+.ats-attachment-actions a:hover {
+    background: #eaf2ff;
+    text-decoration: underline;
 }
 
 .ats-attachment-picker {

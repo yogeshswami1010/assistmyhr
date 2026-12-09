@@ -4,11 +4,16 @@
         <ul class="ats-attachments-list" role="list">
             @foreach($files as $file)
                 <li>
-                    <a class="ats-attachment" href="{{ $file['url'] }}" download aria-label="Download {{ $file['name'] }}">
+                    <div class="ats-attachment">
                         <i class="fa-solid fa-file-lines ats-attachment-file" aria-hidden="true"></i>
                         <span class="ats-attachment-name">{{ $file['name'] }}</span>
-                        <i class="fa-solid fa-download ats-attachment-download" aria-hidden="true"></i>
-                    </a>
+                        <div class="ats-attachment-actions">
+                            @if(!empty($file['preview_url']))
+                                <a href="{{ $file['preview_url'] }}" target="_blank" rel="noopener noreferrer" aria-label="Preview {{ $file['name'] }} (opens in a new tab)">Preview</a>
+                            @endif
+                            <a href="{{ $file['url'] }}" download aria-label="Download {{ $file['name'] }}">Download</a>
+                        </div>
+                    </div>
                 </li>
             @endforeach
         </ul>

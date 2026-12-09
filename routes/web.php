@@ -171,6 +171,7 @@ Route::middleware('auth')->group(function () {
             Route::get('mailbox', [\App\Http\Controllers\Admin\AdminMailboxController::class, 'index'])->middleware(RequireTenantFeature::class.':mailbox')->name('mailbox.index');
             Route::get('mailbox/recipients', [\App\Http\Controllers\Admin\AdminMailboxController::class, 'recipients'])->middleware(RequireTenantFeature::class.':mailbox')->name('mailbox.recipients');
             Route::get('email-attachments/{id}', [\App\Http\Controllers\Admin\AtsEmailAttachmentController::class, 'download'])->whereNumber('id')->name('email-attachments.download');
+            Route::get('email-attachments/{id}/preview', [\App\Http\Controllers\Admin\AtsEmailAttachmentController::class, 'preview'])->whereNumber('id')->name('email-attachments.preview');
             Route::post('/welcome/dismiss', [AdminDashboardController::class, 'dismissWelcome'])->name('welcome.dismiss');
 
             Route::get('job-applications/{id}/calls', [\App\Http\Controllers\Admin\CandidateCallController::class, 'index'])->name('candidate-calls.index');
