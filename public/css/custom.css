@@ -769,19 +769,42 @@ h6{
     display: flex;
     flex-wrap: wrap;
     margin-left: auto;
-    gap: 4px 8px;
+    gap: 8px;
 }
 
 .ats-attachment-actions a {
-    padding: 4px 5px;
-    border-radius: 4px;
-    color: #2257a8;
-    font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 11px;
+    border: 1px solid #acc3e9;
+    border-radius: 7px;
+    background: #fff;
+    color: #194782;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
 }
 
-.ats-attachment-actions a:hover {
+.ats-attachment-actions .ats-attachment-preview:hover {
     background: #eaf2ff;
-    text-decoration: underline;
+    border-color: #7da4dc;
+    color: #123c75;
+}
+
+.ats-attachment-actions .ats-attachment-download {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+    color: #fff;
+}
+
+.ats-attachment-actions .ats-attachment-download:hover {
+    border-color: #173ea8;
+    background: #173ea8;
+    color: #fff;
 }
 
 .ats-attachment-picker {

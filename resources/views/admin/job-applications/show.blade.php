@@ -1578,11 +1578,12 @@ window.jaLoadCandidateEmailConversation = function (applicationId) {
                     message.attachments.length + '</span></div><ul class="ats-attachments-list" role="list">' +
                     message.attachments.map(function (file) {
                         var name = escapeText(file.name);
-                        var preview = file.preview_url ? '<a href="' + escapeText(file.preview_url) +
-                            '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + name + ' (opens in a new tab)">Preview</a>' : '';
+                        var preview = file.preview_url ? '<a class="ats-attachment-preview" href="' + escapeText(file.preview_url) +
+                            '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + name + ' (opens in a new tab)"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview</a>' : '';
                         return '<li><div class="ats-attachment"><i class="fa-solid fa-file-lines ats-attachment-file" aria-hidden="true"></i>' +
                             '<span class="ats-attachment-name">' + name + '</span><div class="ats-attachment-actions">' + preview +
-                            '<a download href="' + escapeText(file.url) + '" aria-label="Download ' + name + '">Download</a></div></div></li>';
+                            '<a class="ats-attachment-download" download href="' + escapeText(file.url) + '" aria-label="Download ' + name +
+                            '"><i class="fa-solid fa-download" aria-hidden="true"></i> Download</a></div></div></li>';
                     }).join('') + '</ul></section>';
             }
             var date = new Date(message.received_at || message.created_at);
