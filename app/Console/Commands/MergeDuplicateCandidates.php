@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 class MergeDuplicateCandidates extends Command
 {
     protected $signature = 'candidates:merge-duplicates {--workspace= : Workspace slug in SaaS mode} {--email= : Preview or merge one exact email address} {--apply : Save the merges}';
-    protected $description = 'Preview or merge duplicate manually added candidates by email';
+    protected $description = 'Preview or merge duplicate candidates by exact email';
 
     public function handle(MergeManualCandidates $merger, TenantContext $context): int
     {
@@ -49,7 +49,7 @@ class MergeDuplicateCandidates extends Command
                 $count = $merger->merge($email, $dryRun)['count'];
                 $this->info($dryRun ? "Preview: {$count} duplicate records can be merged." : "Merged {$count} duplicate records.");
                 if ($count === 0) {
-                    $this->line('Merges require the same email and a compatible job grouping with a manually added or legacy database profile.');
+                    $this->line('Fewer than two active profiles match this email.');
                 }
 
                 return self::SUCCESS;
@@ -58,7 +58,6 @@ class MergeDuplicateCandidates extends Command
             $duplicates = $merger->candidates()->selectRaw('LOWER(TRIM(email)) AS normalized_email')
                 ->groupByRaw('LOWER(TRIM(email))')
                 ->havingRaw('COUNT(*) > 1')
-                ->havingRaw('SUM(CASE WHEN candidate_origin = ? OR (candidate_origin IS NULL AND is_candidate = ? AND job_id IS NULL) THEN 1 ELSE 0 END) > 0', ['internal', 1])
                 ->pluck('normalized_email');
 
             $count = 0;

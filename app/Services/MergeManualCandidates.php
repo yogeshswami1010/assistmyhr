@@ -33,38 +33,18 @@ class MergeManualCandidates
             $matches = $this->matchingCandidates($email)
                 ->when($approvedSources !== null, fn ($query) => $query->whereKey([...$approvedSources, $applicationId]))
                 ->orderBy('id')->lockForUpdate()->get();
-            $jobIds = $matches->pluck('job_id')->filter()->unique();
-            // A database profile can be associated with an application only when there is a single possible job.
-            $groups = $jobIds->count() > 1 ? $matches->groupBy(fn ($row) => $row->job_id ?? 'database') : collect([$matches]);
-            $result = ['count' => 0, 'id' => $applicationId];
+            $target = $matches->pop();
+            if (!$target || ($applicationId !== null && $target->id !== $applicationId && !$matches->contains('id', $applicationId))) {
+                return ['count' => 0, 'id' => $applicationId];
+            }
 
-            foreach ($groups as $group) {
-                if (!$group->contains(fn ($candidate) => $candidate->candidate_origin === 'internal'
-                    || ($candidate->candidate_origin === null && $candidate->is_candidate && !$candidate->job_id))) {
-                    continue;
-                }
-
-                $target = $group->pop();
-                if (!$target) {
-                    continue;
-                }
-                $sources = $group->reverse();
-                if ($applicationId !== null) {
-                    if ($target->id !== $applicationId && !$sources->contains('id', $applicationId)) {
-                        continue;
-                    }
-                    $result['id'] = $target->id;
-                }
-                $result['count'] += $sources->count();
-                if ($dryRun || $sources->isEmpty()) {
-                    continue;
-                }
-                foreach ($sources as $source) {
+            if (!$dryRun) {
+                foreach ($matches->reverse() as $source) {
                     $this->mergeInto($target, $source);
                 }
             }
 
-            return $result;
+            return ['count' => $matches->count(), 'id' => $target->id];
         }, 3);
     }
 
@@ -75,14 +55,17 @@ class MergeManualCandidates
                 $target->job_id = $source->job_id;
                 $target->is_candidate = false;
                 $target->job_board_source = $source->job_board_source;
-            }
-            $initial = ApplicationStatus::initialForJob((int) $target->job_id)?->id;
-            if ($source->status_id && (!$target->status_id || $target->status_id == $initial)) {
+                $target->location_id = $source->location_id;
                 $target->status_id = $source->status_id;
+            } elseif ((int) $target->job_id === (int) $source->job_id && $source->status_id) {
+                $initial = ApplicationStatus::initialForJob((int) $target->job_id)?->id;
+                if (!$target->status_id || $target->status_id == $initial) {
+                    $target->status_id = $source->status_id;
+                }
             }
         }
 
-        foreach (['phone', 'address', 'city', 'country', 'state', 'zip_code', 'gender', 'dob', 'photo', 'cover_letter', 'location_id'] as $field) {
+        foreach (['phone', 'address', 'city', 'country', 'state', 'zip_code', 'gender', 'dob', 'photo', 'cover_letter'] as $field) {
             if (blank($target->{$field}) && filled($source->{$field})) {
                 $target->{$field} = $source->{$field};
             }
@@ -102,8 +85,11 @@ class MergeManualCandidates
 
         $connection = $target->getConnection();
         $schema = $connection->getSchemaBuilder();
-        foreach (['applicant_notes', 'job_application_status_histories', 'candidate_profile_activities',
-            'candidate_email_messages', 'applicant_sms_messages'] as $table) {
+        $relatedTables = ['applicant_notes', 'candidate_profile_activities', 'candidate_email_messages', 'applicant_sms_messages'];
+        if ((int) $target->job_id === (int) $source->job_id) {
+            $relatedTables[] = 'job_application_status_histories';
+        }
+        foreach ($relatedTables as $table) {
             if ($schema->hasColumn($table, 'job_application_id')) {
                 $connection->table($table)->where('job_application_id', $source->id)
                     ->update(['job_application_id' => $target->id]);

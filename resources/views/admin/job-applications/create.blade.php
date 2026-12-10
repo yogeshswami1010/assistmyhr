@@ -1755,10 +1755,8 @@
             var list = document.getElementById('duplicate-applicant-matches');
             var confirmButton = document.getElementById('duplicate-applicant-confirm');
             document.getElementById('duplicate-applicant-description').textContent = details.can_merge
-                ? 'Review the matching profiles. Merge saves the new profile and carries over the existing applicant notes. Decline leaves the existing records as they are.'
-                : details.can_save_separately
-                    ? 'This email is already associated with another job. You can save a separate application for the selected job.'
-                    : 'Review the existing profiles. A merge is unavailable for this submission.';
+                ? 'Review the matching profiles. Merge combines profiles with this email, including those linked to other jobs, and carries over their applicant notes. Decline leaves the existing records as they are.'
+                : 'Review the existing profiles. A merge is unavailable for this submission.';
             list.replaceChildren();
             details.matches.forEach(function (match) {
                 var row = document.createElement('li');
@@ -1771,9 +1769,9 @@
                 row.appendChild(link);
                 list.appendChild(row);
             });
-            confirmButton.hidden = !details.can_merge && !details.can_save_separately;
-            confirmButton.value = details.can_merge ? 'merge' : 'separate';
-            confirmButton.textContent = details.can_merge ? 'Merge profiles' : 'Save for this job';
+            confirmButton.hidden = !details.can_merge;
+            confirmButton.value = 'merge';
+            confirmButton.textContent = 'Merge profiles';
             dialog.returnValue = 'decline';
             return new Promise(function (resolve) {
                 dialog.addEventListener('close', function () { resolve(dialog.returnValue); }, {once: true});
@@ -1789,7 +1787,7 @@
                     if (xhr.status !== 409 || xhr.responseJSON?.status !== 'duplicate') throw xhr;
                     var details = xhr.responseJSON;
                     var decision = await reviewDuplicateApplicant(details);
-                    if (decision !== 'merge' && decision !== 'separate') return null;
+                    if (decision !== 'merge') return null;
                     data.set('duplicate_decision', decision);
                     data.set('duplicate_confirmation', details.confirmation);
                 }
