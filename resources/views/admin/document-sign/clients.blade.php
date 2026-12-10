@@ -155,7 +155,7 @@
             </label>
             <div>
                 <div class="font-medium">Email body (optional)</div>
-                @include('admin.job-applications.partials.client-review-editor', ['editorId' => 'client-signing-message'])
+                @include('admin.job-applications.partials.client-review-editor', ['editorId' => 'client-signing-message', 'showEmailAttachments' => false])
                 <textarea name="client_message" hidden>{{ old('client_message') }}</textarea>
                 <p id="client-signing-message-error" class="text-sm text-red-700" role="alert" hidden></p>
             </div>

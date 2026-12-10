@@ -10,4 +10,6 @@
     </div>
     <div id="{{ $editorId }}" class="ja-review-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message to client" data-placeholder="Write your message to the client…"></div>
 </div>
-@include('admin.partials.email-attachment-input', ['attachmentInputId' => $editorId.'-attachments'])
+@if($showEmailAttachments ?? true)
+    @include('admin.partials.email-attachment-input', ['attachmentInputId' => $editorId.'-attachments'])
+@endif
