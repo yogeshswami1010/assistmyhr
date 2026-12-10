@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Saas\Tenant;
+use App\Saas\TenantContext;
+use App\Services\MergeManualCandidates;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
+
+class MergeDuplicateCandidates extends Command
+{
+    protected $signature = 'candidates:merge-duplicates {--workspace= : Workspace slug in SaaS mode} {--apply : Save the merges}';
+    protected $description = 'Preview or merge duplicate manually added candidates by email';
+
+    public function handle(MergeManualCandidates $merger, TenantContext $context): int
+    {
+        try {
+            if (config('saas.enabled')) {
+                $tenant = Tenant::where('slug', $this->option('workspace'))->first();
+                if (!$tenant) {
+                    $this->error('Provide a valid workspace slug with --workspace.');
+
+                    return self::FAILURE;
+                }
+                $context->activate($tenant);
+            }
+            if (!Schema::hasColumn('candidate_profile_activities', 'source_application_id')) {
+                $this->error('Apply the candidate merge migration to this workspace first.');
+
+                return self::FAILURE;
+            }
+
+            $dryRun = !$this->option('apply');
+            $duplicates = $merger->candidates()->selectRaw('LOWER(TRIM(email)) AS normalized_email')
+                ->groupByRaw('LOWER(TRIM(email))')->havingRaw('COUNT(*) > 1')->pluck('normalized_email');
+
+            $count = 0;
+            foreach ($duplicates as $email) {
+                $count += $merger->merge($email, $dryRun)['count'];
+            }
+            $this->info($dryRun ? "Preview: {$count} duplicate records can be merged." : "Merged {$count} duplicate records.");
+
+            return self::SUCCESS;
+        } finally {
+            if ($context->current()) {
+                $context->reset();
+            }
+        }
+    }
+}

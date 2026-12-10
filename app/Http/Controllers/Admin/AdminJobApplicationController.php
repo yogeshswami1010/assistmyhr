@@ -1103,9 +1103,11 @@ class AdminJobApplicationController extends AdminBaseController
             }
         }
 
-            return Reply::successWithData(__('menu.jobApplications').' '.__('messages.createdSuccessfully'),
-                $request->input('is_bulk') ? ['id' => $jobApplication->id] : ['redirect' => route('admin.job-applications.table')]
-            );
+        $merged = app(\App\Services\MergeManualCandidates::class)->merge($jobApplication->email, applicationId: $jobApplication->id);
+
+        return Reply::successWithData(__('menu.jobApplications').' '.__('messages.createdSuccessfully'),
+            $request->input('is_bulk') ? ['id' => $merged['id']] : ['redirect' => route('admin.job-applications.table')]
+        );
             
     }
 

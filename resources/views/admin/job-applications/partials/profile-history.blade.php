@@ -118,7 +118,12 @@
     @forelse($application->profileActivities as $activity)
         <div style="padding:10px 0;border-bottom:1px solid #eee;font-size:12px">
             <strong>{{ $activity->actor_name ?? ($application->candidate_origin === 'job_application' && $activity->action === 'created' ? 'Candidate' : 'System') }}</strong>
-            — {{ $activity->action === 'cv_parsed' ? 'parsed this CV' : 'created this candidate profile' }}
+            @if($activity->action === 'merged')
+                — merged candidate profile #{{ $activity->source_application_id }} into this profile.
+                <a href="{{ tenant_route('admin.job-applications.table', ['open' => $activity->source_application_id]) }}" target="_blank" rel="noopener">View original</a>
+            @else
+                — {{ $activity->action === 'cv_parsed' ? 'parsed this CV' : 'created this candidate profile' }}
+            @endif
             <div style="color:#8892A0;font-size:11px">{{ $activity->created_at->timezone($global->timezone ?? config('app.timezone'))->format('d M Y, h:i A') }}</div>
         </div>
     @empty

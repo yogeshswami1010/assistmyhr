@@ -74,13 +74,13 @@ class JobApplication extends Model
             }
         });
     }
-    public function recordProfileActivity(string $action): void {
+    public function recordProfileActivity(string $action, ?int $sourceApplicationId = null): void {
         $actor = auth()->user();
         $this->profileActivities()->create([
             'action' => $action,
             'user_id' => $actor?->id,
             'actor_name' => $actor?->name,
-        ]);
+        ] + ($sourceApplicationId === null ? [] : ['source_application_id' => $sourceApplicationId]));
     }
 
     public function documents()
