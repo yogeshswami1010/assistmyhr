@@ -98,6 +98,9 @@ class AdminJobsController extends AdminBaseController
                 $job->{$field} = $request->boolean($field);
             }
         }
+        if ($request->has('publish_on_drjob') && $job->getConnection()->getSchemaBuilder()->hasColumn('jobs', 'publish_on_drjob')) {
+            $job->publish_on_drjob = $request->boolean('publish_on_drjob');
+        }
         if ($request->has('publish_on_talent')) {
             if ($job->supportsTalentPublishing()) {
                 $job->publish_on_talent = $request->boolean('publish_on_talent');

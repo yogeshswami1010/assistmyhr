@@ -820,6 +820,9 @@
                         <p class="text-xs text-slate-600">Choose where to publish this job while it is open and publicly available.</p>
                         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         @foreach(config('job-boards.xml') as $board => $details)
+                            @if($board === 'drjob' && !(new \App\Job)->getConnection()->getSchemaBuilder()->hasColumn('jobs', 'publish_on_drjob'))
+                                @continue
+                            @endif
                             @if($board === 'talent' && !($job ?? new \App\Job)->supportsTalentPublishing())
                                 <p class="mt-3 text-xs text-amber-800">{{ __('Talent.com publishing requires a workspace database update.') }}</p>
                                 @continue

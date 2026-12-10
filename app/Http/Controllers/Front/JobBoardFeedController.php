@@ -41,6 +41,11 @@ class JobBoardFeedController
         return $this->feed('publish_on_talent');
     }
 
+    public function drjob(): Response
+    {
+        return $this->feed('publish_on_drjob');
+    }
+
     private function feed(string $selection): Response
     {
         $xml = new XMLWriter;
@@ -51,6 +56,11 @@ class JobBoardFeedController
             'publish_on_jobillico' => 'request',
             default => 'source',
         });
+
+        if ($selection === 'publish_on_drjob') {
+            $xml->writeElement('publisher', 'AssistMyHR');
+            $xml->writeElement('publisherurl', url('/'));
+        }
 
         if (config('saas.enabled')) {
             $tenants = Tenant::where('status', 'active')->withEnabledFeature('job_board_publishing')->with('subscription');
@@ -89,7 +99,8 @@ class JobBoardFeedController
         $postJobFree = $selection === 'publish_on_postjobfree';
         $jobillico = $selection === 'publish_on_jobillico';
         $talent = $selection === 'publish_on_talent';
-        if (($jobillico && !$query->getModel()->getConnection()->getSchemaBuilder()->hasColumn('jobs', $selection))
+        $drjob = $selection === 'publish_on_drjob';
+        if ((($jobillico || $drjob) && !$query->getModel()->getConnection()->getSchemaBuilder()->hasColumn('jobs', $selection))
             || ($talent && !$query->getModel()->supportsTalentPublishing())) {
             return;
         }
@@ -99,7 +110,8 @@ class JobBoardFeedController
             ->with([$assistMyHr || $talent ? 'jobLocation.country' : 'jobLocation', 'jobType', 'currency'])
             ->when($talent, fn (Builder $jobs) => $jobs->with('location.country'))
             ->when($selection === 'publish_on_jooble', fn (Builder $jobs) => $jobs->with('skills.skill'))
-            ->when($jobillico, fn (Builder $jobs) => $jobs->with(['location', 'category']))->lazyById();
+            ->when($jobillico, fn (Builder $jobs) => $jobs->with(['location', 'category']))
+            ->when($drjob, fn (Builder $jobs) => $jobs->with(['jobLocation.country', 'location.country', 'category', 'company', 'skills.skill']))->lazyById();
 
         foreach ($jobs as $job) {
             $talentLocation = $talent ? $job->talentLocationFields() : [];
@@ -115,6 +127,7 @@ class JobBoardFeedController
                 'publish_on_postjobfree' => 'postjobfree',
                 'publish_on_jobillico' => 'jobillico',
                 'publish_on_talent' => 'talent',
+                'publish_on_drjob' => 'drjob',
                 default => 'jooble',
             };
             if ($tenant) {
@@ -129,6 +142,7 @@ class JobBoardFeedController
             $fields = match ($selection) {
                 'publish_on_assistmyhr' => $this->assistMyHrFields($job, $jobRouteParameters, $reference, $companyName),
                 'publish_on_postjobfree' => $this->postJobFreeFields($job, $jobRouteParameters, $reference, $companyName),
+                'publish_on_drjob' => $this->drjobFields($job, $reference, $companyName, $tenant),
                 'publish_on_talent' => $this->talentFields($job, $jobRouteParameters, $reference, $companyName, $talentLocation),
                 default => $this->joobleFields($job, $jobRouteParameters, $companyName),
             };
@@ -140,7 +154,7 @@ class JobBoardFeedController
             foreach ($fields as $name => $value) {
                 if ($assistMyHr && $name !== 'description') {
                     $xml->writeElement($name, $this->xmlText((string) $value));
-                } elseif (filled($value)) {
+                } elseif ($drjob || filled($value)) {
                     $this->writeCdata($xml, $name, $value);
                 }
             }
@@ -149,6 +163,31 @@ class JobBoardFeedController
             }
             $xml->endElement();
         }
+    }
+
+    private function drjobFields(Job $job, string $reference, string $publisher, ?Tenant $tenant): array
+    {
+        $location = $job->talentLocationFields();
+        $countryCode = ($job->jobLocation->first() ?? $job->location)?->country?->country_code;
+        $countryCode = $countryCode ?: \App\Country::on($job->getConnectionName())->where('country_name', $location['country'])->value('country_code');
+        $company = $job->company?->show_in_frontend === 'true' ? $job->company : null;
+
+        return [
+            'title' => $job->title,
+            'date' => $job->publicationDate()->toRfc2822String(),
+            'referencenumber' => $reference,
+            'api-url' => \Illuminate\Support\Facades\URL::signedRoute('api.drjob.apply', ['id' => $job->id] + ($tenant ? ['workspace' => $tenant->slug] : [])),
+            'company' => $company?->company_name ?: $publisher,
+            'city' => $location['city'],
+            'state' => $location['state'],
+            'country' => strtolower((string) $countryCode),
+            'postalcode' => $job->location_postal_code ?? '',
+            'description' => \App\Services\EmailSignatureHtml::clean($job->job_description),
+            'skills' => $job->skills->pluck('skill.name')->filter()->implode(', '),
+            'category' => $job->category?->name ?? '',
+            'industry' => '',
+            'logo_url' => $company?->logo ? $company->logo_url : '',
+        ];
     }
 
     private function writeJobillicoJob(XMLWriter $xml, Job $job, array $routeParameters, string $reference, ?int $locationId): void

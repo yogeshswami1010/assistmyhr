@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\JobController;
+use App\Http\Controllers\Api\DrJobApplicationsController;
 use App\Http\Middleware\AuthenticateJobApi;
 use Illuminate\Support\Facades\Route;
 
@@ -13,3 +14,6 @@ Route::get('/jobs/{id}', [JobController::class, 'show'])
     ->whereNumber('id')
     ->middleware(AuthenticateJobApi::class)
     ->name('api.jobs.show');
+
+Route::post('/job-boards/drjob/{id}', DrJobApplicationsController::class)
+    ->whereNumber('id')->name('api.drjob.apply');

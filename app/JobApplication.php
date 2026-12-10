@@ -38,6 +38,7 @@ class JobApplication extends Model
         'jobxoom' => 'Jobxoom',
         'postjobfree' => 'PostJobFree',
         'talent' => 'Talent.com',
+        'drjob' => 'Dr.Job',
         'whatjobs' => 'WhatJobs',
         'jobillico' => 'Jobillico',
     ];

@@ -48,6 +48,7 @@ class Job extends Model
         'publish_on_postjobfree' => 'boolean',
         'publish_on_jobillico' => 'boolean',
         'publish_on_talent' => 'boolean',
+        'publish_on_drjob' => 'boolean',
         'publish_on_whatjobs' => 'boolean',
         'whatjobs_settings' => 'array',
         'whatjobs_sync' => 'array',
