@@ -963,6 +963,42 @@ class AdminJobApplicationController extends AdminBaseController
     {
 
         abort_if(! $this->user->cans('add_job_applications'), 403);
+        $merger = app(\App\Services\MergeManualCandidates::class);
+        $matches = $merger->matchingCandidates($request->email)->with('job:id,title')->orderByDesc('id')->get([
+            'id', 'job_id', 'full_name',
+        ]);
+        $jobId = $request->filled('job_id') ? $request->integer('job_id') : null;
+        $jobIds = $matches->pluck('job_id')->push($jobId)->filter()->map(fn ($id) => (int) $id)->unique();
+        $eligible = $jobIds->count() > 1
+            ? $matches->filter(fn ($candidate) => ($candidate->job_id === null ? null : (int) $candidate->job_id) === $jobId)
+            : $matches;
+        $approvedSources = $eligible->modelKeys();
+
+        if ($matches->isNotEmpty()) {
+            abort_unless($this->user->cans('view_job_applications'), 403, 'An applicant with this email already exists.');
+            $canMerge = $eligible->isNotEmpty() && $this->user->cans('edit_job_applications')
+                && $matches->first()->getConnection()->getSchemaBuilder()->hasColumn('candidate_profile_activities', 'source_application_id');
+            $canSaveSeparately = $eligible->isEmpty() && $jobId !== null;
+            $confirmation = hash_hmac('sha256', json_encode([
+                auth()->id(), mb_strtolower(trim($request->email)), $jobId, $matches->modelKeys(),
+            ], JSON_THROW_ON_ERROR), (string) config('app.key'));
+            $confirmed = hash_equals($confirmation, $request->string('duplicate_confirmation')->toString());
+            $decision = $request->input('duplicate_decision');
+            if (!$confirmed || !(($canMerge && $decision === 'merge') || ($canSaveSeparately && $decision === 'separate'))) {
+                return response()->json([
+                    'status' => 'duplicate',
+                    'confirmation' => $confirmation,
+                    'can_merge' => $canMerge,
+                    'can_save_separately' => $canSaveSeparately,
+                    'matches' => $matches->map(fn ($candidate) => [
+                        'name' => $candidate->full_name,
+                        'job' => $candidate->job?->title ?? 'Candidate Database',
+                        'url' => tenant_route('admin.job-applications.table', ['open' => $candidate->id]),
+                    ])->values(),
+                ], 409);
+            }
+        }
+
         // Save currency to jobs table
         if ($request->filled('currency_id')) {
          $job = Job::find($request->job_id);
@@ -1103,10 +1139,13 @@ class AdminJobApplicationController extends AdminBaseController
             }
         }
 
-        $merged = app(\App\Services\MergeManualCandidates::class)->merge($jobApplication->email, applicationId: $jobApplication->id);
+        $savedId = $jobApplication->id;
+        if ($approvedSources) {
+            $savedId = $merger->merge($jobApplication->email, applicationId: $savedId, approvedSources: $approvedSources)['id'];
+        }
 
         return Reply::successWithData(__('menu.jobApplications').' '.__('messages.createdSuccessfully'),
-            $request->input('is_bulk') ? ['id' => $merged['id']] : ['redirect' => route('admin.job-applications.table')]
+            $request->input('is_bulk') ? ['id' => $savedId] : ['redirect' => route('admin.job-applications.table')]
         );
             
     }

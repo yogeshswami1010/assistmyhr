@@ -16,7 +16,12 @@ class MergeManualCandidates
             ->whereRaw("TRIM(email) <> ''");
     }
 
-    public function merge(string $email, bool $dryRun = false, ?int $applicationId = null): array
+    public function matchingCandidates(string $email)
+    {
+        return $this->candidates()->whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim($email))]);
+    }
+
+    public function merge(string $email, bool $dryRun = false, ?int $applicationId = null, ?array $approvedSources = null): array
     {
         $email = mb_strtolower(trim($email));
         if ($email === '' || !(new JobApplication)->getConnection()->getSchemaBuilder()
@@ -24,8 +29,9 @@ class MergeManualCandidates
             return ['count' => 0, 'id' => $applicationId];
         }
 
-        return (new JobApplication)->getConnection()->transaction(function () use ($email, $dryRun, $applicationId) {
-            $matches = $this->candidates()->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+        return (new JobApplication)->getConnection()->transaction(function () use ($email, $dryRun, $applicationId, $approvedSources) {
+            $matches = $this->matchingCandidates($email)
+                ->when($approvedSources !== null, fn ($query) => $query->whereKey([...$approvedSources, $applicationId]))
                 ->orderBy('id')->lockForUpdate()->get();
             $jobIds = $matches->pluck('job_id')->filter()->unique();
             // A database profile can be associated with an application only when there is a single possible job.

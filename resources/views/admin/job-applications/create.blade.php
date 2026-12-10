@@ -280,6 +280,17 @@
         </div>
     </div>
 </div>
+<dialog id="duplicate-applicant-dialog" aria-labelledby="duplicate-applicant-title"
+        style="width:min(500px,calc(100% - 32px));margin:auto;padding:24px;border:1px solid #dce6f3;border-radius:16px;background:#fff;color:#17233b;box-shadow:0 18px 65px #17233b40">
+    <h2 id="duplicate-applicant-title" style="font-size:20px;font-weight:700">Candidate already in the database</h2>
+    <p id="duplicate-applicant-description" class="my-3 text-sm text-slate-600"></p>
+    <ul id="duplicate-applicant-matches" class="my-4 max-h-48 space-y-2 overflow-y-auto"></ul>
+    <form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
+        <button value="decline" autofocus class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Decline</button>
+        <button id="duplicate-applicant-confirm" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"></button>
+    </form>
+</dialog>
+<style>#duplicate-applicant-dialog::backdrop{background:#0f1f3d80}</style>
 @endsection
 
 @push('footer-script')
@@ -1739,6 +1750,52 @@
         /* ─────────────────────────────────────────────
            Save current candidate
         ───────────────────────────────────────────── */
+        function reviewDuplicateApplicant(details) {
+            var dialog = document.getElementById('duplicate-applicant-dialog');
+            var list = document.getElementById('duplicate-applicant-matches');
+            var confirmButton = document.getElementById('duplicate-applicant-confirm');
+            document.getElementById('duplicate-applicant-description').textContent = details.can_merge
+                ? 'Review the matching profiles. Merge saves the new profile and carries over the existing applicant notes. Decline leaves the existing records as they are.'
+                : details.can_save_separately
+                    ? 'This email is already associated with another job. You can save a separate application for the selected job.'
+                    : 'Review the existing profiles. A merge is unavailable for this submission.';
+            list.replaceChildren();
+            details.matches.forEach(function (match) {
+                var row = document.createElement('li');
+                var link = document.createElement('a');
+                link.href = match.url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'text-sm font-semibold text-blue-700 underline';
+                link.textContent = match.name + ' · ' + match.job;
+                row.appendChild(link);
+                list.appendChild(row);
+            });
+            confirmButton.hidden = !details.can_merge && !details.can_save_separately;
+            confirmButton.value = details.can_merge ? 'merge' : 'separate';
+            confirmButton.textContent = details.can_merge ? 'Merge profiles' : 'Save for this job';
+            dialog.returnValue = 'decline';
+            return new Promise(function (resolve) {
+                dialog.addEventListener('close', function () { resolve(dialog.returnValue); }, {once: true});
+                dialog.showModal();
+            });
+        }
+
+        async function saveApplicantWithReview(url, data) {
+            while (true) {
+                try {
+                    return await $.ajax({url: url, type: 'POST', data: data, processData: false, contentType: false, dataType: 'json'});
+                } catch (xhr) {
+                    if (xhr.status !== 409 || xhr.responseJSON?.status !== 'duplicate') throw xhr;
+                    var details = xhr.responseJSON;
+                    var decision = await reviewDuplicateApplicant(details);
+                    if (decision !== 'merge' && decision !== 'separate') return null;
+                    data.set('duplicate_decision', decision);
+                    data.set('duplicate_confirmation', details.confirmation);
+                }
+            }
+        }
+
         var bulkSavingAll = false, bulkSavingCurrent = false;
         async function bulkSaveAllToJob() {
             if (bulkSavingAll || bulkSavingCurrent || bulkActive < 0) return;
@@ -1784,8 +1841,9 @@
                     if (item.file) data.append('resume', item.file);
                     (item.notes || []).filter(Boolean).forEach(function (note) { data.append('notes[]', note); });
                     try {
-                        var response = await $.ajax({url: bulkStoreUrl, type: 'POST', data: data, processData: false, contentType: false, dataType: 'json'});
-                        if (!response || response.status !== 'success') throw new Error(response && response.message || 'Save failed');
+                        var response = await saveApplicantWithReview(bulkStoreUrl, data);
+                        if (!response) continue;
+                        if (response.status !== 'success') throw new Error(response && response.message || 'Save failed');
                         item.applicationId = response.data && response.data.id ? response.data.id : response.id || null;
                         item.saved = true;
                         item.jobId = jobId; item.locId = locationId; item.jobLocId = jobLocationId; item.filing = 'job'; item._filingSet = true;
@@ -1896,14 +1954,7 @@
             }
         
             bulkSavingCurrent = true;
-            $.ajax({
-                url:         saveUrl,
-                type:        'POST',
-                data:        fd,
-                processData: false,
-                contentType: false,
-                dataType:    'json',
-                success: function (response) {
+            saveApplicantWithReview(saveUrl, fd).then(function (response) {
                     bulkSavingCurrent = false;
                     saveBtn.disabled  = false;
                     saveBtn.innerHTML = prevHtml;
@@ -1931,20 +1982,19 @@
                             bulkShowAllDoneState();
                         }
                     }
-                },
-                error: function (xhr) {
+                }).catch(function (xhr) {
                     bulkSavingCurrent = false;
                     saveBtn.disabled  = false;
                     saveBtn.innerHTML = prevHtml;
                     bulkHandleFails(xhr);
-                }
-            });
+                });
         }
 
         /* ─────────────────────────────────────────────
            Batch approve all parsed → database
         ───────────────────────────────────────────── */
         document.getElementById('bulk-approve-all').addEventListener('click', function () {
+            if (bulkSavingAll || bulkSavingCurrent) return;
             var toApprove = bulkQueue.filter(function (q) { return q.status === 'done' && !q.saved; });
             if (!toApprove.length) return;
 
@@ -1955,6 +2005,7 @@
             var index = 0;
             function saveNext() {
                 if (index >= toApprove.length) {
+                    bulkSavingAll = false;
                     btn.disabled = false;
                     btn.textContent = 'Done ✓';
                     bulkRenderQueue();
@@ -1978,15 +2029,14 @@
                 if (item._parsedCvData) fd.append('parsed_cv_data', JSON.stringify(item._parsedCvData));
                 if (item.file) fd.append('resume', item.file);
 
-                $.ajax({
-                    url: bulkStoreUrl, type: 'POST',
-                    data: fd, processData: false, contentType: false, dataType: 'json',
-                    success: function (r) {
-                        if (r && r.status === 'success') { item.saved = true; item.status = 'done'; }
-                        saveNext();
-                    },
-                    error: function () { saveNext(); }
-                });
+                fd.append('is_bulk', '1');
+                saveApplicantWithReview(bulkStoreUrl, fd).then(function (response) {
+                    if (response?.status === 'success') {
+                        item.saved = true;
+                        item.status = 'done';
+                        item.applicationId = response.data?.id || response.id || null;
+                    }
+                }).catch(bulkHandleFails).finally(saveNext);
             }
             saveNext();
         });
