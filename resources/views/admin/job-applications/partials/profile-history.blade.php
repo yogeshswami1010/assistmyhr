@@ -121,6 +121,8 @@
             @if($activity->action === 'merged')
                 — merged candidate profile #{{ $activity->source_application_id }} into this profile.
                 <a href="{{ tenant_route('admin.job-applications.table', ['open' => $activity->source_application_id]) }}" target="_blank" rel="noopener">View original</a>
+            @elseif($activity->action === 'merge_stage_restored')
+                — restored the application stage from merged profile #{{ $activity->source_application_id }}.
             @else
                 — {{ $activity->action === 'cv_parsed' ? 'parsed this CV' : 'created this candidate profile' }}
             @endif

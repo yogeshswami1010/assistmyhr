@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 
 class MergeDuplicateCandidates extends Command
 {
-    protected $signature = 'candidates:merge-duplicates {--workspace= : Workspace slug in SaaS mode} {--email= : Preview or merge one exact email address} {--apply : Save the merges}';
+    protected $signature = 'candidates:merge-duplicates {--workspace= : Workspace slug in SaaS mode} {--email= : Preview or merge one exact email address} {--repair-statuses : Restore stages on profiles already merged} {--apply : Save the changes}';
     protected $description = 'Preview or merge duplicate candidates by exact email';
 
     public function handle(MergeManualCandidates $merger, TenantContext $context): int
@@ -32,6 +32,19 @@ class MergeDuplicateCandidates extends Command
             }
 
             $dryRun = !$this->option('apply');
+            if ($this->option('repair-statuses')) {
+                $profiles = $merger->candidates()->whereHas('profileActivities', fn ($query) => $query->where('action', 'merged'));
+                if ($this->option('email') !== null) {
+                    $profiles->whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim((string) $this->option('email')))]);
+                }
+                $count = 0;
+                foreach ($profiles->lazyById(100, 'id') as $profile) {
+                    $count += (int) $merger->repairStage($profile->id, $dryRun);
+                }
+                $this->info($dryRun ? "Preview: {$count} stages can be restored." : "Restored {$count} stages.");
+
+                return self::SUCCESS;
+            }
             if ($this->option('email') !== null) {
                 $email = trim((string) $this->option('email'));
                 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {

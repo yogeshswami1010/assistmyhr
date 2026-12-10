@@ -57,11 +57,8 @@ class MergeManualCandidates
                 $target->job_board_source = $source->job_board_source;
                 $target->location_id = $source->location_id;
                 $target->status_id = $source->status_id;
-            } elseif ((int) $target->job_id === (int) $source->job_id && $source->status_id) {
-                $initial = ApplicationStatus::initialForJob((int) $target->job_id)?->id;
-                if (!$target->status_id || $target->status_id == $initial) {
-                    $target->status_id = $source->status_id;
-                }
+            } else {
+                $this->carryStage($target, $source);
             }
         }
 
@@ -99,6 +96,64 @@ class MergeManualCandidates
         $target->recordProfileActivity('merged', $source->id);
         // Keep original job-specific records and files accessible through the merge entry.
         $source->delete();
+    }
+
+    public function repairStage(int $applicationId, bool $dryRun): bool
+    {
+        return (new JobApplication)->getConnection()->transaction(function () use ($applicationId, $dryRun) {
+            $target = JobApplication::query()->lockForUpdate()->find($applicationId);
+            if (!$target || !$target->job_id) {
+                return false;
+            }
+
+            $merges = $target->profileActivities()->where('action', 'merged')->get();
+            if ($merges->isEmpty() || $target->statusHistories()->where('created_at', '>', $merges->max('created_at'))->exists()) {
+                return false;
+            }
+            $sources = JobApplication::onlyTrashed()->whereIn('id', $merges->pluck('source_application_id')->filter())
+                ->orderByDesc('id')->get();
+            foreach ($sources as $source) {
+                if ($this->carryStage($target, $source)) {
+                    if (!$dryRun) {
+                        $target->saveQuietly();
+                        $target->recordProfileActivity('merge_stage_restored', $source->id);
+                    }
+
+                    return true;
+                }
+            }
+
+            return false;
+        }, 3);
+    }
+
+    private function carryStage(JobApplication $target, JobApplication $source): bool
+    {
+        if (!$target->job_id || !$source->status_id) {
+            return false;
+        }
+        $initialId = ApplicationStatus::where('job_id', $target->job_id)->orderBy('position')->orderBy('id')->value('id');
+        if ($target->status_id && (int) $target->status_id !== (int) $initialId) {
+            return false;
+        }
+
+        $sourceStage = ApplicationStatus::find($source->status_id);
+        if (!$sourceStage) {
+            return false;
+        }
+
+        $stage = (int) $sourceStage->job_id === (int) $target->job_id
+            ? $sourceStage : ApplicationStatus::findForJob((int) $target->job_id, $sourceStage->status);
+        if (!$stage && mb_strtolower(trim($sourceStage->status)) === 'css phone screen') {
+            $stage = ApplicationStatus::findForJob((int) $target->job_id, 'phone screen');
+        }
+        if (!$stage || (int) $stage->id === (int) $target->status_id) {
+            return false;
+        }
+
+        $target->status_id = $stage->id;
+
+        return true;
     }
 
     private function copyResume(JobApplication $target, JobApplication $source): bool
