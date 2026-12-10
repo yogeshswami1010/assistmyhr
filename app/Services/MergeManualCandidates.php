@@ -113,7 +113,7 @@ class MergeManualCandidates
             $sources = JobApplication::onlyTrashed()->whereIn('id', $merges->pluck('source_application_id')->filter())
                 ->orderByDesc('id')->get();
             foreach ($sources as $source) {
-                if ($this->carryStage($target, $source)) {
+                if ($this->carryStage($target, $source, $dryRun)) {
                     if (!$dryRun) {
                         $target->saveQuietly();
                         $target->recordProfileActivity('merge_stage_restored', $source->id);
@@ -127,27 +127,40 @@ class MergeManualCandidates
         }, 3);
     }
 
-    private function carryStage(JobApplication $target, JobApplication $source): bool
+    private function carryStage(JobApplication $target, JobApplication $source, bool $dryRun = false): bool
     {
         if (!$target->job_id || !$source->status_id) {
             return false;
         }
-        $initialId = ApplicationStatus::where('job_id', $target->job_id)->orderBy('position')->orderBy('id')->value('id');
-        if ($target->status_id && (int) $target->status_id !== (int) $initialId) {
+        $pipeline = ApplicationStatus::where('job_id', $target->job_id);
+        $initialId = (clone $pipeline)->orderBy('position')->orderBy('id')->value('id');
+        $current = $target->status_id ? ApplicationStatus::find($target->status_id) : null;
+        if ($current && (int) $current->id !== (int) $initialId && mb_strtolower(trim($current->status)) !== 'applied') {
             return false;
         }
 
         $sourceStage = ApplicationStatus::find($source->status_id);
-        if (!$sourceStage) {
+        if (!$sourceStage || blank($sourceStage->status)) {
             return false;
         }
 
-        $stage = (int) $sourceStage->job_id === (int) $target->job_id
-            ? $sourceStage : ApplicationStatus::findForJob((int) $target->job_id, $sourceStage->status);
-        if (!$stage && mb_strtolower(trim($sourceStage->status)) === 'css phone screen') {
-            $stage = ApplicationStatus::findForJob((int) $target->job_id, 'phone screen');
+        $stageName = mb_strtolower(trim($sourceStage->status));
+        $findStage = fn () => (clone $pipeline)->whereRaw('LOWER(TRIM(status)) = ?', [$stageName])->first();
+        $stage = $findStage();
+        if (!$stage) {
+            if ($dryRun) {
+                return true;
+            }
+            // Serialize stages copied into the same job by concurrent merges.
+            $target->job()->lockForUpdate()->firstOrFail();
+            $stage = $findStage() ?? ApplicationStatus::create([
+                'job_id' => $target->job_id,
+                'status' => $sourceStage->status,
+                'color' => $sourceStage->color ?: '#2563EB',
+                'position' => (int) (clone $pipeline)->max('position') + 1,
+            ]);
         }
-        if (!$stage || (int) $stage->id === (int) $target->status_id) {
+        if ((int) $stage->id === (int) $target->status_id) {
             return false;
         }
 
