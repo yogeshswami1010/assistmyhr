@@ -11,7 +11,6 @@ class MergeManualCandidates
     public function candidates()
     {
         return JobApplication::query()
-            ->where('candidate_origin', 'internal')
             ->whereNull('moved_to_trash_at')
             ->whereNotNull('email')
             ->whereRaw("TRIM(email) <> ''");
@@ -34,6 +33,11 @@ class MergeManualCandidates
             $result = ['count' => 0, 'id' => $applicationId];
 
             foreach ($groups as $group) {
+                if (!$group->contains(fn ($candidate) => $candidate->candidate_origin === 'internal'
+                    || ($candidate->candidate_origin === null && $candidate->is_candidate && !$candidate->job_id))) {
+                    continue;
+                }
+
                 $target = $group->pop();
                 if (!$target) {
                     continue;
@@ -64,6 +68,7 @@ class MergeManualCandidates
             if (!$target->job_id) {
                 $target->job_id = $source->job_id;
                 $target->is_candidate = false;
+                $target->job_board_source = $source->job_board_source;
             }
             $initial = ApplicationStatus::initialForJob((int) $target->job_id)?->id;
             if ($source->status_id && (!$target->status_id || $target->status_id == $initial)) {
@@ -91,7 +96,7 @@ class MergeManualCandidates
 
         $connection = $target->getConnection();
         $schema = $connection->getSchemaBuilder();
-        foreach (['applicant_notes', 'job_client_notes', 'job_application_status_histories', 'candidate_profile_activities',
+        foreach (['applicant_notes', 'job_application_status_histories', 'candidate_profile_activities',
             'candidate_email_messages', 'applicant_sms_messages'] as $table) {
             if ($schema->hasColumn($table, 'job_application_id')) {
                 $connection->table($table)->where('job_application_id', $source->id)

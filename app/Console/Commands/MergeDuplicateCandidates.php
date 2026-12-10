@@ -33,7 +33,10 @@ class MergeDuplicateCandidates extends Command
 
             $dryRun = !$this->option('apply');
             $duplicates = $merger->candidates()->selectRaw('LOWER(TRIM(email)) AS normalized_email')
-                ->groupByRaw('LOWER(TRIM(email))')->havingRaw('COUNT(*) > 1')->pluck('normalized_email');
+                ->groupByRaw('LOWER(TRIM(email))')
+                ->havingRaw('COUNT(*) > 1')
+                ->havingRaw('SUM(CASE WHEN candidate_origin = ? OR (candidate_origin IS NULL AND is_candidate = ? AND job_id IS NULL) THEN 1 ELSE 0 END) > 0', ['internal', 1])
+                ->pluck('normalized_email');
 
             $count = 0;
             foreach ($duplicates as $email) {
