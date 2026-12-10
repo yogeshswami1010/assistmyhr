@@ -52,7 +52,19 @@ class AdminApplicationArchiveController extends AdminBaseController
                 'location',
                 'status'
             ])
-            ->orderBy('created_at', 'desc');  
+            ->orderBy('created_at', 'desc');
+
+        $schema = $jobApplications->getModel()->getConnection()->getSchemaBuilder();
+        if ($schema->hasColumn('candidate_profile_activities', 'source_application_id')) {
+            $jobApplications->where(function (Builder $candidates) {
+                $candidates->whereNull('job_applications.deleted_at')
+                    ->orWhereNotExists(function ($merges) {
+                        $merges->selectRaw('1')->from('candidate_profile_activities')
+                            ->where('action', 'merged')
+                            ->whereColumn('source_application_id', 'job_applications.id');
+                    });
+            });
+        }
         // ── Skill filter ───────────────────────────────────────────────
         $skillFilter = trim((string) $request->input('skill', $legacySkill));
         if ($skillFilter !== '' && !in_array($skillFilter, ['all', 'undefined'], true)) {
