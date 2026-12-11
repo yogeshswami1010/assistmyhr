@@ -94,21 +94,22 @@ class ZohoSign
         $this->applyStatus($offer, $status);
     }
 
-    public function createCandidateDraft(JobApplication $application, string $pdfPath, string $filename, array $additionalSigners = []): string
+    public function createCandidateDraft(JobApplication $application, string $pdfPath, string $filename, array $additionalSigners = [], bool $sequential = true): string
     {
-        return $this->createRecipientDraft($application->full_name, $application->email, $pdfPath, $filename, additionalSigners: $additionalSigners);
+        return $this->createRecipientDraft($application->full_name, $application->email, $pdfPath, $filename, additionalSigners: $additionalSigners, sequential: $sequential);
     }
 
-    public function createRecipientDraft(string $name, string $email, string $pdfPath, string $filename, ?string $message = null, ?string $title = null, array $additionalSigners = []): string
+    public function createRecipientDraft(string $name, string $email, string $pdfPath, string $filename, ?string $message = null, ?string $title = null, array $additionalSigners = [], bool $sequential = true): string
     {
         $signers = [['name' => $name, 'email' => $email], ...$additionalSigners];
         $actions = [];
         foreach (array_values($signers) as $order => $signer) {
             $actions[] = [
-                'action_type' => 'SIGN',
+                'action_type' => $signer['role'] ?? 'SIGN',
                 'recipient_name' => $signer['name'] ?? $signer['email'],
                 'recipient_email' => $signer['email'],
-                'signing_order' => $order,
+                'signing_order' => $sequential ? $order : 0,
+                ...(filled($signer['note'] ?? null) ? ['private_note' => $signer['note']] : []),
                 'verify_recipient' => true,
                 'verification_type' => 'EMAIL',
             ];
@@ -127,7 +128,7 @@ class ZohoSign
                         'request_name' => $title ?? $filename,
                         ...($message === null ? [] : ['notes' => $message]),
                         'expiration_days' => 30,
-                        'is_sequential' => true,
+                        'is_sequential' => $sequential,
                         'actions' => $actions,
                     ]], JSON_THROW_ON_ERROR),
                     'testing' => config('zoho-sign.testing') ? 'true' : 'false',

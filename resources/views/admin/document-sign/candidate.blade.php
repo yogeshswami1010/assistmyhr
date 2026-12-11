@@ -80,7 +80,7 @@
                         <p>Add signature fields and send the signing link from the Zoho editor after uploading.</p>
                     </div>
                     <div class="sign-upload-body">
-                        @include('admin.document-sign.additional-signers', ['firstSigner' => $application->email])
+                        @include('admin.document-sign.additional-signers', ['firstSigner' => $application->email, 'primaryEmail' => $application->email])
                         <div class="sign-picker">
                             <i class="fa fa-cloud-upload" aria-hidden="true"></i>
                             <input type="file" id="signing-pdf" name="pdf" accept=".pdf,application/pdf" aria-describedby="signing-pdf-limit" required>

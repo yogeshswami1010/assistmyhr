@@ -67,10 +67,13 @@ class AdminCandidateSigningController extends AdminBaseController
                 'client_subject' => 'nullable|string|max:150',
                 'client_message' => 'nullable|string|max:1000',
             ] : ['candidate_id' => 'required|integer']),
+            'send_in_order' => 'sometimes|boolean',
             'additional_signers' => 'sometimes|array|max:9',
-            'additional_signers.*' => 'required|array:email,name',
+            'additional_signers.*' => 'required|array:email,name,role,note',
             'additional_signers.*.email' => 'required|email:rfc|max:254|distinct:ignore_case',
             'additional_signers.*.name' => 'nullable|string|max:150',
+            'additional_signers.*.role' => 'sometimes|in:SIGN,VIEW',
+            'additional_signers.*.note' => 'nullable|string|max:500',
             'pdf' => 'required|file|mimes:pdf|extensions:pdf|max:10240',
         ]);
         $application = $client ? null : JobApplication::inDocumentSign()->findOrFail($data['candidate_id']);
@@ -80,6 +83,7 @@ class AdminCandidateSigningController extends AdminBaseController
             throw ValidationException::withMessages(['pdf' => 'Add a valid email address to the applicant before uploading a document.']);
         }
 
+        $sequential = $request->boolean('send_in_order', true);
         $additionalSigners = array_values($data['additional_signers'] ?? []);
         foreach ($additionalSigners as $signer) {
             if (strcasecmp(trim($signer['email']), trim($email)) === 0) {
@@ -102,8 +106,9 @@ class AdminCandidateSigningController extends AdminBaseController
                     $data['client_message'] ?? null,
                     $data['client_subject'] ?? null,
                     $additionalSigners,
+                    $sequential,
                 )
-                : $zoho->createCandidateDraft($application, $file->getPathname(), $filename, $additionalSigners);
+                : $zoho->createCandidateDraft($application, $file->getPathname(), $filename, $additionalSigners, $sequential);
         } catch (ZohoSignException $exception) {
             report($exception);
             throw ValidationException::withMessages(['pdf' => $exception->getMessage()])->errorBag($client ? 'clientSigning' : 'default');
