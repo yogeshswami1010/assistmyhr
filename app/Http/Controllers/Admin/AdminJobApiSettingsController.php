@@ -30,7 +30,7 @@ class AdminJobApiSettingsController extends AdminBaseController
         foreach ($this->integrations as $integration) {
             $url = \Illuminate\Support\Facades\URL::signedRoute('jobs.widget', tenant_parameters(['integration'=>$integration->id, 'version'=>substr($integration->token_hash,0,16)]));
             $safeUrl = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
-            $widgetCodes[$integration->id] = '<style>.assistmyhr-jobs-widget{width:100%;height:760px;border:0;border-radius:16px;background:#f8fafc}</style>'."\n".'<iframe class="assistmyhr-jobs-widget" src="'.$safeUrl.'" title="Current job openings" loading="lazy" referrerpolicy="no-referrer"></iframe>';
+            $widgetCodes[$integration->id] = '<style>.assistmyhr-jobs-widget{width:100%;height:760px;border:0;border-radius:16px;background:transparent}</style>'."\n".'<iframe class="assistmyhr-jobs-widget" src="'.$safeUrl.'" title="Current job openings" loading="lazy" referrerpolicy="no-referrer"></iframe>';
         }
 
 
