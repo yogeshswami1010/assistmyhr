@@ -31,9 +31,8 @@
             <a class="btn btn-primary" href="{{ tenant_route('admin.document-sign.pdf', ['id' => $onboard->id]) }}">Download signed PDF</a>
         @elseif($user->cans('add_job_applications') && $onboard->hired_status === 'offered')
             @if($onboard->zoho_sign_request_id)
-                <form method="POST" action="{{ tenant_route('admin.document-sign.sync', ['id' => $onboard->id]) }}">
+                <form hidden data-signing-sync method="POST" action="{{ tenant_route('admin.document-sign.sync', ['id' => $onboard->id]) }}">
                     @csrf
-                    <button class="btn btn-outline-primary" type="submit">Refresh status</button>
                 </form>
             @else
                 <form method="POST" enctype="multipart/form-data" action="{{ tenant_route('admin.document-sign.configure', ['id' => $onboard->id]) }}">

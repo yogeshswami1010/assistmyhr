@@ -149,15 +149,23 @@ class AdminCandidateSigningController extends AdminBaseController
         }
     }
 
-    public function sync(int $id, ZohoSign $zoho)
+    public function sync(int $id, ZohoSign $zoho, Request $request)
     {
         $this->authorizeSigning($zoho, true);
         $document = CandidateSigningDocument::findOrFail($id);
         try {
-            $document->applyStatus($zoho->status($document));
+            $zoho->syncIfDue($document);
         } catch (RuntimeException | ConnectionException $exception) {
             report($exception);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Zoho Sign is temporarily unavailable.'], 502);
+            }
+
             return back()->withErrors(['pdf' => 'Zoho Sign status could not be refreshed. Try again shortly.']);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->noContent();
         }
 
         return back()->with('zoho_sign_message', 'Zoho Sign status refreshed.');

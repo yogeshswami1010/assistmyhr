@@ -31,12 +31,7 @@ class SyncZohoSigningStatuses extends Command
             $batch = $query->where('id', '>', $cursor)->orderBy('id')->limit(5)->get();
             foreach ($batch as $record) {
                 try {
-                    $status = $zoho->status($record);
-                    if ($record instanceof CandidateSigningDocument) {
-                        $record->applyStatus($status);
-                    } else {
-                        $zoho->applyStatus($record, $status);
-                    }
+                    $zoho->syncIfDue($record);
                 } catch (\Throwable $exception) {
                     report($exception);
                     $failed = true;

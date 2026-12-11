@@ -133,17 +133,25 @@ class AdminOfferZohoSignController extends AdminBaseController
             : 'Add the Zoho Sign signature tag to the PDF before selecting it.';
     }
 
-    public function sync(int $id, ZohoSign $zoho)
+    public function sync(int $id, ZohoSign $zoho, Request $request)
     {
         abort_unless($this->user->cans('view_job_applications') && $this->user->cans('add_job_applications') && $zoho->enabled(), 403);
         $offer = Onboard::findOrFail($id);
         abort_unless($offer->zoho_sign_request_id, 404);
 
         try {
-            $zoho->applyStatus($offer, $zoho->status($offer));
+            $zoho->syncIfDue($offer);
         } catch (RuntimeException | ConnectionException $exception) {
             report($exception);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Zoho Sign is temporarily unavailable.'], 502);
+            }
+
             return back()->withErrors(['zoho_sign' => 'Zoho Sign status could not be refreshed. Try again shortly.']);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->noContent();
         }
 
         return back()->with('zoho_sign_message', 'Zoho Sign status refreshed.');

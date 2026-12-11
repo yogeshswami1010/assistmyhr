@@ -120,9 +120,8 @@
                                                     <button class="btn btn-primary" type="submit"><i class="fa fa-external-link" aria-hidden="true"></i>Open Zoho editor</button>
                                                 </form>
                                             @endif
-                                            <form method="POST" action="{{ tenant_route('admin.document-sign.documents.sync', ['id' => $document->id]) }}">
+                                            <form hidden data-signing-sync method="POST" action="{{ tenant_route('admin.document-sign.documents.sync', ['id' => $document->id]) }}">
                                                 @csrf
-                                                <button class="btn btn-outline-primary" type="submit">Refresh status</button>
                                             </form>
                                         @endif
                                     </div>

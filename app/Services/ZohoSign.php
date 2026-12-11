@@ -169,6 +169,21 @@ class ZohoSign
         return strtolower($status);
     }
 
+    public function syncIfDue(Onboard|CandidateSigningDocument $record): void
+    {
+        $key = 'zoho-sign.status-check.'.hash('sha256', (string) $record->zoho_sign_request_id);
+        if (!Cache::add($key, true, 25)) {
+            return;
+        }
+
+        $status = $this->status($record);
+        if ($record instanceof CandidateSigningDocument) {
+            $record->applyStatus($status);
+        } else {
+            $this->applyStatus($record, $status);
+        }
+    }
+
     private function registerWorkspace(string $requestId): void
     {
         if (! config('saas.enabled')) {
