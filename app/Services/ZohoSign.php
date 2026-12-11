@@ -94,13 +94,26 @@ class ZohoSign
         $this->applyStatus($offer, $status);
     }
 
-    public function createCandidateDraft(JobApplication $application, string $pdfPath, string $filename): string
+    public function createCandidateDraft(JobApplication $application, string $pdfPath, string $filename, array $additionalSigners = []): string
     {
-        return $this->createRecipientDraft($application->full_name, $application->email, $pdfPath, $filename);
+        return $this->createRecipientDraft($application->full_name, $application->email, $pdfPath, $filename, additionalSigners: $additionalSigners);
     }
 
-    public function createRecipientDraft(string $name, string $email, string $pdfPath, string $filename, ?string $message = null, ?string $title = null): string
+    public function createRecipientDraft(string $name, string $email, string $pdfPath, string $filename, ?string $message = null, ?string $title = null, array $additionalSigners = []): string
     {
+        $signers = [['name' => $name, 'email' => $email], ...$additionalSigners];
+        $actions = [];
+        foreach (array_values($signers) as $order => $signer) {
+            $actions[] = [
+                'action_type' => 'SIGN',
+                'recipient_name' => $signer['name'] ?? $signer['email'],
+                'recipient_email' => $signer['email'],
+                'signing_order' => $order,
+                'verify_recipient' => true,
+                'verification_type' => 'EMAIL',
+            ];
+        }
+
         $stream = fopen($pdfPath, 'rb');
         if ($stream === false) {
             throw new RuntimeException('The uploaded PDF could not be read.');
@@ -115,14 +128,7 @@ class ZohoSign
                         ...($message === null ? [] : ['notes' => $message]),
                         'expiration_days' => 30,
                         'is_sequential' => true,
-                        'actions' => [[
-                            'action_type' => 'SIGN',
-                            'recipient_name' => $name,
-                            'recipient_email' => $email,
-                            'signing_order' => 0,
-                            'verify_recipient' => true,
-                            'verification_type' => 'EMAIL',
-                        ]],
+                        'actions' => $actions,
                     ]], JSON_THROW_ON_ERROR),
                     'testing' => config('zoho-sign.testing') ? 'true' : 'false',
                 ]);

@@ -158,6 +158,7 @@
                 <textarea name="client_message" hidden>{{ old('client_message') }}</textarea>
                 <p id="client-signing-message-error" class="text-sm text-red-700" role="alert" hidden></p>
             </div>
+            @include('admin.document-sign.additional-signers', ['firstSigner' => 'Client email above'])
             <label class="block font-medium">PDF attachment (up to 10 MB)
                 <input class="client-signing-field client-signing-upload" type="file" name="pdf" accept=".pdf,application/pdf" required>
             </label>

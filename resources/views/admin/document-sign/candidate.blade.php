@@ -80,15 +80,16 @@
                         <p>Add signature fields and send the signing link from the Zoho editor after uploading.</p>
                     </div>
                     <div class="sign-upload-body">
+                        @include('admin.document-sign.additional-signers', ['firstSigner' => $application->email])
                         <div class="sign-picker">
                             <i class="fa fa-cloud-upload" aria-hidden="true"></i>
                             <input type="file" id="signing-pdf" name="pdf" accept=".pdf,application/pdf" aria-describedby="signing-pdf-limit" required>
-                            <label for="signing-pdf">Choose PDF to upload</label>
+                            <label for="signing-pdf">Choose PDF</label>
                             <small id="signing-pdf-limit">Up to {{ floor($maxUploadBytes / 104857.6) / 10 }} MB</small>
                         </div>
                         <p id="signing-upload-progress" class="sign-upload-progress" role="status" hidden></p>
                         <p id="signing-upload-error" class="sign-upload-error" role="alert" hidden></p>
-                        <noscript><button type="submit" class="btn btn-primary mt-3">Upload PDF</button></noscript>
+                        <button type="submit" class="btn btn-primary mt-3">Upload PDF</button>
                     </div>
                 </form>
             @endif
@@ -154,7 +155,8 @@
             error.hidden = false;
         };
 
-        picker.addEventListener('change', async () => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
             const file = picker.files[0];
             if (!file || picker.disabled) {
                 return;
