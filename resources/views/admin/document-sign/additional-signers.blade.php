@@ -1,19 +1,19 @@
-<fieldset data-signing-recipients data-primary-email="{{ $primaryEmail ?? '' }}" class="my-4 space-y-3 rounded-xl border border-slate-200 p-3">
+<fieldset data-signing-recipients data-primary-email="{{ $primaryEmail ?? '' }}" class="sign-recipient-panel">
     <legend class="px-1 text-sm font-semibold">Recipients</legend>
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="sign-recipient-toolbar">
+        <button type="button" data-add-signer class="sign-recipient-button sign-recipient-primary">+ Add recipient</button>
+        <button type="button" data-add-me data-email="{{ $user->email }}" data-name="{{ $user->name }}" class="sign-recipient-button">Add me</button>
         <input type="hidden" name="send_in_order" value="0">
-        <label class="flex items-center gap-2 text-sm">
+        <label class="sign-recipient-order">
             <input type="checkbox" name="send_in_order" value="1" @checked(old('send_in_order', true))>
             Send in order
         </label>
-        <button type="button" data-add-me data-email="{{ $user->email }}" data-name="{{ $user->name }}" class="btn btn-outline-secondary btn-sm">Add me</button>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm">
         <span><strong data-primary-label>1.</strong> {{ $firstSigner }}</span>
         <span class="text-slate-600">Needs to sign</span>
     </div>
     <div data-extra-signers class="space-y-2"></div>
-    <button type="button" data-add-signer class="btn btn-outline-primary text-sm">Add recipient</button>
     <p data-order-help class="text-xs text-slate-600">Each recipient gets the document after the previous recipient finishes.</p>
     <p data-recipient-feedback class="text-sm text-slate-600" role="status" hidden></p>
     <template>
@@ -45,7 +45,20 @@
 </fieldset>
 
 @once
-    @push('footer-script')
-        <script defer src="{{ asset('js/document-sign-recipients.js') }}?v={{ filemtime(public_path('js/document-sign-recipients.js')) }}"></script>
-    @endpush
+    <style>
+        .sign-recipient-panel { min-width: 0; margin: 0 0 18px; padding: 14px; border: 1px solid #dbe4f0; border-radius: 12px; }
+        .sign-recipient-panel legend { padding: 0 5px; font-weight: 700; font-size: 1rem; }
+        .sign-recipient-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .sign-recipient-panel > div + div { margin-top: 8px; }
+        .sign-recipient-panel > p { margin-top: 8px; }
+        .sign-recipient-button { padding: 7px 11px; border: 1px solid #bacbe4; border-radius: 7px; background: #fff; color: #25456f; font-size: .875rem; font-weight: 650; cursor: pointer; }
+        .sign-recipient-primary { background: #245bd6; border-color: #245bd6; color: #fff; }
+        .sign-recipient-button:disabled { opacity: .5; cursor: default; }
+        .sign-recipient-button:focus-visible { outline: 2px solid #245bd6; outline-offset: 2px; }
+        .sign-recipient-order { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; }
+        .sign-recipient-panel .sign-recipient-order input[type="checkbox"] {
+            appearance: auto; position: static; opacity: 1; width: 16px; height: 16px; margin: 0; clip: auto; clip-path: none; accent-color: #245bd6;
+        }
+    </style>
+    @include('admin.document-sign.recipient-controls-script')
 @endonce

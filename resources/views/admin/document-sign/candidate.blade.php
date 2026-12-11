@@ -76,11 +76,12 @@
                     @csrf
                     <input type="hidden" name="candidate_id" value="{{ $application->id }}">
                     <div class="sign-panel-heading">
-                        <h2>Upload a document</h2>
-                        <p>Add signature fields and send the signing link from the Zoho editor after uploading.</p>
+                        <h2>Prepare a document</h2>
+                        <p>Add recipients, then upload the PDF. Place signature fields in the Zoho editor.</p>
                     </div>
                     <div class="sign-upload-body">
                         @include('admin.document-sign.additional-signers', ['firstSigner' => $application->email, 'primaryEmail' => $application->email])
+                        <h3 class="mb-2 text-sm font-semibold">Upload PDF</h3>
                         <div class="sign-picker">
                             <i class="fa fa-cloud-upload" aria-hidden="true"></i>
                             <input type="file" id="signing-pdf" name="pdf" accept=".pdf,application/pdf" aria-describedby="signing-pdf-limit" required>

@@ -1,3 +1,4 @@
+<script>
 document.querySelectorAll('[data-signing-recipients]').forEach(fieldset => {
     const rows = fieldset.querySelector('[data-extra-signers]');
     const add = fieldset.querySelector('[data-add-signer]');
@@ -65,3 +66,4 @@ document.querySelectorAll('[data-signing-recipients]').forEach(fieldset => {
     sequential.addEventListener('change', updateOrder);
     updateOrder();
 });
+</script>
