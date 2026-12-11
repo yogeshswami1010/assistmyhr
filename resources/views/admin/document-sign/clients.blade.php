@@ -70,7 +70,7 @@
 @if($user->cans('add_job_applications'))
     <style>
         #client-signing-dialog {
-            width: min(560px, calc(100% - 24px));
+            width: min(800px, calc(100% - 24px));
             max-height: calc(100% - 24px);
             margin: auto;
             padding: 0;
