@@ -10,7 +10,7 @@
         <a class="font-semibold text-blue-700 hover:underline" href="{{ tenant_route('admin.job-onboard.show', ['job_onboard' => $onboard->id]) }}">View offer</a>
     </div>
 
-    <div class="max-w-2xl rounded-xl border border-gray-200 bg-white p-5">
+    <div class="max-w-2xl rounded-xl border border-gray-200 bg-white p-5" @if($onboard->zoho_sign_request_id) data-signing-watch="offer-{{ $onboard->id }}" data-signing-state="{{ $onboard->zoho_sign_status }}" @endif>
         <h2 class="mb-2 text-lg font-semibold">Zoho Sign</h2>
         <p class="mb-4">@include('admin.document-sign.status', ['offer' => $onboard])</p>
 
@@ -60,3 +60,7 @@
         @endif
     </div>
 @endsection
+
+@push('footer-script')
+    <script defer src="{{ asset('js/document-sign-status.js') }}?v={{ filemtime(public_path('js/document-sign-status.js')) }}"></script>
+@endpush

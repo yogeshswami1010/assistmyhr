@@ -15,7 +15,7 @@ class SaasMaintenance extends Command
     {
         if (!config('saas.enabled')) { return self::SUCCESS; }
         $commands = match ($this->argument('task')) {
-            'minute' => ['candidate-emails:import-replies', 'client-reviews:notify', 'whatjobs:sync'],
+            'minute' => ['candidate-emails:import-replies', 'client-reviews:notify', 'whatjobs:sync', 'zoho-sign:sync-statuses'],
             'daily' => ['job-check-status', 'candidates:purge'],
             default => [],
         };

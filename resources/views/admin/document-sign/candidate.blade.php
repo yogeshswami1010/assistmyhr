@@ -100,7 +100,7 @@
                 @if($documents->isNotEmpty())
                     <ul class="sign-documents">
                         @foreach($documents as $document)
-                            <li class="sign-document">
+                            <li class="sign-document" data-signing-watch="document-{{ $document->id }}" data-signing-state="{{ $document->zoho_sign_status }}">
                                 <div class="sign-document-header">
                                     <span class="sign-file-icon" aria-hidden="true"><i class="fa fa-file-pdf-o"></i></span>
                                     <div class="sign-file-details">
@@ -206,4 +206,8 @@
         });
     })();
 </script>
+@endpush
+
+@push('footer-script')
+    <script defer src="{{ asset('js/document-sign-status.js') }}?v={{ filemtime(public_path('js/document-sign-status.js')) }}"></script>
 @endpush

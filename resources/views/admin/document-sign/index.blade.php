@@ -61,9 +61,9 @@
                                             <td>{{ $application->job?->title ?? '—' }}</td>
                                             <td>
                                                 @if($application->latestSigningDocument)
-                                                    <span class="sign-overview-status" data-status="{{ $application->latestSigningDocument->zoho_sign_status }}">@include('admin.document-sign.status', ['offer' => $application->latestSigningDocument])</span>
+                                                    <span class="sign-overview-status" data-signing-watch="document-{{ $application->latestSigningDocument->id }}" data-signing-state="{{ $application->latestSigningDocument->zoho_sign_status }}" data-status="{{ $application->latestSigningDocument->zoho_sign_status }}">@include('admin.document-sign.status', ['offer' => $application->latestSigningDocument])</span>
                                                 @elseif($offer?->zoho_sign_request_id)
-                                                    <span class="sign-overview-status" data-status="{{ $offer->zoho_sign_status }}">@include('admin.document-sign.status', ['offer' => $offer])</span>
+                                                    <span class="sign-overview-status" data-signing-watch="offer-{{ $offer->id }}" data-signing-state="{{ $offer->zoho_sign_status }}" data-status="{{ $offer->zoho_sign_status }}">@include('admin.document-sign.status', ['offer' => $offer])</span>
                                                 @else
                                                     <span class="sign-overview-status">Ready to upload</span>
                                                 @endif
@@ -176,4 +176,8 @@
             form.querySelector('button[type="submit"]').disabled = false;
         });
     </script>
+@endpush
+
+@push('footer-script')
+    <script defer src="{{ asset('js/document-sign-status.js') }}?v={{ filemtime(public_path('js/document-sign-status.js')) }}"></script>
 @endpush

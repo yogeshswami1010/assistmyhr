@@ -34,7 +34,7 @@
                 </tr></thead>
                 <tbody>
                     @foreach($clientDocuments as $document)
-                        <tr>
+                        <tr data-signing-watch="document-{{ $document->id }}" data-signing-state="{{ $document->zoho_sign_status }}">
                             <td>{{ $document->filename }}</td>
                             <td>{{ $document->recipient_email }}</td>
                             <td><span class="sign-overview-status" data-status="{{ $document->zoho_sign_status }}">@include('admin.document-sign.status', ['offer' => $document])</span></td>
