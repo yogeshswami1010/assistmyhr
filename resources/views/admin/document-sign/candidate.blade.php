@@ -8,7 +8,7 @@
 
 @push('head-script')
 <style>
-    .sign-workspace { max-width: 1200px; margin-inline: auto; color: #192538; }
+    .sign-workspace { max-width: 1440px; margin-inline: auto; color: #192538; }
     .sign-workspace nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
     .sign-workspace nav a { color: #315078; font-size: .875rem; font-weight: 600; }
     .sign-workspace nav i, .sign-workspace .btn i { margin-right: .4em; }
@@ -18,33 +18,29 @@
     .sign-panel-heading h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
     .sign-panel-heading p { margin: 6px 0 0; color: #52637a; font-size: .875rem; line-height: 1.5; }
     .sign-upload-body { padding: 0 20px 20px; }
-    .sign-picker { display: grid; justify-items: center; gap: 6px; padding: 18px 12px; border: 1px dashed #a8bde0; border-radius: 12px; background: #f5f8ff; text-align: center; }
-    .sign-picker i { color: #275bc6; font-size: 1.3rem; }
-    .sign-picker { position: relative; }
-    .sign-picker label { margin: 4px 0 0; padding: 8px 14px; border: 1px solid #a8bde0; border-radius: 8px; background: #fff; color: #234b99; font-size: .875rem; font-weight: 700; cursor: pointer; }
-    .sign-picker input:focus-visible + label { outline: 2px solid #275bc6; outline-offset: 3px; }
-    .sign-picker input:disabled + label { opacity: .65; cursor: wait; }
-    .sign-picker small { color: #52637a; }
-    .sign-picker input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .sign-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid #dce4ee; border-radius: 9px; background: #f8faff; }
+    .sign-picker input { flex: 1 1 220px; min-width: 0; max-width: 100%; color: #234b99; font-size: .875rem; }
+    .sign-picker input::file-selector-button { margin-right: 8px; padding: 6px 10px; border: 1px solid #a8bde0; border-radius: 6px; background: #fff; color: #234b99; font-weight: 600; cursor: pointer; }
+    .sign-picker small { color: #52637a; white-space: nowrap; }
     .sign-upload-progress { margin: 12px 0 0; color: #52637a; font-size: .875rem; overflow-wrap: anywhere; }
     .sign-panel .btn { border-radius: 8px; font-size: .85rem; font-weight: 600; }
     .sign-documents { margin: 0; padding: 0; list-style: none; }
-    .sign-document { padding: 16px 20px; border-top: 1px solid #e4eaf2; }
+    .sign-document { padding: 12px 16px; border-top: 1px solid #e4eaf2; }
     .sign-document-header { display: flex; align-items: flex-start; gap: 12px; }
     .sign-file-icon { display: grid; flex: 0 0 36px; height: 36px; place-items: center; border-radius: 9px; background: #edf3ff; color: #275bc6; }
     .sign-file-details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .sign-file-details h3 { margin: 0; font-size: .9rem; font-weight: 700; }
+    .sign-file-details h3 { margin: 0; font-size: .9rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sign-file-details p { margin: 3px 0 0; color: #52637a; font-size: .8rem; }
     .sign-status { flex-shrink: 0; max-width: 45%; padding: 4px 9px; border-radius: 999px; background: #edf1f6; color: #42536b; font-size: .75rem; font-weight: 700; text-align: center; }
     .sign-status[data-status="inprogress"] { background: #e6eeff; color: #204eaa; }
     .sign-status[data-status="completed"] { background: #e4f5ec; color: #14613a; }
     .sign-status[data-status="declined"], .sign-status[data-status="rejected"] { background: #fcebec; color: #982d37; }
-    .sign-document-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 48px; }
+    .sign-document-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 7px 0 0 48px; }
     .sign-document-actions form { margin: 0; }
     .sign-empty { padding: 20px; border-top: 1px solid #e4eaf2; color: #52637a; font-size: .875rem; }
     .sign-upload-error { margin: 12px 0 0; color: #982d37; font-size: .875rem; }
     @media (min-width: 900px) {
-        .sign-layout:has(.sign-upload) { grid-template-columns: minmax(270px, 1fr) minmax(0, 1.8fr); }
+        .sign-layout:has(.sign-upload) { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); }
     }
     @media (max-width: 480px) {
         .sign-document-header { flex-wrap: wrap; }
@@ -83,9 +79,7 @@
                         @include('admin.document-sign.additional-signers', ['firstSigner' => $application->email, 'primaryEmail' => $application->email])
                         <h3 class="mb-2 text-sm font-semibold">Upload PDF</h3>
                         <div class="sign-picker">
-                            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
-                            <input type="file" id="signing-pdf" name="pdf" accept=".pdf,application/pdf" aria-describedby="signing-pdf-limit" required>
-                            <label for="signing-pdf">Choose PDF</label>
+                            <input type="file" id="signing-pdf" name="pdf" accept=".pdf,application/pdf" aria-label="Choose PDF" aria-describedby="signing-pdf-limit" required>
                             <small id="signing-pdf-limit">Up to {{ floor($maxUploadBytes / 104857.6) / 10 }} MB</small>
                         </div>
                         <p id="signing-upload-progress" class="sign-upload-progress" role="status" hidden></p>
@@ -106,7 +100,7 @@
                                 <div class="sign-document-header">
                                     <span class="sign-file-icon" aria-hidden="true"><i class="fa fa-file-pdf-o"></i></span>
                                     <div class="sign-file-details">
-                                        <h3>{{ $document->filename }}</h3>
+                                        <h3 title="{{ $document->filename }}">{{ $document->filename }}</h3>
                                         <p>{{ $document->recipient_email }}</p>
                                     </div>
                                     <span class="sign-status" data-status="{{ $document->zoho_sign_status }}">@include('admin.document-sign.status', ['offer' => $document])</span>
