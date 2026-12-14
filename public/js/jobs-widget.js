@@ -106,7 +106,9 @@ document.querySelectorAll('[data-view-job]').forEach(button => {
     });
 });
 
-document.querySelector('[data-back-to-jobs]')?.addEventListener('click', () => {
+document.addEventListener('click', event => {
+    if (!event.target.closest('[data-back-to-jobs]')) return;
+
     const query = location.search.slice(1).split('&').filter(parameter => !parameter.startsWith('job='));
     location.assign(location.pathname + '?' + query.join('&'));
 });

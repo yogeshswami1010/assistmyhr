@@ -96,6 +96,7 @@ body.widget-confirmed {
         </div>
         <h1 id="widget-confirmation-title" tabindex="-1">Application submitted</h1>
         <p>Thank you for applying.</p>
+        <button type="button" class="apply" data-back-to-jobs>Job openings</button>
     </main>
 </template>
 <script src="{{ asset('js/jobs-widget.js') }}?v={{ filemtime(public_path('js/jobs-widget.js')) }}" defer></script>
