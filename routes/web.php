@@ -95,6 +95,9 @@ Route::middleware(RequireTenantFeature::class.':consortium_registration')->group
 });
 
 Route::get('/jobs-widget/{integration}', \App\Http\Controllers\Front\JobsWidgetController::class)->middleware('throttle:60,1')->name('jobs.widget');
+Route::post('/jobs-widget/{integration}/jobs/{id}/applications', [\App\Http\Controllers\Front\JobsWidgetController::class, 'submit'])
+    ->whereNumber('id')->middleware('throttle:10,1')
+    ->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class)->name('jobs.widget.submit');
 Route::get('/job-feeds/jooble.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'jooble'])->middleware('throttle:60,1')->name('jobs.feeds.jooble');
 Route::get('/job-feeds/assistmyhr.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'assistMyHr'])->middleware('throttle:60,1')->name('jobs.feeds.assistmyhr');
 Route::get('/job-feeds/jobillico.xml', [\App\Http\Controllers\Front\JobBoardFeedController::class, 'jobillico'])->middleware('throttle:60,1')->name('jobs.feeds.jobillico');

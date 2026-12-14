@@ -331,7 +331,7 @@ class FrontJobsController extends FrontBaseController
         return view('front.job-apply', $this->data);
     }
 
-    public function saveApplication(FrontJobApplication $request)
+    public function saveApplication(FrontJobApplication $request, bool $deferNotifications = false)
     {
         $resumeUpload = $request->file('resume');
         $resumeConverter = app(ResumePdfConverter::class);
@@ -477,7 +477,9 @@ class FrontJobsController extends FrontBaseController
                 'cv_text' => mb_substr($resumeText, 0, 65000),
                 'cv_index_failed' => false,
             ])->save();
-            ParseApplicantResume::dispatchAfterResponse($jobApplication->id);
+            if (!$deferNotifications) {
+                ParseApplicantResume::dispatchAfterResponse($jobApplication->id);
+            }
         } elseif ($hasResumeUpload) {
             $jobApplication->forceFill([
                 'cv_indexed_at' => now(),
@@ -486,22 +488,48 @@ class FrontJobsController extends FrontBaseController
         }
 
         $linkedin = $request->has('apply_type');
-        $users    = User::allAdmins();
-        $global   = $this->global;
-
-        try {
-            Notification::send($users, new NewJobApplication($jobApplication, $linkedin));
-        } catch (\Exception $e) {
-            \Log::error($e->getMessage());
-        }
-
-        try {
-            Mail::send(new ReceivedApplication($jobApplication, $global));
-        } catch (\Exception $e) {
-            \Log::error($e->getMessage());
+        if ($deferNotifications) {
+            $context = app(\App\Saas\TenantContext::class);
+            $tenant = $context->current();
+            $jobApplication->getConnection()->afterCommit(function () use ($context, $tenant, $jobApplication, $linkedin, $resumeText) {
+                app()->terminating(function () use ($context, $tenant, $jobApplication, $linkedin, $resumeText) {
+                    try {
+                        if ($tenant) {
+                            $context->activate($tenant);
+                        }
+                        $this->sendApplicationNotifications($jobApplication, $linkedin);
+                        if ($resumeText !== '') {
+                            app()->call([new ParseApplicantResume($jobApplication->id), 'handle']);
+                        }
+                    } catch (\Throwable $error) {
+                        report($error);
+                    } finally {
+                        if ($tenant) {
+                            $context->reset();
+                        }
+                    }
+                });
+            });
+        } else {
+            $this->sendApplicationNotifications($jobApplication, $linkedin);
         }
 
         return Reply::dataOnly(['status' => 'success', 'msg' => __('modules.front.applySuccessMsg')]);
+    }
+
+    private function sendApplicationNotifications(JobApplication $jobApplication, bool $linkedin): void
+    {
+        try {
+            Notification::send(User::allAdmins(), new NewJobApplication($jobApplication, $linkedin));
+        } catch (\Exception $e) {
+            \Log::error($e->getMessage());
+        }
+
+        try {
+            Mail::send(new ReceivedApplication($jobApplication, $this->global));
+        } catch (\Exception $e) {
+            \Log::error($e->getMessage());
+        }
     }
 
     public function fetchCountryState(Request $request)
