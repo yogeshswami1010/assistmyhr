@@ -24,7 +24,7 @@
 .job-list-heading p {
     margin: 0;
     color: #595959;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 600;
 }
 .jobs {
@@ -36,7 +36,7 @@
 }
 .job-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(230px, .7fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(255px, .76fr) auto;
     align-items: center;
     gap: 24px;
     padding: 22px 24px;
@@ -61,17 +61,17 @@
 .job-row-logo svg { width: 25px; height: 25px; }
 .job-row-logo img { width: 100%; height: 100%; object-fit: contain; }
 .job-row-title { min-width: 0; overflow-wrap: anywhere; }
-.job-row-title h2 { margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
-.job-row-location { margin: 4px 0 0; color: #555; font-size: 14px; }
-.job-row-reference { margin: 3px 0 0; color: #626262; font-size: 12px; }
+.job-row-title h2 { margin: 0; font-size: 22px; line-height: 1.25; letter-spacing: -.02em; }
+.job-row-location { margin: 4px 0 0; color: #555; font-size: 16px; }
+.job-row-reference { margin: 3px 0 0; color: #626262; font-size: 14px; }
 .job-row-facts {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     gap: 14px;
     margin: 0;
 }
-.job-row-facts dt { color: #595959; font-size: 12px; font-weight: 650; }
-.job-row-facts dd { margin: 3px 0 0; line-height: 1.4; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.job-row-facts dt { color: #595959; font-size: 14px; font-weight: 650; }
+.job-row-facts dd { margin: 3px 0 0; line-height: 1.4; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .job-row-action {
     display: inline-flex;
     align-items: center;
@@ -84,15 +84,16 @@
     background: #fff;
     color: #262626;
     font: inherit;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 750;
     white-space: nowrap;
     cursor: pointer;
 }
 .job-row-action:hover { border-color: #333; background: #333; color: #fff; }
 .job-row-action:focus-visible { outline: 2px solid #333; outline-offset: 3px; }
+.widget-list-page .pagination { font-size: 16px; }
 .job-list-empty { margin: 0; padding: 26px; color: #595959; }
-@media (max-width: 700px) {
+@media (max-width: 780px) {
     .job-row { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 18px; }
     .job-row-identity { grid-column: 1 / -1; }
     .job-row-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
