@@ -249,6 +249,28 @@
 
     </div>
 
+    @if($signingCredits !== null)
+        <div class="card">
+            <h2>Document Sign allowance</h2>
+            <p class="muted">One ATS allowance covers one envelope, including envelopes with multiple recipients. Enter the total your shared Zoho Sign account can send, including envelopes already tracked here.</p>
+            <p class="muted">Opening the Zoho editor reserves an envelope. The reservation counts against the available allowance until Zoho confirms it was sent.</p>
+            <p>Shared account — {{ $signingCredits['poolUsed'] }} used · {{ $signingCredits['poolReserved'] }} reserved · {{ $signingCredits['unallocated'] ?? '—' }} unallocated</p>
+            <p>This client — {{ $signingCredits['used'] }} used · {{ $signingCredits['reserved'] }} reserved · {{ $signingCredits['remaining'] }} available</p>
+            @if($signingCredits['capacity'] === null)
+                <p class="muted">Saving the shared allowance enables limits for every client. Allocate envelopes to each client that needs to send documents.</p>
+            @endif
+            <form method="post" action="{{ route('superadmin.tenants.signing-credits', $tenant) }}">
+                @csrf
+                <input type="hidden" name="client_tab" value="features">
+                <label class="bs-set-lbl" for="sign-credit-capacity">Shared envelope allowance</label>
+                <input class="bs-f-input" id="sign-credit-capacity" name="capacity" type="number" min="0" max="1000000000" required value="{{ old('capacity', $signingCredits['capacity']) }}">
+                <label class="bs-set-lbl" for="sign-credit-allocation">This client's allocation</label>
+                <input class="bs-f-input" id="sign-credit-allocation" name="allocation" type="number" min="0" max="1000000000" required value="{{ old('allocation', $signingCredits['allocated']) }}">
+                <button type="submit">Save signing allowance</button>
+            </form>
+        </div>
+    @endif
+
 </section>
 
 <script>

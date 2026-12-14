@@ -20,6 +20,10 @@ use RuntimeException;
 
 class ZohoSign
 {
+    public function __construct(private ZohoSignCredits $credits)
+    {
+    }
+
     private const DOMAINS = ['com', 'eu', 'in', 'jp', 'com.au', 'zohocloud.ca', 'sa', 'uk', 'sg', 'ae'];
 
     public function enabled(): bool
@@ -75,6 +79,7 @@ class ZohoSign
         $path = 'requests/'.$offer->zoho_sign_request_id;
         $status = $this->status($offer);
         if ($status === 'draft') {
+            $this->credits->reserve($offer->zoho_sign_request_id);
             $candidate = $offer->applications;
             $response = $this->client()->asMultipart()->post($path.'/submit', [
                 'data' => json_encode(['requests' => ['actions' => [[
@@ -91,6 +96,7 @@ class ZohoSign
             $status = 'inprogress';
         }
 
+        $this->credits->markSent($offer->zoho_sign_request_id, $status);
         $this->applyStatus($offer, $status);
     }
 
@@ -150,6 +156,7 @@ class ZohoSign
 
     public function editorUrl(CandidateSigningDocument $document): string
     {
+        $this->credits->reserve($document->zoho_sign_request_id);
         $response = $this->client()->send('POST', 'requests/'.$document->zoho_sign_request_id.'/embedsendtoken');
         $url = $this->json($response, 'open the document editor')['send_url'] ?? null;
         $parts = is_string($url) ? parse_url($url) : false;
@@ -173,7 +180,10 @@ class ZohoSign
             throw new RuntimeException('Zoho Sign did not return a valid status.');
         }
 
-        return strtolower($status);
+        $status = strtolower($status);
+        $this->credits->markSent($offer->zoho_sign_request_id, $status);
+
+        return $status;
     }
 
     public function syncIfDue(Onboard|CandidateSigningDocument $record): void

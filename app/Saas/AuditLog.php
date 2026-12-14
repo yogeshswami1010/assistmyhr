@@ -17,6 +17,7 @@ class AuditLog extends LandlordModel
             'tenant.provisioning_failed' => 'Client account setup failed',
             'tenant.deleted' => 'Client account deleted',
             'tenant.status_changed' => 'Client access updated',
+            'tenant.signing_credits_updated' => 'Signing envelope allowance updated',
             'tenant.features_updated' => 'Client feature permissions updated',
             'owner.email_verified_by_admin' => 'Email verified by administrator',
             'subscription.change_requested' => 'Plan or renewal requested',

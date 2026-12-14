@@ -58,6 +58,8 @@ class ZohoSignWebhookController extends Controller
                 $context->activate($tenant);
             }
 
+            app(\App\Services\ZohoSignCredits::class)->markSent($id, $status);
+
             $document = CandidateSigningDocument::where('zoho_sign_request_id', $id)->first();
             if ($document) {
                 if ($status !== 'viewed' || $document->job_application_id === null) {

@@ -322,10 +322,28 @@ class PlatformController extends Controller
             'billingRenewal' => Schema::connection('saas_landlord')->hasTable('saas_subscription_renewals')
                 ? SubscriptionRenewal::where('tenant_id', $tenant->id)->first()
                 : null,
+            'signingCredits' => app(\App\Services\ZohoSignCredits::class)->summary($tenant->id),
             'featureDefinitions' => config('tenant_features', []),
             'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with(['admin', 'tenant'])->limit(50)->get(),
             'microsoftApp' => app(\App\Services\MicrosoftReplyAppSettings::class)->metadata($tenant), 'outlookMailbox' => $outlookMailbox, 'clientSmtp' => $clientSmtp, 'clientImap' => $clientImap]);
     }
+    public function updateSigningCredits(Request $request, Tenant $tenant, \App\Services\ZohoSignCredits $credits)
+    {
+        abort_unless($credits->available(), 503);
+        $data = $request->validate([
+            'capacity' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'allocation' => ['required', 'integer', 'min:0', 'max:1000000000'],
+        ]);
+
+        $this->auditMutation($request, $tenant, 'tenant.signing_credits_updated', 'Signing envelope allowance updated.', function () use ($credits, $tenant, $data) {
+            return $credits->configure($tenant->id, (int) $data['capacity'], (int) $data['allocation']);
+        });
+
+        return redirect()->route('superadmin.tenants.show', $tenant)
+            ->with('client_tab', 'features')
+            ->with('status', 'Signing envelope allowance updated.');
+    }
+
     public function updateTenantFeatures(Request $request, Tenant $tenant)
     {
         $features = config('tenant_features', []);
