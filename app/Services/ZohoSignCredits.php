@@ -36,6 +36,7 @@ class ZohoSignCredits
             'unallocated' => $capacity === null ? null : $capacity - $this->committedCapacity($tenantId) - $allocated,
             'poolUsed' => $poolUsed,
             'poolReserved' => $poolReserved,
+            'poolRemaining' => $capacity === null ? null : $capacity - $poolUsed - $poolReserved,
             'allocated' => $allocated,
             'used' => $used,
             'reserved' => $reserved,

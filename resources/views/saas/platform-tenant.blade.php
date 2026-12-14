@@ -261,22 +261,18 @@
     </div>
 
     @if($signingCredits !== null)
-        @php
-            $poolTotal = $signingCredits['capacity'];
-            $poolRemaining = $poolTotal === null ? null : $poolTotal - $signingCredits['poolUsed'] - $signingCredits['poolReserved'];
-        @endphp
         <div class="card signing-allowance">
             <h2>Document Sign envelopes</h2>
             <p class="signing-allowance-note">These counts come from the allowance entered in ATS. Check Zoho Sign for your purchased credit balance.</p>
-            @if($poolTotal === null)
+            @if($signingCredits['capacity'] === null)
                 <p class="signing-allowance-setup">No shared allowance has been set. Enter your total and this client's allocation below to enable limits for all clients.</p>
             @endif
             <div class="signing-allowance-grid">
                 <section class="signing-allowance-summary">
                     <h3>Shared pool</h3>
-                    <strong class="signing-allowance-count">{{ $poolRemaining === null ? 'Not set' : number_format($poolRemaining) }}</strong>
-                    <span>{{ $poolTotal === null ? 'Shared envelope allowance' : 'Envelopes remaining out of '.number_format($poolTotal) }}</span>
-                    @if($poolTotal !== null)
+                    <strong class="signing-allowance-count">{{ $signingCredits['poolRemaining'] === null ? 'Not set' : number_format($signingCredits['poolRemaining']) }}</strong>
+                    <span>{{ $signingCredits['capacity'] === null ? 'Shared envelope allowance' : 'Envelopes remaining out of '.number_format($signingCredits['capacity']) }}</span>
+                    @if($signingCredits['capacity'] !== null)
                         <dl>
                             <div><dt>Used</dt><dd>{{ number_format($signingCredits['poolUsed']) }}</dd></div>
                             <div><dt>Reserved</dt><dd>{{ number_format($signingCredits['poolReserved']) }}</dd></div>
@@ -286,9 +282,9 @@
                 </section>
                 <section class="signing-allowance-summary">
                     <h3>{{ $tenant->name }}</h3>
-                    <strong class="signing-allowance-count">{{ $poolTotal === null ? 'Not set' : number_format($signingCredits['remaining']) }}</strong>
-                    <span>{{ $poolTotal === null ? 'Client envelope allocation' : 'Envelopes available out of '.number_format($signingCredits['allocated']) }}</span>
-                    @if($poolTotal !== null)
+                    <strong class="signing-allowance-count">{{ $signingCredits['capacity'] === null ? 'Not set' : number_format($signingCredits['remaining']) }}</strong>
+                    <span>{{ $signingCredits['capacity'] === null ? 'Client envelope allocation' : 'Envelopes available out of '.number_format($signingCredits['allocated']) }}</span>
+                    @if($signingCredits['capacity'] !== null)
                         <dl>
                             <div><dt>Used</dt><dd>{{ number_format($signingCredits['used']) }}</dd></div>
                             <div><dt>Reserved</dt><dd>{{ number_format($signingCredits['reserved']) }}</dd></div>
@@ -302,7 +298,7 @@
                 <div class="signing-allowance-grid">
                     <div>
                         <label class="bs-set-lbl" for="sign-credit-capacity">Total envelopes for all clients</label>
-                        <input class="bs-f-input" id="sign-credit-capacity" name="capacity" type="number" min="0" max="1000000000" required value="{{ old('capacity', $poolTotal) }}" placeholder="e.g. 50">
+                        <input class="bs-f-input" id="sign-credit-capacity" name="capacity" type="number" min="0" max="1000000000" required value="{{ old('capacity', $signingCredits['capacity']) }}" placeholder="e.g. 50">
                     </div>
                     <div>
                         <label class="bs-set-lbl" for="sign-credit-allocation">Envelopes allocated to this client</label>
