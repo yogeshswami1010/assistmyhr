@@ -45,7 +45,46 @@ body.widget-confirmed {
 @else
     <link rel="stylesheet" href="{{ asset('css/jobs-widget-list.css') }}?v={{ filemtime(public_path('css/jobs-widget-list.css')) }}">
 @endif
-</head><body @class(['widget-detail-page' => isset($job), 'widget-list-page' => !isset($job)])>
+@if($request->query('theme') === 'dark')
+<style>
+    body.widget-dark, body.widget-dark.widget-confirmed {
+        color-scheme: dark;
+        background: #000;
+        color: #fff;
+    }
+    .widget-dark .jobs, .widget-dark .job-row, .widget-dark .job-detail-card,
+    .widget-dark .widget-confirmation, .widget-dark .job-detail-hero {
+        background: #111;
+        border-color: #454545;
+    }
+    .widget-dark .job-row:hover, .widget-dark .job-row:focus-within,
+    .widget-dark .job-row-logo, .widget-dark .job-detail-category,
+    .widget-dark .widget-confirmation-icon { background: #262626; color: #fff; border-color: #505050; }
+    .widget-dark .job-row + .job-row, .widget-dark .job-detail-content section > h2,
+    .widget-dark .job-detail-facts > div + div { border-color: #454545; }
+    .widget-dark .job-list-heading p, .widget-dark .job-row-location,
+    .widget-dark .job-row-reference, .widget-dark .job-row-facts dt,
+    .widget-dark .job-detail-meta, .widget-dark .job-detail-content h2,
+    .widget-dark .job-detail-facts dt, .widget-dark .job-list-empty,
+    .widget-dark .widget-confirmation p { color: #ddd; }
+    .widget-dark .widget-confirmation h1, .widget-dark a { color: #fff; }
+    .widget-dark .job-row-action, .widget-dark .job-detail-back, .widget-dark .apply {
+        background: #f5f5f5;
+        border-color: #aaa;
+        color: #171717;
+    }
+    .widget-dark .job-row-action:hover, .widget-dark .job-detail-back:hover, .widget-dark .apply:hover { background: #ddd; }
+    .widget-dark :is(button, a, input, select, textarea, h1):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    .widget-dark .widget-form :is(input:not([type=checkbox]), select, textarea) {
+        background: #191919;
+        color: #fff;
+        border-color: #626262;
+    }
+    .widget-dark .job-detail-content section > div [style] { color: inherit !important; background-color: transparent !important; }
+    .widget-dark .widget-error { color: #ffb4b4; }
+</style>
+@endif
+</head><body @class(['widget-detail-page' => isset($job), 'widget-list-page' => !isset($job), 'widget-dark' => $request->query('theme') === 'dark'])>
 @if(isset($job))
     @include('front.partials.jobs-widget-detail', ['job' => $job])
 @else

@@ -13,7 +13,7 @@ class JobsWidgetController extends Controller
 {
     public function __invoke(Request $request, JobApiIntegration $integration, JobController $jobs)
     {
-        $this->authorizeWidget($request, $integration, ['page', 'apply', 'job']);
+        $this->authorizeWidget($request, $integration, ['page', 'apply', 'job', 'theme']);
         if ($request->query('apply') !== null) {
             $data = $request->validate(['apply' => 'required|integer|min:1']);
             $id = (int) $data['apply'];
