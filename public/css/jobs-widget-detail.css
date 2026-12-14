@@ -6,9 +6,24 @@
     color: #222;
     border-bottom: 1px solid #e5e5e5;
 }
-.job-detail-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 22px; font-size: 13px; }
-.job-detail-breadcrumb button { border: 0; padding: 0; background: transparent; color: #555; font: inherit; cursor: pointer; }
-.job-detail-breadcrumb button:hover { text-decoration: underline; }
+.job-detail-navigation { margin-bottom: 18px; }
+.job-detail-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 7px 13px;
+    border: 1px solid #bdbdbd;
+    border-radius: 8px;
+    background: #fff;
+    color: #262626;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+}
+.job-detail-back:hover { border-color: #333; background: #eee; }
+.job-detail-back span { font-size: 18px; line-height: 1; }
 .job-detail-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
 .job-detail-heading h1 { margin: 12px 0 6px; font-size: clamp(28px, 4vw, 42px); line-height: 1.12; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .job-detail-category { display: inline-block; border-radius: 5px; padding: 3px 10px; background: #eaeaea; font-size: 12px; font-weight: 700; }

@@ -11,10 +11,10 @@
 @endphp
 <header class="job-detail-hero">
     <div class="job-detail-container">
-        <nav class="job-detail-breadcrumb" aria-label="Breadcrumb">
-            <button type="button" data-back-to-jobs>Job Openings</button>
-            <span aria-hidden="true">&rsaquo;</span>
-            <span aria-current="page">{{ $job['job_title'] }}</span>
+        <nav class="job-detail-navigation" aria-label="Job navigation">
+            <button type="button" class="job-detail-back" data-back-to-jobs>
+                <span aria-hidden="true">&larr;</span> Back to job openings
+            </button>
         </nav>
         <div class="job-detail-heading">
             <div>
