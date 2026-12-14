@@ -1,3 +1,5 @@
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 .widget-detail-page { margin: 0; padding: 0; background: #fff; }
 .job-detail-container { width: min(1100px, calc(100% - 64px)); margin-inline: auto; }
 .job-detail-hero {
