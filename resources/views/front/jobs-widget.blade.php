@@ -67,6 +67,7 @@ body.widget-confirmed {
     .widget-dark .job-detail-meta, .widget-dark .job-detail-content h2,
     .widget-dark .job-detail-facts dt, .widget-dark .job-list-empty,
     .widget-dark .widget-confirmation p { color: #ddd; }
+    .widget-dark .job-detail-heading h1, .widget-dark .job-row-title h2,
     .widget-dark .widget-confirmation h1, .widget-dark a { color: #fff; }
     .widget-dark .job-row-action, .widget-dark .job-detail-back, .widget-dark .apply {
         background: #f5f5f5;
