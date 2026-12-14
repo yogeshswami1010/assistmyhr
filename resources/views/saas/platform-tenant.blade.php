@@ -77,6 +77,17 @@
     outline: 2px solid #2563eb;
     outline-offset: 3px;
 }
+.signing-allowance { margin-top: 20px; }
+.signing-allowance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 16px; }
+.signing-allowance-summary { padding: 18px; border: 1px solid #dbe4f3; border-radius: 12px; background: #f5f8ff; color: #243653; }
+.signing-allowance-summary h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.signing-allowance-count { display: block; margin-block: 6px 2px; font-size: 30px; line-height: 1.15; color: #174bb3; font-variant-numeric: tabular-nums; }
+.signing-allowance-summary dl { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #dbe4f3; }
+.signing-allowance-summary dt { font-size: 13px; }
+.signing-allowance-summary dd { margin: 3px 0 0; font-weight: 700; }
+.signing-allowance-note { font-size: 14px; color: #526079; }
+.signing-allowance-setup { padding: 12px 16px; border-radius: 8px; background: #f2f5fa; color: #243653; }
+@media (max-width: 680px) { .signing-allowance-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
 @endpush
 @section('platform-content')
@@ -250,24 +261,57 @@
     </div>
 
     @if($signingCredits !== null)
-        <div class="card">
-            <h2>Document Sign allowance</h2>
-            <p class="muted">One ATS allowance covers one envelope, including envelopes with multiple recipients. Enter the total your shared Zoho Sign account can send, including envelopes already tracked here.</p>
-            <p class="muted">Opening the Zoho editor reserves an envelope. The reservation counts against the available allowance until Zoho confirms it was sent.</p>
-            <p>Shared account — {{ $signingCredits['poolUsed'] }} used · {{ $signingCredits['poolReserved'] }} reserved · {{ $signingCredits['unallocated'] ?? '—' }} unallocated</p>
-            <p>This client — {{ $signingCredits['used'] }} used · {{ $signingCredits['reserved'] }} reserved · {{ $signingCredits['remaining'] }} available</p>
-            @if($signingCredits['capacity'] === null)
-                <p class="muted">Saving the shared allowance enables limits for every client. Allocate envelopes to each client that needs to send documents.</p>
+        @php
+            $poolTotal = $signingCredits['capacity'];
+            $poolRemaining = $poolTotal === null ? null : $poolTotal - $signingCredits['poolUsed'] - $signingCredits['poolReserved'];
+        @endphp
+        <div class="card signing-allowance">
+            <h2>Document Sign envelopes</h2>
+            <p class="signing-allowance-note">These counts come from the allowance entered in ATS. Check Zoho Sign for your purchased credit balance.</p>
+            @if($poolTotal === null)
+                <p class="signing-allowance-setup">No shared allowance has been set. Enter your total and this client's allocation below to enable limits for all clients.</p>
             @endif
+            <div class="signing-allowance-grid">
+                <section class="signing-allowance-summary">
+                    <h3>Shared pool</h3>
+                    <strong class="signing-allowance-count">{{ $poolRemaining === null ? 'Not set' : number_format($poolRemaining) }}</strong>
+                    <span>{{ $poolTotal === null ? 'Shared envelope allowance' : 'Envelopes remaining out of '.number_format($poolTotal) }}</span>
+                    @if($poolTotal !== null)
+                        <dl>
+                            <div><dt>Used</dt><dd>{{ number_format($signingCredits['poolUsed']) }}</dd></div>
+                            <div><dt>Reserved</dt><dd>{{ number_format($signingCredits['poolReserved']) }}</dd></div>
+                            <div><dt>Free to allocate</dt><dd>{{ number_format($signingCredits['unallocated']) }}</dd></div>
+                        </dl>
+                    @endif
+                </section>
+                <section class="signing-allowance-summary">
+                    <h3>{{ $tenant->name }}</h3>
+                    <strong class="signing-allowance-count">{{ $poolTotal === null ? 'Not set' : number_format($signingCredits['remaining']) }}</strong>
+                    <span>{{ $poolTotal === null ? 'Client envelope allocation' : 'Envelopes available out of '.number_format($signingCredits['allocated']) }}</span>
+                    @if($poolTotal !== null)
+                        <dl>
+                            <div><dt>Used</dt><dd>{{ number_format($signingCredits['used']) }}</dd></div>
+                            <div><dt>Reserved</dt><dd>{{ number_format($signingCredits['reserved']) }}</dd></div>
+                        </dl>
+                    @endif
+                </section>
+            </div>
             <form method="post" action="{{ route('superadmin.tenants.signing-credits', $tenant) }}">
                 @csrf
                 <input type="hidden" name="client_tab" value="features">
-                <label class="bs-set-lbl" for="sign-credit-capacity">Shared envelope allowance</label>
-                <input class="bs-f-input" id="sign-credit-capacity" name="capacity" type="number" min="0" max="1000000000" required value="{{ old('capacity', $signingCredits['capacity']) }}">
-                <label class="bs-set-lbl" for="sign-credit-allocation">This client's allocation</label>
-                <input class="bs-f-input" id="sign-credit-allocation" name="allocation" type="number" min="0" max="1000000000" required value="{{ old('allocation', $signingCredits['allocated']) }}">
-                <button type="submit">Save signing allowance</button>
+                <div class="signing-allowance-grid">
+                    <div>
+                        <label class="bs-set-lbl" for="sign-credit-capacity">Total envelopes for all clients</label>
+                        <input class="bs-f-input" id="sign-credit-capacity" name="capacity" type="number" min="0" max="1000000000" required value="{{ old('capacity', $poolTotal) }}" placeholder="e.g. 50">
+                    </div>
+                    <div>
+                        <label class="bs-set-lbl" for="sign-credit-allocation">Envelopes allocated to this client</label>
+                        <input class="bs-f-input" id="sign-credit-allocation" name="allocation" type="number" min="0" max="1000000000" required value="{{ old('allocation', $signingCredits['allocated']) }}">
+                    </div>
+                </div>
+                <button type="submit">Save allowance</button>
             </form>
+            <p class="signing-allowance-note">Opening the Zoho editor reserves one envelope. It counts as used once the document is sent.</p>
         </div>
     @endif
 
