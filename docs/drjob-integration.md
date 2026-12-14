@@ -1,14 +1,12 @@
 # Dr.Job partner setup
 
 1. Apply the ATS migrations to the central database and client workspaces.
-2. Set DRJOB_API_USERNAME and DRJOB_API_PASSWORD on the server. Use dedicated
-   values agreed with Dr.Job. Transfer them outside the public feed.
-3. Refresh the Laravel configuration and routes if cached.
-4. Enable Dr.Job in the job form for an open, public job in an eligible workspace.
-5. Provide Dr.Job with /job-feeds/drjob.xml and ask them to post to the signed
+2. Refresh the Laravel configuration and routes if cached.
+3. Enable Dr.Job in the job form for an open, public job in an eligible workspace.
+4. Provide Dr.Job with /job-feeds/drjob.xml and ask them to post to the signed
    api-url from each listing, including its query string.
 
-The application endpoint accepts HTTPS Basic Authentication, JSON applicant data,
+The signed URL authorizes the request. The endpoint accepts JSON applicant data,
 and up to three Base64-encoded PDF, DOC, or DOCX files (10 MB each). A retry
 for the same email and job returns the existing Dr.Job application ID.
 

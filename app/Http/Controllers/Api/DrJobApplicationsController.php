@@ -17,11 +17,6 @@ class DrJobApplicationsController
     public function __invoke(Request $request, int $id, TenantContext $context, FrontJobsController $applications)
     {
         $request->headers->set('Accept', 'application/json');
-        $username = (string) config('job-boards.drjob_credentials.username');
-        $password = (string) config('job-boards.drjob_credentials.password');
-        abort_unless($username !== '' && $password !== ''
-            && hash_equals($username, (string) $request->getUser())
-            && hash_equals($password, (string) $request->getPassword()), 401, 'Invalid Dr.Job credentials.');
         abort_unless(URL::hasValidSignature($request), 403);
         if (config('saas.enabled')) {
             abort_unless($context->current()?->slug === $request->query('workspace')
