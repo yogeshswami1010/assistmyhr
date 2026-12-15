@@ -10,7 +10,7 @@ class CandidateEmailReplyStore
 {
     private array $sentBySender = [];
 
-    public function store(array $reply, callable $body, ?callable $attachments = null): ?array
+    public function store(array $reply, callable $body, ?callable $attachments = null, bool $requireThread = false): ?array
     {
         $clientReply = (new ClientReviewEmailReply)->store($reply, $body, $attachments);
         if ($clientReply) return $clientReply;
@@ -20,16 +20,23 @@ class CandidateEmailReplyStore
         $inReplyTo = $reply['in_reply_to'] ?? '';
         $references = $reply['references'] ?? '';
         $messageId = $reply['message_id'];
-        $sent = $this->sentBySender[$from] ??= CandidateEmailMessage::where('direction', 'outbound')
-            ->whereRaw('LOWER(TRIM(to_address)) = ?', [$from])->latest('id')
-            ->get(['job_application_id', 'subject', 'message_id', 'created_at'])->toArray();
-        $sent = array_values(array_filter($sent, static fn ($message) => strtotime($message['created_at']) <= strtotime($reply['received_at'])));
         $parentIds = array_merge(CandidateEmailThread::ids($inReplyTo), CandidateEmailThread::ids($references));
         $variants = array_merge($parentIds, array_map(static fn ($id) => '<'.$id.'>', $parentIds));
-        $threadSent = $variants ? CandidateEmailMessage::where('direction', 'outbound')
-            ->whereIn('message_id', $variants)->get(['job_application_id', 'subject', 'message_id'])->toArray() : [];
-        $applicationId = CandidateEmailThread::match($threadSent, $inReplyTo, $references, null)
-            ?? CandidateEmailThread::match($sent, $inReplyTo, $references, $subject);
+        $threadQuery = CandidateEmailMessage::where('direction', 'outbound')->whereIn('message_id', $variants);
+        if ($requireThread) {
+            $threadQuery->whereRaw('LOWER(TRIM(to_address)) = ?', [$from]);
+        }
+        $threadSent = $variants ? $threadQuery->get(['job_application_id', 'subject', 'message_id'])->toArray() : [];
+        $applicationId = CandidateEmailThread::match($threadSent, $inReplyTo, $references, null);
+        if ($requireThread && !$applicationId) return null;
+
+        if (!$applicationId) {
+            $sent = $this->sentBySender[$from] ??= CandidateEmailMessage::where('direction', 'outbound')
+                ->whereRaw('LOWER(TRIM(to_address)) = ?', [$from])->latest('id')
+                ->get(['job_application_id', 'subject', 'message_id', 'created_at'])->toArray();
+            $sent = array_values(array_filter($sent, static fn ($message) => strtotime($message['created_at']) <= strtotime($reply['received_at'])));
+            $applicationId = CandidateEmailThread::match($sent, $inReplyTo, $references, $subject);
+        }
         if (!$applicationId) {
             $ids = JobApplication::whereRaw('LOWER(TRIM(email)) = ?', [$from])->limit(2)->pluck('id');
             if ($ids->count() === 1) $applicationId = (int) $ids->first();

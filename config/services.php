@@ -17,6 +17,8 @@ return [
     'candidate_email_imap' => [
         'host' => env('AI_SEARCH_MAIL_IMAP_HOST', 'imappro.zoho.in'),
         'port' => env('AI_SEARCH_MAIL_IMAP_PORT', 993),
+        'platform_host' => env('PLATFORM_MAIL_IMAP_HOST'),
+        'platform_port' => env('PLATFORM_MAIL_IMAP_PORT', 993),
     ],
 
     'resume_conversion' => [

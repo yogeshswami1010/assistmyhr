@@ -82,7 +82,8 @@ class ImportCandidateEmailReplies extends Command
                         'subject' => $subject, 'message_id' => $messageId, 'in_reply_to' => $inReplyTo,
                         'references' => $references, 'received_at' => $receivedAt,
                     ], fn () => CandidateEmailContent::body($getStructure(), $fetchPart),
-                        fn () => CandidateEmailContent::attachments($getStructure(), $fetchPart, $this->decodeHeader(...)));
+                        fn () => CandidateEmailContent::attachments($getStructure(), $fetchPart, $this->decodeHeader(...)),
+                        requireThread: (bool) config('mail.uses_platform_smtp'));
                     if (!$result) {
                         if ($this->option('debug')) $this->warn('Unmatched or ambiguous: '.$from.' | '.$subject);
                         continue;

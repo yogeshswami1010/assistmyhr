@@ -122,7 +122,7 @@ class TenantContext
             $key = \App\AiApiKey::whereRaw('LOWER(provider) = ?', ['deepseek'])->active()->orderBy('sort_order')->orderBy('id')->first();
             if ($key && trim((string) $key->api_key) !== '') { config(['services.deepseek.key' => $key->api_key, 'services.deepseek.model' => $key->model ?: 'deepseek-chat', 'services.deepseek.source' => 'client']); }
         }
-        config(['services.candidate_email_imap.host' => $platformSmtp ? null : \App\Services\SmtpConfiguration::inboxHost($transport['host']), 'services.candidate_email_imap.port' => 993]);
+        config(['services.candidate_email_imap.host' => $platformSmtp ? ($this->baseline['services.candidate_email_imap']['platform_host'] ?: \App\Services\SmtpConfiguration::inboxHost($transport['host'])) : \App\Services\SmtpConfiguration::inboxHost($transport['host']), 'services.candidate_email_imap.port' => $platformSmtp ? ($this->baseline['services.candidate_email_imap']['platform_port'] ?? 993) : 993]);
         if (!$platformSmtp && DB::getSchemaBuilder()->hasTable('tenant_service_settings') && ($service = DB::table('tenant_service_settings')->first()) && $service->imap_host) {
             config(['services.candidate_email_imap.host' => $service->imap_host, 'services.candidate_email_imap.port' => $service->imap_port]);
         }

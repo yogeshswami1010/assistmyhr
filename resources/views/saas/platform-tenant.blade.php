@@ -171,7 +171,7 @@
 @if($smtpMode === 'platform')
 <label class="bs-set-lbl" for="platform-sender-email">Assigned default sender email</label>
 <input class="bs-f-input" id="platform-sender-email" type="text" value="{{ $platformSenderEmail ?: 'Not configured' }}" readonly>
-<p class="muted">The platform SMTP account sends mail for this client. Connect a separate Outlook inbox for reply sync, or use Custom SMTP with the client's IMAP inbox.</p>
+<p class="muted">Outgoing mail uses the platform sender. If the platform inbox is connected, ATS imports replies that match an existing conversation.</p>
 @endif
 <h3>Custom SMTP settings</h3>
 <form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}" autocomplete="off">@csrf
