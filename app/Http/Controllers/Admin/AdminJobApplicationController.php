@@ -1201,19 +1201,35 @@ class AdminJobApplicationController extends AdminBaseController
         $mailSetting = ApplicationSetting::select('id', 'mail_setting')->first()->mail_setting;
 
         $jobApplication = JobApplication::with(['documents'])->findOrFail($id);
-        $selectedStatus = ApplicationStatus::where('job_id', (int) $request->job_id)
-            ->findOrFail((int) $request->status_id);
+        $databaseResave = $request->boolean('is_bulk') && $request->input('entry_type') === 'candidate';
+        $selectedStatus = null;
+        if ($databaseResave) {
+            if (!$jobApplication->is_candidate || $jobApplication->job_id !== null) {
+                return Reply::error('This candidate is already assigned to a job. Open the application to edit the profile.');
+            }
+        } else {
+            $selectedStatus = ApplicationStatus::where('job_id', $request->integer('job_id'))
+                ->find($request->integer('status_id'));
+            if (!$selectedStatus) {
+                return Reply::error('Select a valid application stage for this job.');
+            }
+        }
+
         $jobApplication->full_name = collect(explode(' ', trim($request->full_name)))
         ->map(fn($word) => ucfirst(strtolower($word)))
         ->join(' ');
-        $jobApplication->job_id = $request->job_id;
-        $jobApplication->is_candidate = 0;
-        $jobApplication->status_id = $selectedStatus->id;
-        $jobApplication->location_id = $request->location_id;
-        $jobApplication->email = $request->email;
-        $jobApplication->phone = $request->phone;
+        $jobApplication->job_id = $databaseResave ? null : $request->job_id;
+        $jobApplication->is_candidate = $databaseResave;
+        $jobApplication->status_id = $selectedStatus?->id;
+        if (!$databaseResave) {
+            $jobApplication->location_id = $request->location_id;
+            $jobApplication->cover_letter = $request->cover_letter;
+        }
+        $email = trim((string) $request->input('email'));
+        $jobApplication->email = $databaseResave && !filter_var($email, FILTER_VALIDATE_EMAIL) ? '' : $email;
+
+        $jobApplication->phone = $request->phone ?? '';
         $jobApplication->address = $request->address;
-        $jobApplication->cover_letter = $request->cover_letter;
 
         if ($request->filled('currency_id')) {
             Job::where('id', $request->job_id)

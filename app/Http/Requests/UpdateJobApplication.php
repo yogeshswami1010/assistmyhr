@@ -34,7 +34,7 @@ class UpdateJobApplication extends CoreRequest
  
         $rules = [
             'full_name' => 'required',
-            'email' => 'required',
+            'email' => $this->boolean('is_bulk') && $this->input('entry_type') === 'candidate' ? 'nullable|string|max:191' : 'required',
             'phone' => 'nullable|string|max:30',
             'job_id' => 'nullable|exists:jobs,id'
         ];

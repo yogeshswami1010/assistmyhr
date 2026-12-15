@@ -1940,14 +1940,13 @@
             // Notes
             bulkNotes.filter(Boolean).forEach(function (n) { fd.append('notes[]', n); });
             // Resume file
-            if (item.file) fd.append('resume', item.file);
+            if (item.file && !item.applicationId) fd.append('resume', item.file);
 
             var isResave  = !!item.applicationId;
             var assignSaved = isResave && bulkFiling !== 'db';
             var saveUrl = isResave ? (assignSaved ? bulkAssignUrlTpl : bulkUpdateUrlTpl).replace(':id', item.applicationId) : bulkStoreUrl;
-            if (!isResave) {
-                fd.append('is_bulk', 1);
-            } else if (!assignSaved) {
+            fd.append('is_bulk', 1);
+            if (isResave && !assignSaved) {
                 // admin.job-applications.update is a resource route registered
                 // under PUT, not POST. FormData + file uploads work most reliably
                 // with Laravel's method-spoofing field rather than a native PUT
