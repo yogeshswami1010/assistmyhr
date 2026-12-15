@@ -296,12 +296,12 @@ class PlatformController extends Controller
         $clientImap = null;
         try {
             $context->activate($tenant);
-            $usage = app(QuotaService::class)->usage();
-            $clientImap = DB::table('tenant_service_settings')->first(['imap_host', 'imap_port']);
             $clientSmtp = \App\EmailSetting::first()?->only(['mail_host', 'mail_port', 'mail_encryption', 'mail_username', 'mail_from_name', 'mail_from_email', 'verified']);
             if (\Illuminate\Support\Facades\Schema::hasTable('candidate_reply_mailboxes')) {
                 $outlookMailbox = \App\CandidateReplyMailbox::first(['email', 'last_synced_at', 'sync_error']);
             }
+            $clientImap = DB::table('tenant_service_settings')->first(['imap_host', 'imap_port']);
+            $usage = app(QuotaService::class)->usage();
         }
         catch (\Throwable $e) { report($e); }
         finally { $context->reset(); }
