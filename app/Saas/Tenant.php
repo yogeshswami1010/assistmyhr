@@ -22,6 +22,14 @@ class Tenant extends LandlordModel
             return null;
         }
 
+        if ($domain === 'assistmyhr.com') {
+            $localPart = PlatformSetting::valueFor('smtp_reply_local_part.'.$this->id);
+            $address = $localPart ? $localPart.'@'.$domain : null;
+
+            return $address && filter_var($address, FILTER_VALIDATE_EMAIL) ? $address : null;
+        }
+
+
         $slug = trim(substr(preg_replace('/[^a-z0-9-]+/', '-', strtolower((string) $this->slug)), 0, 40), '-');
         $suffix = str_pad(base_convert((string) $this->id, 10, 36), 6, '0', STR_PAD_LEFT);
         $address = ($slug ?: 'workspace').'-'.$suffix.'@'.$domain;

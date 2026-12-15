@@ -34,6 +34,11 @@ class TenantProvisioner
         $previous = $context->current();
         try {
             PlatformSetting::updateOrCreate(['key' => 'smtp_mode.'.$tenant->id], ['value' => 'platform']);
+            $replyPrefix = trim(substr($tenant->slug, 0, 30), '-');
+            $suffix = strtolower(Str::random(6)).base_convert((string) $tenant->id, 10, 36);
+            PlatformSetting::firstOrCreate(['key' => 'smtp_reply_local_part.'.$tenant->id], [
+                'value' => $replyPrefix.'-'.$suffix.'-no-reply',
+            ]);
             if ($driver === 'sqlite') {
                 if (!app()->environment('testing')) { throw new \RuntimeException('SQLite provisioning is reserved for integration tests.'); }
                 if (!is_dir(dirname($database))) { mkdir(dirname($database), 0770, true); }
