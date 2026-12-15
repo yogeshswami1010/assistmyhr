@@ -48,7 +48,8 @@ class CandidateClientReviewService
             'companyName' => $companyName,
         ])->render();
         $from = (string) config('mail.ai_search_smtp.from.address');
-        $replyAddress = (Schema::hasTable('candidate_reply_mailboxes') ? CandidateReplyMailbox::find(1)?->email : null) ?: $from;
+        $replyAddress = config('mail.ai_search_smtp.reply_to.address')
+            ?: ((Schema::hasTable('candidate_reply_mailboxes') ? CandidateReplyMailbox::find(1)?->email : null) ?: $from);
         $messageId = ClientReviewEmailReply::outgoingId($locked->submission_id, $from);
         $files = AtsEmailAttachments::savedFiles('client', $locked->id);
         $this->mailer()->html($html, function ($mail) use ($review, $replyAddress, $messageId, $files) {

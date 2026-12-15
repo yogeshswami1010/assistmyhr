@@ -16,6 +16,8 @@ return [
     |
     */
 
+    'platform_reply_domain' => env('PLATFORM_MAIL_REPLY_DOMAIN'),
+
     'driver' => env('MAIL_DRIVER', 'smtp'),
 
     /*

@@ -15,6 +15,21 @@ class Tenant extends LandlordModel
     protected $table = 'saas_tenants';
     protected $hidden = ['database_name', 'google_subject'];
 
+    public function platformReplyAddress(): ?string
+    {
+        $domain = strtolower(trim((string) config('mail.platform_reply_domain')));
+        if (!$this->id || $domain === '') {
+            return null;
+        }
+
+        $slug = trim(substr(preg_replace('/[^a-z0-9-]+/', '-', strtolower((string) $this->slug)), 0, 40), '-');
+        $suffix = str_pad(base_convert((string) $this->id, 10, 36), 6, '0', STR_PAD_LEFT);
+        $address = ($slug ?: 'workspace').'-'.$suffix.'@'.$domain;
+
+        return filter_var($address, FILTER_VALIDATE_EMAIL) ? $address : null;
+    }
+
+
     public static function normalizeWorkspaceCategory(mixed $category): ?string
     {
         return is_string($category) && isset(self::WORKSPACE_CATEGORIES[$category]) ? $category : null;

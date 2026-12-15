@@ -33,6 +33,9 @@ class CandidateCommunicationController extends AdminBaseController
         }
         $mailer = Mail::build($settings);
         $mailer->alwaysFrom($settings['from']['address'], $settings['from']['name'] ?? null);
+        if ($replyAddress = data_get($settings, 'reply_to.address')) {
+            $mailer->alwaysReplyTo($replyAddress, $settings['from']['name'] ?? null);
+        }
         return $mailer;
     }
 

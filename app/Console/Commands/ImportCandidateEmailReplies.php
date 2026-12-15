@@ -17,13 +17,17 @@ class ImportCandidateEmailReplies extends Command
 
     public function handle(): int
     {
+        $outlookResult = self::SUCCESS;
         if (config('saas.enabled')) {
             if (!app(\App\Saas\TenantContext::class)->current()) {
                 $this->error('Use saas:maintenance minute to import replies in client workspaces.');
                 return self::FAILURE;
             }
             if (Schema::hasTable('candidate_reply_mailboxes') && ($outlook = CandidateReplyMailbox::find(1))) {
-                return $this->importOutlook($outlook);
+                $outlookResult = $this->importOutlook($outlook);
+                if (!config('mail.ai_search_smtp.reply_to.address')) {
+                    return $outlookResult;
+                }
             }
             if (!config('services.candidate_email_imap.host')) {
                 $this->warn('No reply inbox configured. Ask the platform administrator to set the client IMAP host.');
@@ -101,7 +105,7 @@ class ImportCandidateEmailReplies extends Command
             imap_errors(); imap_alerts();
         }
         $this->info("Imported {$count} candidate email replies; repaired {$repaired} stored replies; failed {$failed}.");
-        if ($failed) return self::FAILURE;
+        if ($failed || $outlookResult !== self::SUCCESS) return self::FAILURE;
         return self::SUCCESS;
     }
 

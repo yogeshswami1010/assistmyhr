@@ -171,7 +171,9 @@
 @if($smtpMode === 'platform')
 <label class="bs-set-lbl" for="platform-sender-email">Assigned default sender email</label>
 <input class="bs-f-input" id="platform-sender-email" type="text" value="{{ $platformSenderEmail ?: 'Not configured' }}" readonly>
-<p class="muted">Outgoing mail uses the platform sender. If the platform inbox is connected, ATS imports replies that match an existing conversation.</p>
+<label class="bs-set-lbl" for="platform-reply-email">Workspace reply email</label>
+<input class="bs-f-input" id="platform-reply-email" type="text" value="{{ $tenant->platformReplyAddress() ?? 'Reply domain not configured' }}" readonly>
+<p class="muted">Recipients reply to the workspace email. ATS imports replies from the platform inbox when they match an existing conversation.</p>
 @endif
 <h3>Custom SMTP settings</h3>
 <form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}" autocomplete="off">@csrf

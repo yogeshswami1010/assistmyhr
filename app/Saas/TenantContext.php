@@ -107,6 +107,10 @@ class TenantContext
             'mail_from_name' => $tenant->name,
         ] : $smtp);
         config(['mail.uses_platform_smtp' => $platformSmtp]);
+        if ($platformSmtp && ($replyAddress = $tenant->platformReplyAddress())) {
+            $transport['reply_to'] = ['address' => $replyAddress, 'name' => $tenant->name];
+            config(['mail.reply_to' => $transport['reply_to']]);
+        }
         config(['mail.default' => 'tenant', 'mail.driver' => 'smtp', 'mail.mailers.tenant' => $transport,
             'mail.host' => $transport['host'], 'mail.port' => $transport['port'],
             'mail.encryption' => $transport['encryption'], 'mail.username' => $transport['username'],
