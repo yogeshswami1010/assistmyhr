@@ -3142,7 +3142,9 @@ class AdminJobApplicationController extends AdminBaseController
     {
         abort_if(! $this->user->cans('edit_job_applications'), 403);
 
-        $request->validate(['job_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('jobs', 'id')->whereNull('deleted_at')]]);
+        $request->validate(['job_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('jobs', 'id')->whereNull('deleted_at')],
+            'job_job_location_id' => ['nullable', 'integer', 'min:1'],
+        ]);
 
         DB::transaction(function () use ($request, $id) {
             $application = JobApplication::with('job:id,title')->lockForUpdate()->findOrFail($id);
@@ -3152,6 +3154,18 @@ class AdminJobApplicationController extends AdminBaseController
             $oldStatusId = $application->status_id;
             $wasDatabaseOnly = (bool) $application->is_candidate;
 
+            $selectedLocation = null;
+            if ($request->filled('job_job_location_id')) {
+                $selectedLocation = JobJobLocation::where('job_id', $job->id)
+                    ->find($request->integer('job_job_location_id'));
+                if (!$selectedLocation) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'job_job_location_id' => 'Select a location that belongs to this job.',
+                    ]);
+                }
+            }
+
+
             $application->job_id = $job->id;
             $application->is_candidate = 0;
             if ($oldJobId !== (int) $job->id || !ApplicationStatus::forJob($job->id)->whereKey($oldStatusId)->exists()) {
@@ -3160,7 +3174,9 @@ class AdminJobApplicationController extends AdminBaseController
 
             $locationIds = JobJobLocation::where('job_id', $job->id)->orderBy('id')->pluck('location_id');
             if ($locationIds->isEmpty() && $job->location_id) $locationIds->push($job->location_id);
-            if (!$locationIds->contains(fn ($locationId) => (int) $locationId === (int) $application->location_id)) {
+            if ($selectedLocation) {
+                $application->location_id = $selectedLocation->location_id;
+            } elseif (!$locationIds->contains(fn ($locationId) => (int) $locationId === (int) $application->location_id)) {
                 $application->location_id = $locationIds->first();
             }
             if ($oldJobId !== (int) $job->id || $wasDatabaseOnly) $application->column_priority = 0;

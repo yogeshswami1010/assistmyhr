@@ -780,6 +780,7 @@
         ───────────────────────────────────────────── */
         const bulkCsrfToken          = "{{ csrf_token() }}";
         const bulkStoreUrl           = "{{ route('admin.job-applications.store') }}";
+        const bulkAssignUrlTpl = "{{ route('admin.job-applications.assign-job', ':id') }}";
         const bulkUpdateUrlTpl       = "{{ route('admin.job-applications.update', ':id') }}";
         const bulkIndexUrl           = "{{ route('admin.job-applications.index') }}";
         const archiveUrl             = @json(tenant_route('admin.applications-archive.index'));
@@ -1806,8 +1807,8 @@
                 return;
             }
             bulkSnapshotForm(bulkActive);
-            var items = bulkQueue.filter(function (item) { return item.status === 'done' && !item.saved && !item.applicationId; });
-            if (!items.length) { status.textContent = 'No parsed, unsaved CVs to save.'; return; }
+            var items = bulkQueue.filter(function (item) { return item.status === 'done' && (!item.saved || (item.applicationId && item.savedTo === 'db')); });
+            if (!items.length) { status.textContent = 'No CVs are ready to add. This queue has no unsaved résumés or database-only candidates.'; return; }
             bulkSavingAll = true;
             var button = document.getElementById('bulk-save-all-job');
             var pane = document.getElementById('bulk-review-pane');
@@ -1836,14 +1837,16 @@
                     data.append('address', parsed.address || '');
                     if (item._cvText) data.append('cv_text', item._cvText);
                     if (item._parsedCvData) data.append('parsed_cv_data', JSON.stringify(item._parsedCvData));
-                    if (item.file) data.append('resume', item.file);
+                    if (item.file && !item.applicationId) data.append('resume', item.file);
                     (item.notes || []).filter(Boolean).forEach(function (note) { data.append('notes[]', note); });
                     try {
-                        var response = await saveApplicantWithReview(bulkStoreUrl, data);
+                        var url = item.applicationId ? bulkAssignUrlTpl.replace(':id', item.applicationId) : bulkStoreUrl;
+                        var response = await saveApplicantWithReview(url, data);
                         if (!response) continue;
                         if (response.status !== 'success') throw new Error(response && response.message || 'Save failed');
-                        item.applicationId = response.data && response.data.id ? response.data.id : response.id || null;
+                        item.applicationId = item.applicationId || response.data?.id || response.id || null;
                         item.saved = true;
+                        item.savedTo = 'job';
                         item.jobId = jobId; item.locId = locationId; item.jobLocId = jobLocationId; item.filing = 'job'; item._filingSet = true;
                         saved++;
                     } catch (error) {
@@ -1938,10 +1941,11 @@
             if (item.file) fd.append('resume', item.file);
 
             var isResave  = !!item.applicationId;
-            var saveUrl   = isResave ? bulkUpdateUrlTpl.replace(':id', item.applicationId) : bulkStoreUrl;
+            var assignSaved = isResave && bulkFiling !== 'db';
+            var saveUrl = isResave ? (assignSaved ? bulkAssignUrlTpl : bulkUpdateUrlTpl).replace(':id', item.applicationId) : bulkStoreUrl;
             if (!isResave) {
                 fd.append('is_bulk', 1);
-            } else {
+            } else if (!assignSaved) {
                 // admin.job-applications.update is a resource route registered
                 // under PUT, not POST. FormData + file uploads work most reliably
                 // with Laravel's method-spoofing field rather than a native PUT
@@ -1958,6 +1962,7 @@
                     saveBtn.innerHTML = prevHtml;
                     if (response && response.status === 'success') {
                         item.saved  = true;
+                        item.savedTo = jobId && bulkFiling !== 'db' ? 'job' : 'db';
                         item.status = 'done';
         
                         // Capture the new record's id so any future re-save of
@@ -1977,7 +1982,11 @@
                         if (next !== -1) {
                             bulkSelectItem(next);
                         } else {
-                            bulkShowAllDoneState();
+                            if (bulkQueue.some(function (candidate) { return candidate.applicationId && candidate.savedTo === 'db'; })) {
+                                document.getElementById('bulk-save-all-status').textContent = 'Select a job to assign saved candidates.';
+                            } else {
+                                bulkShowAllDoneState();
+                            }
                         }
                     }
                 }).catch(function (xhr) {
@@ -2009,7 +2018,7 @@
                     bulkRenderQueue();
                     bulkUpdateProgress();
                     bulkUpdateBatchBar();
-                    bulkShowAllDoneState();
+                    document.getElementById('bulk-save-all-status').textContent = 'Database saves complete. Select a job to assign saved candidates.';
                     return;
                 }
                 var item = toApprove[index];
@@ -2033,6 +2042,7 @@
                         item.saved = true;
                         item.status = 'done';
                         item.applicationId = response.data?.id || response.id || null;
+                        item.savedTo = 'db';
                     }
                 }).catch(bulkHandleFails).finally(saveNext);
             }
