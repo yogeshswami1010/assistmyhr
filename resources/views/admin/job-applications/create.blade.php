@@ -1799,6 +1799,7 @@
         async function bulkSaveAllToJob() {
             if (bulkSavingAll || bulkSavingCurrent || bulkActive < 0) return;
             var status = document.getElementById('bulk-save-all-status');
+            status.style.color = '#b91c1c';
             var jobId = document.getElementById('bulk-job-id').value.trim();
             var locationId = document.getElementById('bulk-location-id').value.trim();
             var jobLocationId = document.getElementById('bulk-job-select').value.trim();
@@ -1884,6 +1885,9 @@
             bulkSnapshotForm(bulkActive);
             var item = bulkQueue[bulkActive];
             if (!item) return;
+
+            var status = document.getElementById('bulk-save-all-status');
+            status.textContent = '';
 
             // Clear previous inline errors
             document.querySelectorAll('.bulk-err').forEach(function (el) { el.remove(); });
@@ -1985,7 +1989,8 @@
                             bulkSelectItem(next);
                         } else {
                             if (bulkQueue.some(function (candidate) { return candidate.applicationId && candidate.savedTo === 'db'; })) {
-                                document.getElementById('bulk-save-all-status').textContent = 'Select a job to assign saved candidates.';
+                                status.style.color = '#047857';
+                                status.textContent = 'Saved to the Candidate Database.';
                             } else {
                                 bulkShowAllDoneState();
                             }
@@ -2022,7 +2027,12 @@
                     bulkRenderQueue();
                     bulkUpdateProgress();
                     bulkUpdateBatchBar();
-                    document.getElementById('bulk-save-all-status').textContent = 'Database saves complete. Select a job to assign saved candidates.';
+                    var status = document.getElementById('bulk-save-all-status');
+                    var savedCount = toApprove.filter(function (item) { return item.saved; }).length;
+                    status.style.color = savedCount ? '#047857' : '#526079';
+                    status.textContent = savedCount
+                        ? savedCount + (savedCount === 1 ? ' candidate saved' : ' candidates saved') + ' to the Candidate Database.'
+                        : 'No candidates were saved in this batch.';
                     return;
                 }
                 var item = toApprove[index];
