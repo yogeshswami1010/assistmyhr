@@ -1800,10 +1800,14 @@
             if (bulkSavingAll || bulkSavingCurrent || bulkActive < 0) return;
             var status = document.getElementById('bulk-save-all-status');
             status.style.color = '#b91c1c';
+            if (bulkFiling === 'db') {
+                bulkSaveAllToDatabase(document.getElementById('bulk-save-all-job'));
+                return;
+            }
             var jobId = document.getElementById('bulk-job-id').value.trim();
             var locationId = document.getElementById('bulk-location-id').value.trim();
             var jobLocationId = document.getElementById('bulk-job-select').value.trim();
-            if (bulkFiling === 'db' || !jobId || !locationId || !jobLocationId) {
+            if (!jobId || !locationId || !jobLocationId) {
                 status.textContent = 'Select a job and wait for its location to load first.';
                 return;
             }
@@ -1988,12 +1992,7 @@
                         if (next !== -1) {
                             bulkSelectItem(next);
                         } else {
-                            if (bulkQueue.some(function (candidate) { return candidate.applicationId && candidate.savedTo === 'db'; })) {
-                                status.style.color = '#047857';
-                                status.textContent = 'Saved to the Candidate Database.';
-                            } else {
-                                bulkShowAllDoneState();
-                            }
+                            bulkShowAllDoneState();
                         }
                     }
                 }).catch(function (xhr) {
@@ -2008,11 +2007,23 @@
            Batch approve all parsed → database
         ───────────────────────────────────────────── */
         document.getElementById('bulk-approve-all').addEventListener('click', function () {
-            if (bulkSavingAll || bulkSavingCurrent) return;
-            var toApprove = bulkQueue.filter(function (q) { return q.status === 'done' && !q.saved; });
-            if (!toApprove.length) return;
+            bulkSaveAllToDatabase(this);
+        });
 
-            var btn = this;
+        function bulkSaveAllToDatabase(btn) {
+            if (bulkSavingAll || bulkSavingCurrent) return;
+            if (bulkActive >= 0) bulkSnapshotForm(bulkActive);
+            var status = document.getElementById('bulk-save-all-status');
+            var toApprove = bulkQueue.filter(function (q) { return q.status === 'done' && !q.saved && !q.applicationId; });
+            if (!toApprove.length) {
+                var allSaved = bulkQueue.length && bulkQueue.every(function (item) { return item.savedTo === 'db'; });
+                status.style.color = allSaved ? '#047857' : '#526079';
+                status.textContent = allSaved ? 'All résumés are already saved to the Candidate Database.' : 'No unsaved résumés are ready to save.';
+                return;
+            }
+
+            status.textContent = '';
+            var originalLabel = btn.textContent;
             btn.disabled  = true;
             btn.textContent = 'Saving…';
 
@@ -2022,17 +2033,19 @@
                 if (index >= toApprove.length) {
                     bulkSavingAll = false;
                     btn.disabled = false;
-                    btn.textContent = 'Done ✓';
+                    btn.textContent = originalLabel;
                     declined.forEach(function (item) { bulkRemoveItem(bulkQueue.indexOf(item)); });
                     bulkRenderQueue();
                     bulkUpdateProgress();
                     bulkUpdateBatchBar();
-                    var status = document.getElementById('bulk-save-all-status');
                     var savedCount = toApprove.filter(function (item) { return item.saved; }).length;
                     status.style.color = savedCount ? '#047857' : '#526079';
                     status.textContent = savedCount
                         ? savedCount + (savedCount === 1 ? ' candidate saved' : ' candidates saved') + ' to the Candidate Database.'
                         : 'No candidates were saved in this batch.';
+                    if (savedCount && bulkQueue.every(function (item) { return item.saved; })) {
+                        bulkShowAllDoneState();
+                    }
                     return;
                 }
                 var item = toApprove[index];
@@ -2050,6 +2063,7 @@
                 if (item._parsedCvData) fd.append('parsed_cv_data', JSON.stringify(item._parsedCvData));
                 if (item.file) fd.append('resume', item.file);
 
+                (item.notes || []).filter(Boolean).forEach(function (note) { fd.append('notes[]', note); });
                 fd.append('is_bulk', '1');
                 saveApplicantWithReview(bulkStoreUrl, fd).then(function (response) {
                     if (response === false) declined.push(item);
@@ -2062,7 +2076,7 @@
                 }).catch(bulkHandleFails).finally(saveNext);
             }
             saveNext();
-        });
+        }
 
         /* ─────────────────────────────────────────────
            Navigation (Prev / Next)
