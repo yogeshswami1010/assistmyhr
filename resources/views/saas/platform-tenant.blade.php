@@ -88,6 +88,9 @@
 .signing-allowance-note { font-size: 14px; color: #526079; }
 .signing-allowance-setup { padding: 12px 16px; border-radius: 8px; background: #f2f5fa; color: #243653; }
 @media (max-width: 680px) { .signing-allowance-grid { grid-template-columns: minmax(0, 1fr); } }
+.client-smtp-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; padding-block: 12px 18px; margin-bottom: 18px; border-bottom: 1px solid #e2e8f0; }
+.client-smtp-toolbar p, .client-smtp-toolbar form, .client-smtp-toolbar form button { margin: 0; }
+.client-smtp-toolbar p + p { margin-top: 4px; }
 </style>
 @endpush
 @section('platform-content')
@@ -149,17 +152,26 @@
 <section class="client-panel" role="tabpanel" id="client-panel-smtp" aria-labelledby="client-tab-smtp" hidden>
 <div class="card"><h2>Email SMTP</h2><p class="muted">Manage outgoing email for this client. Clients cannot view or change these settings.</p>
 @if($clientSmtp !== null)
-<p><strong>{{ $smtpMode === 'platform' ? 'Platform SMTP' : 'Custom SMTP' }}</strong> is active.</p>
+<div class="client-smtp-toolbar">
+    <div>
+        <p><strong>{{ $smtpMode === 'platform' ? 'Platform SMTP' : 'Custom SMTP' }}</strong> is active.</p>
+        @if($smtpMode === 'custom')
+            <p class="muted">{{ !empty($clientSmtp['verified']) ? 'Custom connection verified' : 'Custom connection not verified' }}</p>
+        @endif
+    </div>
+    @if($smtpMode === 'custom')
+        <form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}"
+              onsubmit="return window.confirm('Switch to Platform SMTP? Outgoing mail will use the platform sender. Your saved custom SMTP settings and password will be kept.');">
+            @csrf
+            <input type="hidden" name="client_tab" value="smtp">
+            <button type="submit" name="smtp_mode" value="platform" class="secondary">Use platform SMTP</button>
+        </form>
+    @endif
+</div>
 @if($smtpMode === 'platform')
 <label class="bs-set-lbl" for="platform-sender-email">Assigned default sender email</label>
 <input class="bs-f-input" id="platform-sender-email" type="text" value="{{ $platformSenderEmail ?: 'Not configured' }}" readonly>
 <p class="muted">The platform SMTP account sends mail for this client. Connect a separate Outlook inbox for reply sync, or use Custom SMTP with the client's IMAP inbox.</p>
-@else
-<p>{{ !empty($clientSmtp['verified']) ? 'Custom connection verified' : 'Custom connection not verified' }}</p>
-<form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}">@csrf
-<input type="hidden" name="client_tab" value="smtp">
-<button type="submit" name="smtp_mode" value="platform" class="secondary">Use platform SMTP</button>
-</form>
 @endif
 <h3>Custom SMTP settings</h3>
 <form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}" autocomplete="off">@csrf
