@@ -610,7 +610,7 @@
 
     // ── Bulk actions (AJAX) ──────────────────────────────────────
     function jaBulkMove(toStatusId) {
-        if (!jaSelectedIds.size) return;
+        if (!jaSelectedIds.size || !/^[1-9][0-9]*$/.test(toStatusId)) return;
         var ids = Array.from(jaSelectedIds);
         $.easyAjax({
             url: '{{ route("admin.job-applications.bulk-status-update") }}',
@@ -644,6 +644,7 @@
     }
 
     function jaMoveOne(appId, toStatusId) {
+        if (!/^[1-9][0-9]*$/.test(toStatusId)) return;
         $.easyAjax({
             url: '{{ route("admin.job-applications.bulk-status-update") }}',
             type: 'POST',

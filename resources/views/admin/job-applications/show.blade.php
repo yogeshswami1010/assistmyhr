@@ -1707,7 +1707,7 @@ function jaMoveFromDetail(appId, toStatusId, toStatusLabel, currentStatusId) {
         jaToggleProfileStage(appId, true);
         return;
     }
-    if (!toStatusId) return;
+    if (!/^[1-9][0-9]*$/.test(toStatusId)) return;
     $.easyAjax({
         type: 'POST', url: '{{ route("admin.job-applications.bulk-status-update") }}',
         data: { _token: '{{ csrf_token() }}', ids: [appId], status_id: toStatusId },

@@ -761,12 +761,26 @@ class AdminJobApplicationController extends AdminBaseController
         return Reply::dataOnly(['counts' => $counts, 'ko_count' => $koCount]);
     }
 
-        public function bulkStatusUpdate(Request $request)
+    public function bulkStatusUpdate(Request $request)
     {
         abort_if(!$this->user->cans('edit_job_applications'), 403);
 
-        $status = ApplicationStatus::whereNotNull('job_id')->findOrFail((int) $request->status_id);
-        $apps = JobApplication::whereIn('id', $request->ids)->get(['id', 'job_id', 'status_id']);
+        $validated = $request->validate([
+            'status_id' => ['required', 'integer', 'min:1'],
+            'ids' => ['required', 'array'],
+            'ids.*' => ['required', 'integer', 'min:1'],
+        ], [
+            'status_id.required' => 'Select an application stage.',
+            'status_id.integer' => 'Select a valid application stage.',
+            'status_id.min' => 'Select a valid application stage.',
+        ]);
+
+        $status = ApplicationStatus::whereNotNull('job_id')->find($validated['status_id']);
+        if (!$status) {
+            return Reply::error('That application stage is unavailable. Refresh the page and select a stage again.');
+        }
+
+        $apps = JobApplication::whereIn('id', $validated['ids'])->get(['id', 'job_id', 'status_id']);
         if ($apps->contains(fn ($app) => (int) $app->job_id !== (int) $status->job_id)) {
             return Reply::error('The selected status belongs to a different job. Select one job before moving applicants.');
         }
@@ -774,7 +788,7 @@ class AdminJobApplicationController extends AdminBaseController
             $this->logStatusChange($app->id, $app->status_id, (int) $request->status_id, $this->user->id);
         }
 
-        JobApplication::whereIn('id', $request->ids)->update(['status_id' => $request->status_id]);
+        JobApplication::whereIn('id', $validated['ids'])->update(['status_id' => $status->id]);
         return Reply::success(__('messages.updatedSuccessfully'));
     }
 
