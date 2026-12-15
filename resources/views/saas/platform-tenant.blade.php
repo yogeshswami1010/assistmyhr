@@ -149,7 +149,19 @@
 <section class="client-panel" role="tabpanel" id="client-panel-smtp" aria-labelledby="client-tab-smtp" hidden>
 <div class="card"><h2>Email SMTP</h2><p class="muted">Manage outgoing email for this client. Clients cannot view or change these settings.</p>
 @if($clientSmtp !== null)
-<p>{{ !empty($clientSmtp['verified']) ? 'Connection verified' : 'Connection not verified' }}</p>
+<p><strong>{{ $smtpMode === 'platform' ? 'Platform SMTP' : 'Custom SMTP' }}</strong> is active.</p>
+@if($smtpMode === 'platform')
+<label class="bs-set-lbl" for="platform-sender-email">Assigned default sender email</label>
+<input class="bs-f-input" id="platform-sender-email" type="text" value="{{ $platformSenderEmail ?: 'Not configured' }}" readonly>
+<p class="muted">The platform SMTP account sends mail for this client. Connect a separate Outlook inbox for reply sync, or use Custom SMTP with the client's IMAP inbox.</p>
+@else
+<p>{{ !empty($clientSmtp['verified']) ? 'Custom connection verified' : 'Custom connection not verified' }}</p>
+<form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}">@csrf
+<input type="hidden" name="client_tab" value="smtp">
+<button type="submit" name="smtp_mode" value="platform" class="secondary">Use platform SMTP</button>
+</form>
+@endif
+<h3>Custom SMTP settings</h3>
 <form method="post" action="{{ route('superadmin.tenants.smtp', $tenant) }}" autocomplete="off">@csrf
 <input type="hidden" name="client_tab" value="smtp">
 <label class="bs-set-lbl" for="mail_host">SMTP host</label><input class="bs-f-input" id="mail_host" name="mail_host" type="text" value="{{ old('mail_host', $clientSmtp['mail_host'] ?? '') }}" required>
@@ -159,7 +171,7 @@
 <label class="bs-set-lbl" for="mail_from_email">Sender email</label><input class="bs-f-input" id="mail_from_email" name="mail_from_email" type="email" value="{{ old('mail_from_email', $clientSmtp['mail_from_email'] ?? '') }}" required>
 <label class="bs-set-lbl" for="mail_encryption">Encryption</label><select class="bs-f-sel" id="mail_encryption" name="mail_encryption">@foreach(['tls' => 'STARTTLS', 'ssl' => 'SSL / TLS', 'none' => 'None'] as $value => $label)<option value="{{ $value }}" @selected(old('mail_encryption', $clientSmtp['mail_encryption'] ?? 'tls') === $value)>{{ $label }}</option>@endforeach</select>
 <label class="bs-set-lbl" for="mail_password">Password</label><input class="bs-f-input" type="password" id="mail_password" name="mail_password" autocomplete="new-password" maxlength="8192" placeholder="Leave blank to keep the saved password">
-<button type="submit">Save &amp; verify connection</button></form>
+<button type="submit" name="smtp_mode" value="custom">Save &amp; verify custom SMTP</button></form>
 @else<p class="muted">Email settings are unavailable for this workspace.</p>@endif
 </div></section>
 <section class="client-panel" role="tabpanel" id="client-panel-imap" aria-labelledby="client-tab-imap" hidden>

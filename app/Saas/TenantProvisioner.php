@@ -33,6 +33,7 @@ class TenantProvisioner
         $context = app(TenantContext::class);
         $previous = $context->current();
         try {
+            PlatformSetting::updateOrCreate(['key' => 'smtp_mode.'.$tenant->id], ['value' => 'platform']);
             if ($driver === 'sqlite') {
                 if (!app()->environment('testing')) { throw new \RuntimeException('SQLite provisioning is reserved for integration tests.'); }
                 if (!is_dir(dirname($database))) { mkdir(dirname($database), 0770, true); }

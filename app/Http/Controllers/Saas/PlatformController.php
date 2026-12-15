@@ -322,6 +322,8 @@ class PlatformController extends Controller
             'billingRenewal' => Schema::connection('saas_landlord')->hasTable('saas_subscription_renewals')
                 ? SubscriptionRenewal::where('tenant_id', $tenant->id)->first()
                 : null,
+            'smtpMode' => PlatformSetting::valueFor('smtp_mode.'.$tenant->id, 'custom'),
+            'platformSenderEmail' => config('mail.from.address'),
             'signingCredits' => app(\App\Services\ZohoSignCredits::class)->summary($tenant->id),
             'featureDefinitions' => config('tenant_features', []),
             'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with(['admin', 'tenant'])->limit(50)->get(),
@@ -558,6 +560,20 @@ class PlatformController extends Controller
     {
         abort_unless(Auth::guard('platform')->check(), 403);
         abort_if(in_array($tenant->status, ['failed', 'provisioning']), 422, 'Repair this workspace before configuring email.');
+        $mode = $request->validate(['smtp_mode' => ['sometimes', 'in:platform,custom']])['smtp_mode'] ?? 'custom';
+        $modeKey = 'smtp_mode.'.$tenant->id;
+        if ($mode === 'platform') {
+            $this->auditMutation($request, $tenant, 'email.smtp_updated', 'Client switched to platform SMTP.', function () use ($modeKey) {
+                $previousMode = PlatformSetting::valueFor($modeKey, 'custom');
+                PlatformSetting::updateOrCreate(['key' => $modeKey], ['value' => 'platform']);
+
+                return [['mode' => $previousMode], ['mode' => 'platform']];
+            });
+
+            return redirect()->route('superadmin.tenants.show', $tenant)->with('client_tab', 'smtp')
+                ->with('status', 'Client is using the platform SMTP settings.');
+        }
+
         $request->merge(['mail_driver' => 'smtp']);
         $data = $request->validate((new \App\Http\Requests\SmtpSetting\UpdateSmtpSetting())->rules());
         $data['mail_encryption'] = \App\Services\SmtpConfiguration::encryption($data['mail_encryption'] ?? null, (int) $data['mail_port']);
@@ -572,6 +588,7 @@ class PlatformController extends Controller
             $fields = ['mail_host', 'mail_port', 'mail_encryption', 'mail_from_name', 'mail_from_email'];
             $before = $smtp->only($fields);
             $smtp->update($data);
+            PlatformSetting::updateOrCreate(['key' => $modeKey], ['value' => 'custom']);
             cache()->forget('smtp_setting');
             session()->forget('smtp_setting');
             AuditLog::create(['tenant_id' => $tenant->id, 'admin_id' => $adminId,

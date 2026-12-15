@@ -18,6 +18,10 @@ trait SmtpSettings
 
     public function setMailConfigs()
     {
+        if (config('saas.enabled') && config('mail.uses_platform_smtp')) {
+            return;
+        }
+
         $smtpSetting = EmailSetting::first();
         $settings = CompanySetting::first();
         

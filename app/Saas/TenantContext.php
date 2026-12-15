@@ -91,11 +91,22 @@ class TenantContext
             'cache.stores.file.path' => $root.'/cache',
             'cache.default' => 'file',
         ]);
-        // SMTP stays client-specific; DeepSeek uses the company default until overridden.
+        // Resolve the workspace email transport before configuring mailers.
         config(['services.deepseek.key' => $this->baseline['services.deepseek']['key'] ?? null, 'services.deepseek.model' => $this->baseline['services.deepseek']['model'] ?? 'deepseek-chat', 'services.deepseek.source' => 'company',
             'services.candidate_email_imap.host' => null, 'mail.ai_search_smtp' => null]);
         $smtp = DB::getSchemaBuilder()->hasTable('smtp_settings') ? DB::table('smtp_settings')->first() : null;
-        $transport = \App\Services\SmtpConfiguration::transport($smtp);
+        $platformSmtp = PlatformSetting::valueFor('smtp_mode.'.$tenant->id) === 'platform';
+        $mail = $this->baseline['mail'];
+        $transport = \App\Services\SmtpConfiguration::transport($platformSmtp ? (object) [
+            'mail_host' => $mail['host'],
+            'mail_port' => $mail['port'],
+            'mail_encryption' => $mail['encryption'],
+            'mail_username' => $mail['username'],
+            'mail_password' => $mail['password'],
+            'mail_from_email' => $mail['from']['address'],
+            'mail_from_name' => $tenant->name,
+        ] : $smtp);
+        config(['mail.uses_platform_smtp' => $platformSmtp]);
         config(['mail.default' => 'tenant', 'mail.driver' => 'smtp', 'mail.mailers.tenant' => $transport,
             'mail.host' => $transport['host'], 'mail.port' => $transport['port'],
             'mail.encryption' => $transport['encryption'], 'mail.username' => $transport['username'],
@@ -111,8 +122,8 @@ class TenantContext
             $key = \App\AiApiKey::whereRaw('LOWER(provider) = ?', ['deepseek'])->active()->orderBy('sort_order')->orderBy('id')->first();
             if ($key && trim((string) $key->api_key) !== '') { config(['services.deepseek.key' => $key->api_key, 'services.deepseek.model' => $key->model ?: 'deepseek-chat', 'services.deepseek.source' => 'client']); }
         }
-        config(['services.candidate_email_imap.host' => \App\Services\SmtpConfiguration::inboxHost($transport['host']), 'services.candidate_email_imap.port' => 993]);
-        if (DB::getSchemaBuilder()->hasTable('tenant_service_settings') && ($service = DB::table('tenant_service_settings')->first()) && $service->imap_host) {
+        config(['services.candidate_email_imap.host' => $platformSmtp ? null : \App\Services\SmtpConfiguration::inboxHost($transport['host']), 'services.candidate_email_imap.port' => 993]);
+        if (!$platformSmtp && DB::getSchemaBuilder()->hasTable('tenant_service_settings') && ($service = DB::table('tenant_service_settings')->first()) && $service->imap_host) {
             config(['services.candidate_email_imap.host' => $service->imap_host, 'services.candidate_email_imap.port' => $service->imap_port]);
         }
         if (DB::getSchemaBuilder()->hasTable('company_settings') && ($company = DB::table('company_settings')->first())) {
