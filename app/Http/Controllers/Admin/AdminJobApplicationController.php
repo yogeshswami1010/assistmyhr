@@ -391,7 +391,7 @@ class AdminJobApplicationController extends AdminBaseController
                     ->whereColumn('ja2.job_id', 'job_applications.job_id')
                     ->whereNull('ja2.deleted_at')
                     ->whereNull('ja2.moved_to_trash_at')
-                    ->groupBy('ja2.email');
+                    ->groupBy('ja2.email')->groupByRaw("CASE WHEN ja2.email = '' THEN ja2.id ELSE 0 END");
             })->orWhereExists(function ($moves) {
                 $moves->selectRaw('1')
                     ->from('consortium_registration_job_moves as crjm')
@@ -683,7 +683,7 @@ class AdminJobApplicationController extends AdminBaseController
                     ->whereColumn('ja2.job_id', 'job_applications.job_id')
                     ->whereNull('ja2.deleted_at')
                     ->whereNull('ja2.moved_to_trash_at')
-                    ->groupBy('ja2.email');
+                    ->groupBy('ja2.email')->groupByRaw("CASE WHEN ja2.email = '' THEN ja2.id ELSE 0 END");
             })->orWhereExists(function ($moves) {
                 $moves->selectRaw('1')
                     ->from('consortium_registration_job_moves as crjm')
@@ -727,7 +727,7 @@ class AdminJobApplicationController extends AdminBaseController
                         ->whereColumn('ja2.job_id', 'job_applications.job_id')
                         ->whereNull('ja2.deleted_at')
                         ->whereNull('ja2.moved_to_trash_at')
-                        ->groupBy('ja2.email');
+                        ->groupBy('ja2.email')->groupByRaw("CASE WHEN ja2.email = '' THEN ja2.id ELSE 0 END");
                 })->orWhereExists(function ($moves) {
                     $moves->selectRaw('1')
                         ->from('consortium_registration_job_moves as crjm')
@@ -978,7 +978,13 @@ class AdminJobApplicationController extends AdminBaseController
 
         abort_if(! $this->user->cans('add_job_applications'), 403);
         $merger = app(\App\Services\MergeManualCandidates::class);
-        $matches = $merger->matchingCandidates($request->email)->with('job:id,title')->orderByDesc('id')->get([
+        $email = trim((string) $request->input('email'));
+        if ($request->boolean('is_bulk') && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $email = '';
+        }
+
+        $matches = $email === '' ? new \Illuminate\Database\Eloquent\Collection
+            : $merger->matchingCandidates($email)->with('job:id,title')->orderByDesc('id')->get([
             'id', 'job_id', 'full_name',
         ]);
         $jobId = $request->filled('job_id') ? $request->integer('job_id') : null;
@@ -989,7 +995,7 @@ class AdminJobApplicationController extends AdminBaseController
             $canMerge = $this->user->cans('edit_job_applications')
                 && $matches->first()->getConnection()->getSchemaBuilder()->hasColumn('candidate_profile_activities', 'source_application_id');
             $confirmation = hash_hmac('sha256', json_encode([
-                auth()->id(), mb_strtolower(trim($request->email)), $jobId, $matches->modelKeys(),
+                auth()->id(), mb_strtolower($email), $jobId, $matches->modelKeys(),
             ], JSON_THROW_ON_ERROR), (string) config('app.key'));
             $confirmed = hash_equals($confirmation, $request->string('duplicate_confirmation')->toString());
             $decision = $request->input('duplicate_decision');
@@ -1028,7 +1034,7 @@ class AdminJobApplicationController extends AdminBaseController
         $jobApplication->status_id = $jobApplication->is_candidate
             ? null
             : ApplicationStatus::initialForJob((int) $request->job_id)?->id;
-        $jobApplication->email = $request->email;
+        $jobApplication->email = $email;
         $jobApplication->location_id = $request->location_id;
         $jobApplication->phone = $request->phone ?? '';
         $jobApplication->address = $request->address;
@@ -1519,6 +1525,7 @@ class AdminJobApplicationController extends AdminBaseController
             $previousApps = JobApplication::withTrashed()
                 ->whereNull('moved_to_trash_at')
                 ->where('email', $application->email)
+                ->where('email', '!=', '')
                 ->where('is_candidate', 0)
                 ->where('id', '!=', $application->id)
                 ->with([

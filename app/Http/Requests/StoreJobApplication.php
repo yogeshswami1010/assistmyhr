@@ -33,7 +33,7 @@ class StoreJobApplication extends CoreRequest
 
         $rules = [
             'full_name' => 'required',
-            'email' => 'email|required',
+            'email' => $this->boolean('is_bulk') ? 'nullable|string|max:191' : 'required|email',
             'phone' => 'nullable|string|max:30',
             'job_id' => 'nullable|exists:jobs,id',
             'job_job_location_id' => 'nullable|exists:job_job_locations,id',

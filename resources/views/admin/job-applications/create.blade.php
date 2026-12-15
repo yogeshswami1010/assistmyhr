@@ -135,11 +135,11 @@
                                         {{-- Email --}}
                                         <div class="bulk-fg">
                                             <label class="bulk-label">
-                                                @lang('app.email') <span class="text-red-400">*</span>
+                                                @lang('app.email') <span class="text-gray-500">(optional)</span>
                                                 <span class="bulk-conf" id="bconf-email">—</span>
                                             </label>
                                             <input type="email" name="email" id="bf-email" class="bulk-input bulk-parsed"
-                                                placeholder="@lang('app.email')" required>
+                                                placeholder="@lang('app.email')">
                                         </div>
 
                                         {{-- Phone --}}
@@ -898,7 +898,7 @@
         }
 
         function bulkRemoveItem(i) {
-            if (bulkSavingAll || bulkSavingCurrent) return;
+            if (i < 0 || bulkSavingAll || bulkSavingCurrent) return;
             if (bulkActive >= 0 && bulkActive !== i) bulkSnapshotForm(bulkActive);
             var nextActive = bulkActive > i ? bulkActive - 1 : bulkActive;
             bulkQueue.splice(i, 1);
@@ -1756,8 +1756,8 @@
             var list = document.getElementById('duplicate-applicant-matches');
             var confirmButton = document.getElementById('duplicate-applicant-confirm');
             document.getElementById('duplicate-applicant-description').textContent = details.can_merge
-                ? 'Review the matching profiles. Merge combines profiles with this email, including those linked to other jobs, and carries over their applicant notes. Decline leaves the existing records as they are.'
-                : 'Review the existing profiles. A merge is unavailable for this submission.';
+                ? 'Review the matching profiles. Merge combines profiles with this email, including those linked to other jobs, and carries over their applicant notes. Decline removes this résumé from the upload queue and leaves existing profiles as they are.'
+                : 'Review the existing profiles. Decline removes this résumé from the upload queue.';
             list.replaceChildren();
             details.matches.forEach(function (match) {
                 var row = document.createElement('li');
@@ -1773,7 +1773,7 @@
             confirmButton.hidden = !details.can_merge;
             confirmButton.value = 'merge';
             confirmButton.textContent = 'Merge profiles';
-            dialog.returnValue = 'decline';
+            dialog.returnValue = '';
             return new Promise(function (resolve) {
                 dialog.addEventListener('close', function () { resolve(dialog.returnValue); }, {once: true});
                 dialog.showModal();
@@ -1788,7 +1788,7 @@
                     if (xhr.status !== 409 || xhr.responseJSON?.status !== 'duplicate') throw xhr;
                     var details = xhr.responseJSON;
                     var decision = await reviewDuplicateApplicant(details);
-                    if (decision !== 'merge') return null;
+                    if (decision !== 'merge') return decision === 'decline' ? false : null;
                     data.set('duplicate_decision', decision);
                     data.set('duplicate_confirmation', details.confirmation);
                 }
@@ -1818,7 +1818,7 @@
             var approveButton = document.getElementById('bulk-approve-all');
             var previousApproveDisabled = approveButton.disabled;
             approveButton.disabled = true;
-            var saved = 0, failures = [];
+            var saved = 0, failures = [], declined = [];
             try {
                 for (var index = 0; index < items.length; index++) {
                     var item = items[index], parsed = item.parsed || {};
@@ -1842,6 +1842,7 @@
                     try {
                         var url = item.applicationId ? bulkAssignUrlTpl.replace(':id', item.applicationId) : bulkStoreUrl;
                         var response = await saveApplicantWithReview(url, data);
+                        if (response === false) declined.push(item);
                         if (!response) continue;
                         if (response.status !== 'success') throw new Error(response && response.message || 'Save failed');
                         item.applicationId = item.applicationId || response.data?.id || response.id || null;
@@ -1860,9 +1861,10 @@
                 if (pane) pane.inert = previousInert;
                 button.disabled = false; button.textContent = 'Save All';
                 approveButton.disabled = previousApproveDisabled;
+                declined.forEach(function (item) { bulkRemoveItem(bulkQueue.indexOf(item)); });
                 bulkRenderQueue(); bulkUpdateProgress(); bulkUpdateBatchBar();
                 var next = bulkFindNext();
-                if (next !== -1) bulkSelectItem(next); else bulkShowAllDoneState();
+                if (next !== -1) bulkSelectItem(next); else if (bulkQueue.length) bulkShowAllDoneState();
                 status.textContent = saved + ' applicant(s) saved to the selected job.' + (failures.length ? ' ' + failures.length + ' failed: ' + failures.join(' | ') : '');
             }
         }
@@ -1960,6 +1962,7 @@
                     bulkSavingCurrent = false;
                     saveBtn.disabled  = false;
                     saveBtn.innerHTML = prevHtml;
+                    if (response === false) { bulkRemoveItem(bulkQueue.indexOf(item)); return; }
                     if (response && response.status === 'success') {
                         item.saved  = true;
                         item.savedTo = jobId && bulkFiling !== 'db' ? 'job' : 'db';
@@ -2009,12 +2012,14 @@
             btn.disabled  = true;
             btn.textContent = 'Saving…';
 
-            var index = 0;
+            bulkSavingAll = true;
+            var index = 0, declined = [];
             function saveNext() {
                 if (index >= toApprove.length) {
                     bulkSavingAll = false;
                     btn.disabled = false;
                     btn.textContent = 'Done ✓';
+                    declined.forEach(function (item) { bulkRemoveItem(bulkQueue.indexOf(item)); });
                     bulkRenderQueue();
                     bulkUpdateProgress();
                     bulkUpdateBatchBar();
@@ -2038,6 +2043,7 @@
 
                 fd.append('is_bulk', '1');
                 saveApplicantWithReview(bulkStoreUrl, fd).then(function (response) {
+                    if (response === false) declined.push(item);
                     if (response?.status === 'success') {
                         item.saved = true;
                         item.status = 'done';

@@ -55,7 +55,7 @@ class AdminAtsOverviewController extends AdminBaseController
                         ->from('job_applications as ja2')
                         ->where('ja2.is_candidate', 0)
                         ->whereNull('ja2.deleted_at')
-                        ->groupBy('ja2.email');
+                        ->groupBy('ja2.email')->groupByRaw("CASE WHEN ja2.email = '' THEN ja2.id ELSE 0 END");
                 })
                 ->groupBy('job_id', 'status_id')
                 ->get()
@@ -70,7 +70,7 @@ class AdminAtsOverviewController extends AdminBaseController
                         ->from('job_applications as ja2')
                         ->where('ja2.is_candidate', 0)
                         ->whereNull('ja2.deleted_at')
-                        ->groupBy('ja2.email');
+                        ->groupBy('ja2.email')->groupByRaw("CASE WHEN ja2.email = '' THEN ja2.id ELSE 0 END");
                 })
                 ->orderBy('full_name')
                 ->get()
