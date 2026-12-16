@@ -325,7 +325,7 @@ class PlatformController extends Controller
             'smtpMode' => PlatformSetting::valueFor('smtp_mode.'.$tenant->id, 'custom'),
             'platformSenderEmail' => config('mail.from.address'),
             'signingCredits' => app(\App\Services\ZohoSignCredits::class)->summary($tenant->id),
-            'featureDefinitions' => config('tenant_features', []),
+            'featureDefinitions' => $this->tenantFeatureDefinitions(),
             'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with(['admin', 'tenant'])->limit(50)->get(),
             'microsoftApp' => app(\App\Services\MicrosoftReplyAppSettings::class)->metadata($tenant), 'outlookMailbox' => $outlookMailbox, 'clientSmtp' => $clientSmtp, 'clientImap' => $clientImap]);
     }
@@ -346,9 +346,15 @@ class PlatformController extends Controller
             ->with('status', 'Signing envelope allowance updated.');
     }
 
+    private function tenantFeatureDefinitions(): array
+    {
+        // Display and save the same release's static list even with an older config cache.
+        return require config_path('tenant_features.php');
+    }
+
     public function updateTenantFeatures(Request $request, Tenant $tenant)
     {
-        $features = config('tenant_features', []);
+        $features = $this->tenantFeatureDefinitions();
         $validated = $request->validate([
             'features' => ['nullable', 'array'],
             'features.*' => ['nullable', 'boolean'],
