@@ -743,6 +743,7 @@ function jaSaveMarketingLabel(appId) {
                                     <i class="fa fa-paper-plane-o" aria-hidden="true"></i> {{ __('Submit to client') }}
                                 </button>
                             @endif
+                            @include('admin.job-applications.partials.trustii')
                             @include('admin.job-applications.partials.document-sign-control', ['documentSignLabel' => __('Request signature')])
                         </div>
                     </div>

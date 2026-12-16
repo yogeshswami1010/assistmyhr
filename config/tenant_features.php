@@ -5,6 +5,10 @@ return [
         'name' => 'Job Board Publishing',
         'description' => 'Allows the client to publish jobs to supported job boards, including WhatJobs.',
     ],
+    'trustii' => [
+        'name' => 'Trustii Background Checks',
+        'description' => 'Allows authorized recruiters to invite candidates and refresh Trustii background check status.',
+    ],
     'document_sign' => [
         'name' => 'Document Sign',
         'description' => 'Allows the client to access the Document Sign module.',
