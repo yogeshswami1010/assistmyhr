@@ -69,6 +69,15 @@
         @endif
         <div class="ra-sec-title">@lang('menu.recruitment')</div>
 
+        @if(($tenantFeatures['trustii'] ?? false) && $user->cans('view_job_applications'))
+            <a href="{{ tenant_route('admin.trustii.index') }}" class="ra-nav-link {{ request()->routeIs('admin.trustii.*') ? 'on' : '' }}" @if(request()->routeIs('admin.trustii.*')) aria-current="page" @endif>
+                <span class="ra-ni" aria-hidden="true">
+                    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+                </span>
+                <span class="ra-nl">Trustii Background Checks</span>
+            </a>
+        @endif
+
         @if($user->cans('view_job_applications') && (!config('saas.enabled') || ($tenantFeatures['document_sign'] ?? false)))
             <a href="{{ tenant_route('admin.document-sign.index') }}" class="ra-nav-link {{ request()->routeIs('admin.document-sign.*') ? 'on' : '' }}" @if(request()->routeIs('admin.document-sign.*')) aria-current="page" @endif>
                 <span class="ra-ni" aria-hidden="true">

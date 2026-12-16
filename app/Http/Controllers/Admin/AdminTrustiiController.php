@@ -9,9 +9,28 @@ use Illuminate\Support\Facades\DB;
 
 class AdminTrustiiController extends AdminBaseController
 {
+    public function index(Trustii $trustii)
+    {
+        abort_unless($this->user->cans('view_job_applications'), 403);
+        $this->pageTitle = 'Trustii Background Checks';
+        $this->unavailableReason = $trustii->unavailableReason($this->user);
+
+        if ($this->unavailableReason === null) {
+            $this->checks = JobApplication::query()
+                ->join('trustii_checks as checks', 'checks.application_id', '=', 'job_applications.id')
+                ->where('checks.tenant_id', config('trustii.tenant'))
+                ->orderByDesc('checks.updated_at')
+                ->orderByDesc('checks.id')
+                ->paginate(25, ['job_applications.id', 'job_applications.full_name', 'checks.status as check_status', 'checks.updated_at as checked_at'])
+                ->appends(tenant_parameters());
+        }
+
+        return view('admin.trustii.index', $this->data);
+    }
+
     public function check(Request $request, int $id, Trustii $trustii)
     {
-        abort_unless($trustii->allowed($this->user), 403);
+        abort_if($trustii->unavailableReason($this->user) !== null, 403);
         $application = JobApplication::findOrFail($id);
         $key = ['tenant_id' => config('trustii.tenant'), 'application_id' => $id];
         $checks = DB::table('trustii_checks')->where($key);

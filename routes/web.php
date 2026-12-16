@@ -329,6 +329,7 @@ Route::middleware('auth')->group(function () {
             Route::resource('jobs', AdminJobsController::class);
 
             // Job Applications — SPECIFIC routes FIRST (no wildcards)
+            Route::get('trustii', [\App\Http\Controllers\Admin\AdminTrustiiController::class, 'index'])->middleware(RequireTenantFeature::class.':trustii')->name('trustii.index');
             Route::post('job-applications/{id}/trustii', [\App\Http\Controllers\Admin\AdminTrustiiController::class, 'check'])->whereNumber('id')->middleware(RequireTenantFeature::class.':trustii')->name('job-applications.trustii');
             Route::post('job-applications/rating-save/{id?}',              [AdminJobApplicationController::class, 'ratingSave'])->name('job-applications.rating-save');
             Route::get('job-applications/create-schedule/{id?}',           [AdminJobApplicationController::class, 'createSchedule'])->name('job-applications.create-schedule');

@@ -4,22 +4,39 @@ namespace App\Services;
 
 use App\Saas\TenantContext;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class Trustii
 {
-    public function allowed($user): bool
+    public function unavailableReason($user): ?string
     {
-        $tenant = app(TenantContext::class)->current();
-        $url = (string) config('trustii.url');
+        if (!$user || !$user->cans('view_job_applications') || !$user->cans('edit_job_applications')) {
+            return 'Ask your administrator for permission to view and edit job applications.';
+        }
 
-        return $tenant && (string) $tenant->id === (string) config('trustii.tenant')
-            && $user && in_array((string) $user->id, config('trustii.users'), true)
-            && $user->cans('view_job_applications') && $user->cans('edit_job_applications')
-            && filled(config('trustii.token')) && Str::isUuid(config('trustii.package'))
-            && in_array(config('trustii.language'), ['EN', 'FR'], true)
-            && filter_var($url, FILTER_VALIDATE_URL) && str_starts_with($url, 'https://');
+        $tenant = app(TenantContext::class)->current();
+        if (!$tenant || (string) $tenant->id !== (string) config('trustii.tenant')) {
+            return 'Ask your platform administrator to connect this workspace to a Trustii account.';
+        }
+
+        $url = (string) config('trustii.url');
+        if (!filled(config('trustii.token')) || !Str::isUuid(config('trustii.package'))
+            || !in_array(config('trustii.language'), ['EN', 'FR'], true)
+            || !filter_var($url, FILTER_VALIDATE_URL) || !str_starts_with($url, 'https://')) {
+            return 'Ask your platform administrator to finish setting up the Trustii connection and screening package.';
+        }
+
+        if (!in_array((string) $user->id, (array) config('trustii.users'), true)) {
+            return 'Ask your platform administrator to add you to the authorized Trustii recruiters for this workspace.';
+        }
+
+        if (!Schema::hasTable('trustii_checks')) {
+            return 'Ask your platform administrator to run the Trustii database migration for this workspace.';
+        }
+
+        return null;
     }
 
     private function client()

@@ -8,6 +8,8 @@ Run the trustii_checks migration in the target tenant database before enabling t
 
 In Super Admin, open the client, select Feature Access, enable Trustii Background Checks and save. It defaults to off. Disabling it blocks new requests and status refreshes without cancelling existing inquiries.
 
-Test with a sandbox account and a controlled email address first. From a candidate profile, confirm the invitation, reopen the profile and refresh the status. Verify an unauthorized user cannot see or invoke the action. Review results in Trustii. Completed indicates report availability only.
+After deployment, refresh Laravel configuration, route and view caches. Users with permission to view applications can open Recruitment > Trustii Background Checks to check setup. Active profiles in Job Applications, Candidate Database and Candidate Marketing link to this page when setup or recruiter access is incomplete. Only authorized recruiters can view screening statuses and send or refresh invitations.
+
+Test with a sandbox account and a controlled email address first. From a candidate profile, confirm the invitation, reopen the profile and refresh the status. Verify an unauthorized user cannot see any check details or send an invitation. Review results in Trustii. Completed indicates report availability only.
 
 One request is reserved per application. For lingering Sending or Unconfirmed records, reconcile with Trustii using the request time and candidate email. An administrator can attach the verified inquiry UUID to the matching tenant/application record or clear the reservation only after confirming no inquiry exists. Do not change Trustii accounts while inquiries are active.

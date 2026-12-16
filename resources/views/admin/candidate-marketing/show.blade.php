@@ -645,6 +645,7 @@
                     <button type="button" class="ja-pdf-btn" onclick="jaShowJobDesc()">
                         <i class="fa fa-file-text-o"></i> Job Description
                     </button>
+                    @include('admin.job-applications.partials.trustii')
                     @include('admin.job-applications.partials.document-sign-control')
                     @if($resumeUrl)
                         @include('admin.job-applications.partials.resume-update-control')
