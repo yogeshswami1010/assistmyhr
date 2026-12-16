@@ -10,6 +10,8 @@ class TrustiiTest extends TestCase
 {
     public function test_invite_and_refresh_only_exchange_screening_fields(): void
     {
+        $this->useWorkspace();
+        $this->createChecks();
         $id = '12345678-1234-4234-8234-123456789012';
         $package = '00000000-1234-4234-8234-123456789012';
         config(['trustii.url' => 'https://example.test/hr/', 'trustii.token' => 'fake',
@@ -20,6 +22,7 @@ class TrustiiTest extends TestCase
             "https://example.test/hr/inquiries/$id" => Http::response(['id' => $id, 'status' => 'Completed']),
         ]);
         $client = new Trustii();
+        $this->assertNull($client->unavailableReason($this->recruiter(true)));
         $this->assertSame($id, $client->invite('Test Candidate', 'test@example.test'));
         $this->assertSame('Completed', $client->status($id));
         Http::assertSent(fn ($request) => $request->method() === 'POST'
@@ -55,7 +58,7 @@ class TrustiiTest extends TestCase
         $this->assertSame('', trim($this->profile(false)));
         $html = $this->profile(true);
         $this->assertStringContainsString('Trustii background check', $html);
-        $this->assertStringContainsString('connect this workspace', $html);
+        $this->assertStringContainsString('set up the shared account', $html);
         $this->assertStringNotContainsString('data-action=', $html);
         $this->assertStringNotContainsString('test@example.test', $html);
 
@@ -99,6 +102,65 @@ class TrustiiTest extends TestCase
         $this->assertArrayNotHasKey('checks', $restricted->index(new Trustii())->getData());
     }
 
+    public function test_platform_verifies_one_account_and_keeps_the_token_private(): void
+    {
+        $this->useWorkspace();
+        $this->createChecks();
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'trustii.tenant' => '99', 'trustii.users' => ['23']]);
+        $package = 'ab000000-1234-4234-8234-123456789012';
+        $input = [
+            'trustii_url' => 'https://sandbox.trustii.co/hr/',
+            'trustii_token' => 'private-test-token',
+            'trustii_package' => $package,
+            'trustii_language' => 'FR',
+        ];
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://sandbox.trustii.co/hr/packages' => Http::response([['id' => $package]]),
+            'https://sandbox.trustii.co/hr/inquiries/from-package' => Http::response(['id' => (string) \Illuminate\Support\Str::uuid()], 201),
+        ]);
+
+        $controller = new \App\Http\Controllers\Saas\PlatformController();
+        $controller->saveTrustii(\Illuminate\Http\Request::create('/settings/trustii', 'POST', $input));
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->method() === 'GET' && $request->hasHeader('Authorization', 'Bearer private-test-token'));
+        $raw = \App\Saas\PlatformSetting::valueFor(\App\Services\TrustiiAccount::KEY);
+        $this->assertStringNotContainsString('private-test-token', $raw);
+        $this->assertStringNotContainsString('private-test-token', \App\Saas\AuditLog::first()->toJson());
+        $this->assertArrayNotHasKey('token', \App\Services\TrustiiAccount::metadata());
+
+        $client = new Trustii();
+        $this->assertNull($client->unavailableReason($this->recruiter(true)));
+        $this->assertSame(11, $client->tenantId());
+        $this->assertSame($package, $client->packageId());
+        $client->invite('Test', 'test@example.test');
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request['packageId'] === $package && $request['language'] === 'FR'
+            && $request->hasHeader('Authorization', 'Bearer private-test-token'));
+
+        app(\App\Saas\TenantContext::class)->current()->id = 12;
+        $other = new Trustii();
+        $this->assertNull($other->unavailableReason($this->recruiter(true)));
+        $this->assertSame(12, $other->tenantId());
+        $this->assertSame($package, $other->packageId());
+        $this->assertNotNull($other->unavailableReason($this->recruiter(false)));
+
+        $input['trustii_token'] = '';
+        $this->assertSame($package, \App\Services\TrustiiAccount::verify($input)->package);
+        $input['trustii_package'] = (string) \Illuminate\Support\Str::uuid();
+        try {
+            $controller->saveTrustii(\Illuminate\Http\Request::create('/settings/trustii', 'POST', $input));
+            $this->fail('Unavailable package accepted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('trustii_package', $e->errors());
+            $this->assertSame($raw, \App\Saas\PlatformSetting::valueFor(\App\Services\TrustiiAccount::KEY));
+        }
+
+        $input['trustii_url'] = 'https://other.trustii.co/hr';
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        \App\Services\TrustiiAccount::verify($input);
+    }
+
     private function useWorkspace(): void
     {
         config([
@@ -108,6 +170,11 @@ class TrustiiTest extends TestCase
             'trustii.package' => '00000000-1234-4234-8234-123456789012',
             'trustii.url' => 'https://example.test/hr', 'trustii.language' => 'EN',
         ]);
+        config(['database.connections.saas_landlord' => ['driver' => 'sqlite', 'database' => ':memory:']]);
+        \Illuminate\Support\Facades\DB::purge('saas_landlord');
+        $db = \Illuminate\Support\Facades\DB::connection('saas_landlord');
+        $db->statement('CREATE TABLE saas_platform_settings (id INTEGER PRIMARY KEY, key TEXT UNIQUE, value TEXT, created_at TEXT, updated_at TEXT)');
+        $db->statement('CREATE TABLE saas_audit_logs (id INTEGER PRIMARY KEY, admin_id INTEGER, action TEXT, reason TEXT, "after" TEXT, created_at TEXT, updated_at TEXT)');
         $tenant = new \App\Saas\Tenant();
         $tenant->id = 11;
         $tenant->slug = 'test';

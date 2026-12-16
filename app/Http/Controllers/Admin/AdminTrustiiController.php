@@ -18,7 +18,7 @@ class AdminTrustiiController extends AdminBaseController
         if ($this->unavailableReason === null) {
             $this->checks = JobApplication::query()
                 ->join('trustii_checks as checks', 'checks.application_id', '=', 'job_applications.id')
-                ->where('checks.tenant_id', config('trustii.tenant'))
+                ->where('checks.tenant_id', $trustii->tenantId())
                 ->orderByDesc('checks.updated_at')
                 ->orderByDesc('checks.id')
                 ->paginate(25, ['job_applications.id', 'job_applications.full_name', 'checks.status as check_status', 'checks.updated_at as checked_at'])
@@ -32,7 +32,7 @@ class AdminTrustiiController extends AdminBaseController
     {
         abort_if($trustii->unavailableReason($this->user) !== null, 403);
         $application = JobApplication::findOrFail($id);
-        $key = ['tenant_id' => config('trustii.tenant'), 'application_id' => $id];
+        $key = ['tenant_id' => $trustii->tenantId(), 'application_id' => $id];
         $checks = DB::table('trustii_checks')->where($key);
         $check = $checks->first();
 
@@ -51,7 +51,7 @@ class AdminTrustiiController extends AdminBaseController
         abort_unless($request->email === $application->email && filled($application->full_name), 422);
 
         if ($check || !$checks->insertOrIgnore($key + [
-            'requested_by' => $this->user->id, 'package_id' => config('trustii.package'),
+            'requested_by' => $this->user->id, 'package_id' => $trustii->packageId(),
             'status' => 'Sending', 'created_at' => now(), 'updated_at' => now(),
         ])) {
             return response()->json(['message' => 'Check already requested. Reopen the profile.'], 409);

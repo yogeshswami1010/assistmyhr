@@ -1,6 +1,7 @@
 @if(($tenantFeatures['trustii'] ?? false) && !$application->trashed() && $user->cans('view_job_applications'))
     @php
-        $trustiiReason = app(\App\Services\Trustii::class)->unavailableReason($user);
+        $trustii = app(\App\Services\Trustii::class);
+        $trustiiReason = $trustii->unavailableReason($user);
     @endphp
     @if($trustiiReason)
         <a class="ja-pdf-btn" href="{{ tenant_route('admin.trustii.index') }}" title="{{ $trustiiReason }}">
@@ -9,7 +10,7 @@
     @else
         @php
             $screening = \Illuminate\Support\Facades\DB::table('trustii_checks')->where([
-                'tenant_id' => config('trustii.tenant'), 'application_id' => $application->id,
+                'tenant_id' => $trustii->tenantId(), 'application_id' => $application->id,
             ])->first();
         @endphp
         <div>

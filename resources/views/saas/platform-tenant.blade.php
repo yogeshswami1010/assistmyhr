@@ -226,6 +226,7 @@
 
     <div class="card">
 
+        <p class="muted"><a href="{{ route('superadmin.settings') }}#trustii">Manage shared Trustii account</a> for all clients using background checks.</p>
         <h2>Client Feature Permissions</h2>
         @if(session('status'))
     <div class="notice success">

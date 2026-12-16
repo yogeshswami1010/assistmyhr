@@ -486,7 +486,7 @@ class PlatformController extends Controller
 
     public function settings()
     {
-        return $this->platformView('saas.platform-settings', ['settings' => PlatformSetting::pluck('value', 'key'), 'plans' => Plan::where('enabled', true)->where('public', true)->get()]);
+        return $this->platformView('saas.platform-settings', ['trustii' => \App\Services\TrustiiAccount::metadata(), 'settings' => PlatformSetting::pluck('value', 'key'), 'plans' => Plan::where('enabled', true)->where('public', true)->get()]);
     }
     public function saveSettings(Request $request)
     {
@@ -496,6 +496,29 @@ class PlatformController extends Controller
         AuditLog::create(['admin_id' => Auth::guard('platform')->id(), 'action' => 'platform.settings_changed', 'reason' => 'Signup and trial settings changed.', 'before' => $before, 'after' => $data]);
         return back()->with('status', 'Platform settings saved.');
     }
+    public function saveTrustii(Request $request)
+    {
+        $input = $request->validate([
+            'trustii_url' => ['required', 'string', 'max:512'],
+            'trustii_token' => ['nullable', 'string', 'max:8192', 'regex:/^\S+$/D'],
+            'trustii_package' => ['required', 'uuid'],
+            'trustii_language' => ['required', 'in:EN,FR'],
+        ]);
+        $account = \App\Services\TrustiiAccount::verify($input);
+
+        DB::connection('saas_landlord')->transaction(function () use ($account) {
+            $account->save();
+            AuditLog::create([
+                'admin_id' => Auth::guard('platform')->id(),
+                'action' => 'trustii.provider_updated',
+                'reason' => 'Shared Trustii package verified and settings saved.',
+                'after' => ['package' => $account->package, 'language' => $account->language],
+            ]);
+        });
+
+        return redirect()->route('superadmin.settings')->with('status', 'Shared Trustii account verified and saved.');
+    }
+
     public function saveTelephony(Request $request) {
         foreach (['telnyx_api_key','telnyx_public_key'] as $field) {
             if (is_string($request->input($field))) $request->merge([$field=>trim($request->input($field))]);

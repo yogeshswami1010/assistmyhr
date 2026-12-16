@@ -3,32 +3,52 @@
 namespace App\Services;
 
 use App\Saas\TenantContext;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class Trustii
 {
+    private ?TrustiiAccount $account = null;
+
+    public function tenantId(): ?int
+    {
+        return app(TenantContext::class)->current()?->id;
+    }
+
+    public function packageId(): string
+    {
+        return $this->account->package;
+    }
+
     public function unavailableReason($user): ?string
     {
+        $this->account = null;
         if (!$user || !$user->cans('view_job_applications') || !$user->cans('edit_job_applications')) {
             return 'Ask your administrator for permission to view and edit job applications.';
         }
 
-        $tenant = app(TenantContext::class)->current();
-        if (!$tenant || (string) $tenant->id !== (string) config('trustii.tenant')) {
-            return 'Ask your platform administrator to connect this workspace to a Trustii account.';
+        if (!$this->tenantId()) {
+            return 'Open Trustii from a client workspace.';
         }
 
-        $url = (string) config('trustii.url');
-        if (!filled(config('trustii.token')) || !Str::isUuid(config('trustii.package'))
-            || !in_array(config('trustii.language'), ['EN', 'FR'], true)
-            || !filter_var($url, FILTER_VALIDATE_URL) || !str_starts_with($url, 'https://')) {
-            return 'Ask your platform administrator to finish setting up the Trustii connection and screening package.';
+        $legacyTenant = (string) $this->tenantId() === (string) config('trustii.tenant');
+        try {
+            $this->account = TrustiiAccount::shared();
+        } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+            return 'Ask your platform administrator to re-enter the shared Trustii account in Super Admin settings.';
+        }
+        $shared = $this->account !== null;
+        if (!$shared && $legacyTenant) {
+            $this->account = TrustiiAccount::legacy();
+        }
+        if (!$this->account) {
+            return 'Ask your platform administrator to set up the shared account in Super Admin > Settings > Trustii Background Checks.';
         }
 
-        if (!in_array((string) $user->id, (array) config('trustii.users'), true)) {
+        // Legacy user IDs belong only to their original workspace. Never reuse them across clients.
+        $users = array_filter((array) config('trustii.users'));
+        if ($legacyTenant && (!$shared || $users) && !in_array((string) $user->id, $users, true)) {
             return 'Ask your platform administrator to add you to the authorized Trustii recruiters for this workspace.';
         }
 
@@ -39,21 +59,14 @@ class Trustii
         return null;
     }
 
-    private function client()
-    {
-        return Http::baseUrl(rtrim(config('trustii.url'), '/'))
-            ->acceptJson()->withToken(config('trustii.token'))
-            ->withoutRedirecting()->connectTimeout(5)->timeout(15);
-    }
-
     public function invite(string $name, string $email): ?string
     {
-        $response = $this->client()->post('inquiries/from-package', [
-            'packageId' => config('trustii.package'),
+        $response = $this->account->client()->post('inquiries/from-package', [
+            'packageId' => $this->packageId(),
             'name' => $name,
             'email' => $email,
             'notificationType' => 'Email',
-            'language' => config('trustii.language'),
+            'language' => $this->account->language,
         ]);
 
         if (in_array($response->status(), [400, 401, 403], true)) {
@@ -69,7 +82,7 @@ class Trustii
 
     public function status(string $id): string
     {
-        $response = $this->client()->get('inquiries/'.$id);
+        $response = $this->account->client()->get('inquiries/'.$id);
         $status = $response->json('status');
         if (!$response->ok() || $response->json('id') !== $id
             || !is_string($status) || !preg_match('/^[A-Za-z]{1,40}$/D', $status)) {

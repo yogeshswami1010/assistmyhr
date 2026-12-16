@@ -46,5 +46,33 @@
             <button type="submit">Save calling and SMS provider</button>
         </form>
     </section>
+    <section id="trustii" class="card platform-directory" aria-labelledby="trustii-title">
+        <div class="platform-directory-header">
+            <div class="directory-title">
+                <span class="directory-icon" aria-hidden="true"><x-ra-sidebar-icon name="job-applications" /></span>
+                <div><h2 id="trustii-title">Trustii Background Checks</h2><p>One account and screening package for all clients with Trustii enabled.</p></div>
+            </div>
+            <span @class(['platform-directory-badge', 'is-positive' => $trustii !== null])>{{ $trustii ? 'Account saved' : 'Setup required' }}</span>
+        </div>
+        <form class="directory-form" method="post" action="{{ route('superadmin.trustii.save') }}">
+            @csrf
+            <label for="trustii-url">HR API base URL</label>
+            <input id="trustii-url" type="url" name="trustii_url" required maxlength="512" value="{{ old('trustii_url', $trustii['url'] ?? config('trustii.url')) }}">
+            <p class="directory-help">Use the HTTPS API root provided by Trustii, including any version path. Omit /inquiries and /packages.</p>
+            <label for="trustii-token">API token</label>
+            <input id="trustii-token" type="password" name="trustii_token" autocomplete="new-password" maxlength="8192" @required(!$trustii)>
+            <p class="directory-help">{{ $trustii ? 'Leave blank to keep the token for the same URL.' : 'Paste the token without the Bearer prefix. It will be stored encrypted.' }}</p>
+            <label for="trustii-package">Screening package ID</label>
+            <input id="trustii-package" name="trustii_package" required maxlength="36" value="{{ old('trustii_package', $trustii['package'] ?? config('trustii.package')) }}">
+            <label for="trustii-language">Invitation language</label>
+            <select id="trustii-language" name="trustii_language">
+                @foreach(['EN' => 'English', 'FR' => 'French'] as $code => $label)
+                    <option value="{{ $code }}" @selected(old('trustii_language', $trustii['language'] ?? config('trustii.language', 'EN')) === $code)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <p class="directory-help">Verification reads the available packages without inviting a candidate. Saving applies to every enabled workspace. Keep the same account while checks are active.</p>
+            <button type="submit">Verify and save Trustii</button>
+        </form>
+    </section>
 </div>
 @endsection

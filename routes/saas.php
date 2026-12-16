@@ -62,6 +62,7 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::put('profile/password', [PlatformController::class, 'updatePassword'])->middleware('throttle:5,1')->name('profile.password');
         Route::get('admins', [PlatformController::class, 'admins'])->name('admins');
         Route::post('admins', [PlatformController::class, 'createAdmin'])->middleware('throttle:5,1')->name('admins.store');
+        Route::post('settings/trustii', [PlatformController::class, 'saveTrustii'])->middleware('throttle:10,1')->name('trustii.save');
         Route::post('settings/telephony', [PlatformController::class, 'saveTelephony'])->name('telephony.save');
         Route::post('tenants/{tenant}/telephony', [PlatformController::class, 'saveClientTelephony'])->name('tenants.telephony');
         Route::post('tenants/{tenant}/imap', [PlatformController::class, 'saveClientImap'])->middleware('throttle:10,1')->name('tenants.imap');

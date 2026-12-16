@@ -31,6 +31,7 @@ class AuditLog extends LandlordModel
             'admin.signed_in' => 'Super administrator signed in',
             'admin.signed_out' => 'Super administrator signed out',
             'platform.settings_changed' => 'Platform settings updated',
+            'trustii.provider_updated' => 'Shared Trustii account updated',
             'telephony.provider_updated' => 'Calling and SMS provider updated',
             'telephony.client_updated' => 'Client calling and SMS settings updated',
             'email.microsoft_app_updated' => 'Client Outlook app settings updated',

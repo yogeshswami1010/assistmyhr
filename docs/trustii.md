@@ -1,15 +1,18 @@
-# Trustii candidate screening
+# Trustii background checks
 
-Run the trustii_checks migration in the target tenant database before enabling the feature. Configure the server environment using the TRUSTII entries in .env.example and refresh the Laravel config cache.
+## Shared setup
 
-- TRUSTII_TENANT_ID selects one tenant. TRUSTII_USER_IDS is a comma-separated list of recruiter IDs in that tenant. Each must have view and edit job application permissions.
-- TRUSTII_HR_BASE_URL is the HTTPS HR API root supplied by Trustii, including any API version path and excluding /inquiries. Use the matching environment token in TRUSTII_TOKEN and package UUID in TRUSTII_PACKAGE_ID. Keep the token out of source control.
-- TRUSTII_LANGUAGE supports EN and FR. Confirm the selected package and candidate authorization before sending.
+1. Run the trustii_checks migration in every participating tenant database. Refresh the Laravel route, configuration and view caches after deployment.
+2. In Super Admin > Settings > Trustii Background Checks, enter the HTTPS HR API base URL supplied by Trustii, the bearer token without the Bearer prefix, the package UUID and the invitation language. Use an API URL on trustii.co. If Trustii issues a different host, set TRUSTII_HR_BASE_URL on the server to that exact root and refresh the configuration cache.
+3. Select Verify and save Trustii. The ATS calls GET /packages and checks the selected ID before replacing the shared settings. The account is encrypted using Laravel's application key in the central settings database. Leave the token blank only when keeping the same URL and token.
+4. In Clients > Feature Access, enable Trustii Background Checks for each participating client. The switch controls both visibility and API access. Disabling it does not cancel pending checks.
 
-In Super Admin, open the client, select Feature Access, enable Trustii Background Checks and save. It defaults to off. Disabling it blocks new requests and status refreshes without cancelling existing inquiries.
+All enabled clients use the same provider account, package, billing and invitation language. People who can access the shared Trustii dashboard may see checks from multiple clients. Restrict dashboard access accordingly. Keep the same account while checks are active.
 
-After deployment, refresh Laravel configuration, route and view caches. Users with permission to view applications can open Recruitment > Trustii Background Checks to check setup. Active profiles in Job Applications, Candidate Database and Candidate Marketing link to this page when setup or recruiter access is incomplete. Only authorized recruiters can view screening statuses and send or refresh invitations.
+Users with view and edit job application permissions can send invitations and refresh statuses. View-only users see setup guidance without screening records. Check history is scoped to the active workspace. Previously configured TRUSTII_USER_IDS restrictions remain limited to the original TRUSTII_TENANT_ID. Until an administrator saves shared settings, existing single-workspace installations use their original environment settings.
 
-Test with a sandbox account and a controlled email address first. From a candidate profile, confirm the invitation, reopen the profile and refresh the status. Verify an unauthorized user cannot see any check details or send an invitation. Review results in Trustii. Completed indicates report availability only.
+## Verification
+
+Test with a sandbox account and controlled address. In Recruitment > Trustii Background Checks, open job applications and select a candidate. Confirm authorization before sending an invitation. Reopen the profile to refresh the status. Completed means the report is available for review in Trustii.
 
 One request is reserved per application. For lingering Sending or Unconfirmed records, reconcile with Trustii using the request time and candidate email. An administrator can attach the verified inquiry UUID to the matching tenant/application record or clear the reservation only after confirming no inquiry exists. Do not change Trustii accounts while inquiries are active.
