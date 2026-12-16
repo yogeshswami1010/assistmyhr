@@ -66,7 +66,7 @@ class Trustii
             'name' => $name,
             'email' => $email,
             'notificationType' => 'Email',
-            'language' => $this->account->language,
+            'language' => TrustiiAccount::LANGUAGE,
         ]);
 
         if (in_array($response->status(), [400, 401, 403], true)) {

@@ -501,7 +501,6 @@ class PlatformController extends Controller
         $input = $request->validate([
             'trustii_token' => ['nullable', 'string', 'max:8192', 'regex:/^\S+$/D'],
             'trustii_package' => ['required', 'uuid'],
-            'trustii_language' => ['required', 'in:EN,FR'],
         ]);
         $account = \App\Services\TrustiiAccount::verify($input);
 
@@ -511,7 +510,7 @@ class PlatformController extends Controller
                 'admin_id' => Auth::guard('platform')->id(),
                 'action' => 'trustii.provider_updated',
                 'reason' => 'Shared Trustii package verified and settings saved.',
-                'after' => ['package' => $account->package, 'language' => $account->language],
+                'after' => ['package' => $account->package, 'language' => \App\Services\TrustiiAccount::LANGUAGE],
             ]);
         });
 

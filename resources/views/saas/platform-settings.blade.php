@@ -61,12 +61,6 @@
             <p class="directory-help">{{ $trustii ? 'Leave blank to keep the saved token.' : 'Paste the token without the Bearer prefix. It will be stored encrypted.' }}</p>
             <label for="trustii-package">Screening package ID</label>
             <input id="trustii-package" name="trustii_package" required maxlength="36" value="{{ old('trustii_package', $trustii['package'] ?? config('trustii.package')) }}">
-            <label for="trustii-language">Invitation language</label>
-            <select id="trustii-language" name="trustii_language">
-                @foreach(['EN' => 'English', 'FR' => 'French'] as $code => $label)
-                    <option value="{{ $code }}" @selected(old('trustii_language', $trustii['language'] ?? config('trustii.language', 'EN')) === $code)>{{ $label }}</option>
-                @endforeach
-            </select>
             <p class="directory-help">Verification reads the available packages without inviting a candidate. Saving applies to every enabled workspace. Keep the same account while checks are active.</p>
             <button type="submit">Verify and save Trustii</button>
         </form>

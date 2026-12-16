@@ -6,5 +6,4 @@ return [
     'url' => env('TRUSTII_HR_BASE_URL'),
     'token' => env('TRUSTII_TOKEN'),
     'package' => env('TRUSTII_PACKAGE_ID'),
-    'language' => env('TRUSTII_LANGUAGE', 'EN'),
 ];

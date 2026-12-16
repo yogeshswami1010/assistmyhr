@@ -29,7 +29,7 @@ class TrustiiTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer fake')
             && $request->data() === [
                 'packageId' => $package, 'name' => 'Test Candidate', 'email' => 'test@example.test',
-                'notificationType' => 'Email', 'language' => 'FR',
+                'notificationType' => 'Email', 'language' => 'EN',
             ]);
         Http::assertSentCount(2);
     }
@@ -112,7 +112,6 @@ class TrustiiTest extends TestCase
         $input = [
             'trustii_token' => 'private-test-token',
             'trustii_package' => $package,
-            'trustii_language' => 'FR',
         ];
         Http::preventStrayRequests();
         Http::fake([
@@ -129,13 +128,19 @@ class TrustiiTest extends TestCase
         $this->assertStringNotContainsString('private-test-token', \App\Saas\AuditLog::first()->toJson());
         $this->assertArrayNotHasKey('token', \App\Services\TrustiiAccount::metadata());
 
+        // Existing encrypted accounts may still contain a previously selected language.
+        $previous = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($raw), true);
+        $previous['language'] = 'FR';
+        $raw = \Illuminate\Support\Facades\Crypt::encryptString(json_encode($previous));
+        \App\Saas\PlatformSetting::where('key', \App\Services\TrustiiAccount::KEY)->update(['value' => $raw]);
+
         $client = new Trustii();
         $this->assertNull($client->unavailableReason($this->recruiter(true)));
         $this->assertSame(11, $client->tenantId());
         $this->assertSame($package, $client->packageId());
         $client->invite('Test', 'test@example.test');
         Http::assertSent(fn ($request) => $request->method() === 'POST'
-            && $request['packageId'] === $package && $request['language'] === 'FR'
+            && $request['packageId'] === $package && $request['language'] === 'EN'
             && $request->hasHeader('Authorization', 'Bearer private-test-token'));
 
         app(\App\Saas\TenantContext::class)->current()->id = 12;
@@ -168,7 +173,6 @@ class TrustiiTest extends TestCase
                 'trustii_url' => 'https://other.trustii.co/hr',
                 'trustii_token' => 'test-token',
                 'trustii_package' => config('trustii.package'),
-                'trustii_language' => 'EN',
             ]);
             $this->fail('Expected missing server configuration to stop verification.');
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -184,7 +188,7 @@ class TrustiiTest extends TestCase
             'database.connections.trustii_test' => ['driver' => 'sqlite', 'database' => ':memory:'],
             'trustii.tenant' => '11', 'trustii.users' => ['5'], 'trustii.token' => 'fake',
             'trustii.package' => '00000000-1234-4234-8234-123456789012',
-            'trustii.url' => 'https://example.test/hr', 'trustii.language' => 'EN',
+            'trustii.url' => 'https://example.test/hr',
         ]);
         config(['database.connections.saas_landlord' => ['driver' => 'sqlite', 'database' => ':memory:']]);
         \Illuminate\Support\Facades\DB::purge('saas_landlord');

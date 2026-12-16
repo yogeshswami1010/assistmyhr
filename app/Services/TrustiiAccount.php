@@ -12,12 +12,12 @@ use Illuminate\Validation\ValidationException;
 final class TrustiiAccount
 {
     public const KEY = 'trustii.shared';
+    public const LANGUAGE = 'EN';
 
     private function __construct(
         public readonly string $url,
         private readonly string $token,
         public readonly string $package,
-        public readonly string $language,
     ) {}
 
     public static function shared(): ?self
@@ -28,7 +28,7 @@ final class TrustiiAccount
         }
 
         $data = json_decode(Crypt::decryptString($value), true, 512, JSON_THROW_ON_ERROR);
-        return new self($data['url'], $data['token'], $data['package'], $data['language']);
+        return new self($data['url'], $data['token'], $data['package']);
     }
 
     // Existing single-workspace deployments stay restricted until an admin saves a shared account.
@@ -36,12 +36,11 @@ final class TrustiiAccount
     {
         $url = (string) config('trustii.url');
         if (!filled(config('trustii.token')) || !Str::isUuid(config('trustii.package'))
-            || !in_array(config('trustii.language'), ['EN', 'FR'], true)
             || !filter_var($url, FILTER_VALIDATE_URL) || !str_starts_with($url, 'https://')) {
             return null;
         }
 
-        return new self(rtrim($url, '/'), config('trustii.token'), config('trustii.package'), config('trustii.language'));
+        return new self(rtrim($url, '/'), config('trustii.token'), config('trustii.package'));
     }
 
     public function client(): PendingRequest
@@ -70,7 +69,7 @@ final class TrustiiAccount
             throw ValidationException::withMessages(['trustii_token' => 'Enter the Trustii API token.']);
         }
 
-        $account = new self($url, $token, strtolower($input['trustii_package']), $input['trustii_language']);
+        $account = new self($url, $token, strtolower($input['trustii_package']));
         try {
             $response = $account->client()->get('packages');
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
@@ -97,14 +96,14 @@ final class TrustiiAccount
             return null;
         }
 
-        return $saved ? ['package' => $saved->package, 'language' => $saved->language] : null;
+        return $saved ? ['package' => $saved->package] : null;
     }
 
     public function save(): void
     {
         $encrypted = Crypt::encryptString(json_encode([
             'url' => $this->url, 'token' => $this->token,
-            'package' => $this->package, 'language' => $this->language,
+            'package' => $this->package, 'language' => self::LANGUAGE,
         ], JSON_THROW_ON_ERROR));
         PlatformSetting::updateOrCreate(['key' => self::KEY], ['value' => $encrypted]);
     }
