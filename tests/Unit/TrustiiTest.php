@@ -108,8 +108,8 @@ class TrustiiTest extends TestCase
         $this->createChecks();
         config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'trustii.tenant' => '99', 'trustii.users' => ['23']]);
         $package = 'ab000000-1234-4234-8234-123456789012';
+        config(['trustii.url' => 'https://sandbox.trustii.co/hr/']);
         $input = [
-            'trustii_url' => 'https://sandbox.trustii.co/hr/',
             'trustii_token' => 'private-test-token',
             'trustii_package' => $package,
             'trustii_language' => 'FR',
@@ -145,6 +145,7 @@ class TrustiiTest extends TestCase
         $this->assertSame($package, $other->packageId());
         $this->assertNotNull($other->unavailableReason($this->recruiter(false)));
 
+        config(['trustii.url' => null]);
         $input['trustii_token'] = '';
         $this->assertSame($package, \App\Services\TrustiiAccount::verify($input)->package);
         $input['trustii_package'] = (string) \Illuminate\Support\Str::uuid();
@@ -155,10 +156,25 @@ class TrustiiTest extends TestCase
             $this->assertArrayHasKey('trustii_package', $e->errors());
             $this->assertSame($raw, \App\Saas\PlatformSetting::valueFor(\App\Services\TrustiiAccount::KEY));
         }
+    }
 
-        $input['trustii_url'] = 'https://other.trustii.co/hr';
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
-        \App\Services\TrustiiAccount::verify($input);
+    public function test_first_setup_cannot_use_an_endpoint_submitted_by_the_browser(): void
+    {
+        $this->useWorkspace();
+        config(['trustii.url' => null]);
+        Http::fake();
+        try {
+            \App\Services\TrustiiAccount::verify([
+                'trustii_url' => 'https://other.trustii.co/hr',
+                'trustii_token' => 'test-token',
+                'trustii_package' => config('trustii.package'),
+                'trustii_language' => 'EN',
+            ]);
+            $this->fail('Expected missing server configuration to stop verification.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('trustii', $e->errors());
+            Http::assertNothingSent();
+        }
     }
 
     private function useWorkspace(): void

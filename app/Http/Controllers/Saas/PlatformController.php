@@ -499,7 +499,6 @@ class PlatformController extends Controller
     public function saveTrustii(Request $request)
     {
         $input = $request->validate([
-            'trustii_url' => ['required', 'string', 'max:512'],
             'trustii_token' => ['nullable', 'string', 'max:8192', 'regex:/^\S+$/D'],
             'trustii_package' => ['required', 'uuid'],
             'trustii_language' => ['required', 'in:EN,FR'],

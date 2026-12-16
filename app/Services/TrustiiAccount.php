@@ -52,33 +52,33 @@ final class TrustiiAccount
 
     public static function verify(array $input): self
     {
-        $url = rtrim(trim($input['trustii_url']), '/');
-        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-        $operatorUrl = rtrim((string) config('trustii.url'), '/');
-        if (!filter_var($url, FILTER_VALIDATE_URL) || !str_starts_with($url, 'https://')
-            || strpbrk($url, '?#@\\') !== false
-            || ($url !== $operatorUrl && !str_ends_with($host, '.trustii.co') && $host !== 'trustii.co')) {
-            throw ValidationException::withMessages(['trustii_url' => 'Enter the HTTPS HR API base URL supplied by Trustii. For a custom domain, configure TRUSTII_HR_BASE_URL on the server.']);
+        try {
+            $saved = self::shared();
+        } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+            $saved = null;
         }
 
-        $token = trim($input['trustii_token'] ?? '');
-        if ($token === '') {
-            $saved = self::shared();
-            if (!$saved || $saved->url !== $url) {
-                throw ValidationException::withMessages(['trustii_token' => 'Enter the API token for this URL.']);
-            }
-            $token = $saved->token;
+        // Keep the existing connection pinned to its verified endpoint.
+        $url = $saved?->url ?? rtrim(trim((string) config('trustii.url')), '/');
+        if (!filter_var($url, FILTER_VALIDATE_URL) || !str_starts_with($url, 'https://')
+            || strpbrk($url, '?#@\\') !== false) {
+            throw ValidationException::withMessages(['trustii' => 'Trustii is not configured on the server. Ask your server administrator to set TRUSTII_HR_BASE_URL.']);
+        }
+
+        $token = trim($input['trustii_token'] ?? '') ?: $saved?->token;
+        if (!$token) {
+            throw ValidationException::withMessages(['trustii_token' => 'Enter the Trustii API token.']);
         }
 
         $account = new self($url, $token, strtolower($input['trustii_package']), $input['trustii_language']);
         try {
             $response = $account->client()->get('packages');
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
-            throw ValidationException::withMessages(['trustii_url' => 'Could not reach Trustii. Check the HR API URL and try again.']);
+            throw ValidationException::withMessages(['trustii' => 'Could not reach Trustii. Try again later or contact your server administrator.']);
         }
 
         if (!$response->ok() || !is_array($response->json())) {
-            throw ValidationException::withMessages(['trustii_token' => 'Could not list Trustii packages. Check the HR API URL, token and package access.']);
+            throw ValidationException::withMessages(['trustii_token' => 'Could not list Trustii packages. Check the API token and package access.']);
         }
 
         foreach ($response->json() as $package) {
@@ -97,7 +97,7 @@ final class TrustiiAccount
             return null;
         }
 
-        return $saved ? ['url' => $saved->url, 'package' => $saved->package, 'language' => $saved->language] : null;
+        return $saved ? ['package' => $saved->package, 'language' => $saved->language] : null;
     }
 
     public function save(): void
