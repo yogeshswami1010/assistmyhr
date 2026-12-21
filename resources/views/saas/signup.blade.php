@@ -29,23 +29,6 @@
 <p class="hint" id="password-hint">Use at least 8 characters, including a special character such as !, @ or #.</p><div class="privacy-consent"><label for="privacy_policy"><input id="privacy_policy" name="privacy_policy" type="checkbox" value="1" required @checked(old('privacy_policy')) @error('privacy_policy') aria-invalid="true" aria-describedby="privacy-policy-error" @enderror><span>I have read and agree to the <a href="{{ url('/privacy-policy') }}" target="_blank" rel="noopener">Privacy Policy<span class="privacy-link-note"> (opens in a new tab)</span></a>.</span></label>@error('privacy_policy')<p class="field-error" id="privacy-policy-error">{{ $message }}</p>@enderror</div><button class="button" type="submit">
     Create workspace <span aria-hidden="true">&nbsp;→</span>
 </button>
-
-{{-- Google Registration --}}
-<div class="google-divider">
-    <span>OR REGISTER WITH</span>
-</div>
-
-<a id="google-signup-link" href="{{ route('google.signup', ['workspace_category' => $selectedWorkspaceCategory]) }}" class="google-register-button">
-    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
-        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.45 13.72 17.74 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.97 46.98 31.84 46.98 24.55z"/>
-        <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19C.93 17.48 0 20.13 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z"/>
-        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.89 2.3-8.18 2.3-6.26 0-11.55-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-    </svg>
-
-    <span>Continue with Google</span>
-</a>
-
 <p class="login-note">
     Already have a workspace?
     <a href="{{ tenant_route('login') }}">Sign in</a>
@@ -55,56 +38,9 @@
     .marketing-register :is(#company_name, #workspace_category) { box-sizing:border-box; height:max(49px, calc(1.5em + 26px)); }
     .marketing-register .field select:focus { outline:2px solid #9dbffd; outline-offset:1px; border-color:#83aef6; }
     .marketing-register .field select[aria-invalid="true"] { border-color:#be3452; }
-    .google-divider {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 22px 0;
-    color: #7890a9;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1px;
-}
-
-.google-divider::before,
-.google-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: #dce5ef;
-}
-
-.google-register-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    width: 100%;
-    padding: 13px 16px;
-    border: 1px solid #dce5ef;
-    border-radius: 10px;
-    background: #fff;
-    color: #243b53;
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background .2s;
-}
-
-.google-register-button:hover {
-    background: #f7f9fc;
-    color: #243b53;
-}
 </style>
 <script>
 (function(){
-const teamType=document.getElementById('workspace_category'),googleSignup=document.getElementById('google-signup-link');
-teamType.addEventListener('change',function(){
-    const destination=new URL(googleSignup.href);
-    if(teamType.value) destination.searchParams.set('workspace_category',teamType.value);
-    else destination.searchParams.delete('workspace_category');
-    googleSignup.href=destination.href;
-});
 const input=document.getElementById('password'),bar=document.getElementById('password-strength-bar'),label=document.getElementById('password-strength'),meter=document.querySelector('.password-meter');
 input.addEventListener('input',function(){
 const value=input.value,special=/[^\p{L}\p{N}\s]/u.test(value);
