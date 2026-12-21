@@ -228,3 +228,71 @@ body.is-home .site-header nav,
 body.is-home .site-header .header-mobile-actions { border-top-color: #a3c5fb24; }
 body.is-home .site-header nav a.button { color: #fff; background: #125cf3; }
 body.is-home .site-header nav a.button:hover { background: #064bd9; }
+
+/* Why choose us disclosure, shared by the homepage and inner pages. */
+.header-why { position: relative; }
+.header-why summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  color: #56667e;
+  font-size: var(--text-nav);
+  font-weight: 600;
+  line-height: 1.5;
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.header-why summary::-webkit-details-marker { display: none; }
+.header-why summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.header-why[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.header-why summary:focus-visible { outline: 3px solid #77a4ff; outline-offset: 2px; }
+.header-why summary:hover,
+.header-why[open] summary,
+.header-why:has(a[aria-current="page"]) summary { background: #edf3ff; color: #185ad0; }
+body.is-home .header-why summary { color: #b7c8e3; }
+body.is-home .header-why summary:hover,
+body.is-home .header-why[open] summary { color: #fff; background: #81aeff18; }
+.header-why-links {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  display: grid;
+  width: max-content;
+  min-width: 230px;
+  padding: 7px;
+  border: 1px solid #dfe8f6;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 14px 34px #061a4026;
+}
+.site-header nav .header-why-links a { justify-content: flex-start; }
+body.is-home .header-why-links { background: #102544; border-color: #304661; }
+@media (min-width: 1201px) and (max-width: 1340px) {
+  .header-why summary { padding-inline: 9px; font-size: .9375rem; }
+}
+@media (max-width: 1200px) {
+  .header-why summary { justify-content: space-between; padding: 13px 16px 13px 12px; }
+  .header-why .header-why-links, body.is-home .header-why-links {
+    position: static;
+    margin: 4px 0 4px 18px;
+    width: auto;
+    min-width: 0;
+    padding: 0 0 0 8px;
+    border: 0;
+    border-left: 2px solid #84a7e3;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .site-header nav .header-why-links a { white-space: normal; padding-block: 10px; }
+}

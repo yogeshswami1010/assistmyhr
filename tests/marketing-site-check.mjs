@@ -167,6 +167,13 @@ const authParts = ['header', 'footer', 'styles', 'login-styles', 'login-image', 
 assert(authParts[0].includes('href="/why-choose-us"') && authParts[0].includes('href="/request-demo"'));
 assert(authParts[1].includes('href="/#contact"'));
 assert(authParts[1].includes('class="footer-privacy" href="/privacy-policy"'));
+for (const markup of [html, whyHtml, demoHtml, policyHtml, authParts[0]]) {
+  const submenu = markup.match(/<details class="header-why">[\s\S]*?<\/details>/)?.[0];
+  assert(submenu?.includes('<summary>Why choose us?</summary>'));
+  for (const href of ['/why-choose-us', '/solutions/employers/', '/features/ai-candidate-search/']) {
+    assert(submenu.includes(`href="${href}"`));
+  }
+}
 const gettingStartedMenu = authParts[1].match(/<nav aria-label="Footer getting started links">[\s\S]*?<\/nav>/)[0];
 assert(gettingStartedMenu.includes('href="/privacy-policy"'));
 assert(!authParts[1].match(/<div class="footer-bottom">[\s\S]*?<\/div>/)[0].includes('href="/privacy-policy"'));
@@ -183,17 +190,20 @@ function chromeHarness(page) {
     addEventListener(event, callback) { this.listeners[event] = callback; }, focus() { this.focused = true; }, contains() { return false; },
   });
   const header = element(), toggle = element(), footer = element(), login = element(), pricing = element(), privacy = element(), trial = [element(), element()], body = element();
+  const whyMenu = element(), summary = element();
+  whyMenu.querySelector = selector => selector === 'summary' ? summary : null;
+  whyMenu.querySelectorAll = () => [];
   body.classList.add('marketing-' + page);
   const listeners = {};
   vm.runInNewContext(chromeScript, {
     document: {
-      body, querySelector: selector => ({ '.site-header': header, '.header-menu-toggle': toggle, '.footer-top': footer })[selector],
+      body, querySelector: selector => ({ '.site-header': header, '.header-menu-toggle': toggle, '.header-why': whyMenu, '.footer-top': footer })[selector],
       querySelectorAll: selector => selector === '.header-trial' ? trial : selector === '.header-login' ? [login] : selector === '.header-pricing' ? [pricing] : selector === '.footer-privacy' ? [privacy] : [],
       addEventListener(event, callback) { listeners[event] = callback; },
     },
     window: { matchMedia: () => ({ matches: false, addEventListener() {} }), scrollTo() {} },
   });
-  return { header, toggle, login, pricing, privacy, trial, listeners };
+  return { header, toggle, whyMenu, summary, login, pricing, privacy, trial, listeners };
 }
 for (const name of ['login', 'register', 'pricing', 'privacy']) {
   const page = chromeHarness(name);
@@ -202,6 +212,11 @@ for (const name of ['login', 'register', 'pricing', 'privacy']) {
   assert.equal(page.privacy.attributes['aria-current'] === 'page', name === 'privacy');
   assert(page.trial.every(link => (link.attributes['aria-current'] === 'page') === (name === 'register')));
   page.toggle.listeners.click();
+  assert.equal(page.header.dataset.menuOpen, 'true');
+  page.whyMenu.open = true;
+  page.listeners.keydown({ key: 'Escape' });
+  assert.equal(page.whyMenu.open, false);
+  assert(page.summary.focused);
   assert.equal(page.header.dataset.menuOpen, 'true');
   page.listeners.keydown({ key: 'Escape' });
   assert.equal(page.header.dataset.menuOpen, 'false');
@@ -267,7 +282,7 @@ function routeHarness(hash, page = 'home') {
     body, title: '', addEventListener() {},
     getElementById: id => targets.get(id),
     querySelectorAll: selector => selector === '.view' ? views : [],
-    querySelector: selector => selector === '.site-header' ? header : toggle,
+    querySelector: selector => selector === '.site-header' ? header : selector === '.header-menu-toggle' ? toggle : null,
   };
   let redirect;
   vm.runInNewContext(script.slice(0, script.indexOf('// Website enquiry forms')), {
