@@ -15,11 +15,18 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('marketing.styles')
-    @include('marketing.login-styles')
+    @hasSection('workspace-login')
+        <link rel="stylesheet" href="{{ asset('marketing/workspace-login.css') }}?v=1">
+    @else
+        @include('marketing.login-styles')
+    @endif
     <noscript><style>.site-header nav{display:flex}.header-menu-toggle,.footer-top{display:none}</style></noscript>
 </head>
-<body class="marketing-auth marketing-login is-light font-jakarta antialiased">
+<body class="marketing-auth marketing-login @yield('auth-theme', 'is-light') font-jakarta antialiased">
     @include('marketing.header')
+    @hasSection('workspace-login')
+        @yield('workspace-login')
+    @else
     <main class="customer-auth-main">
         <div class="customer-auth-shell">
             <div class="customer-auth-content">
@@ -46,6 +53,7 @@
             </aside>
         </div>
     </main>
+    @endif
     @include('marketing.footer')
     @stack('scripts')
 </body>

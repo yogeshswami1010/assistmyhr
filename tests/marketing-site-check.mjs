@@ -103,16 +103,19 @@ vm.runInNewContext(pricingScript, { document: { querySelectorAll: () => [] } });
 const loginView = fs.readFileSync(path.join(root, 'resources/views/auth/login.blade.php'), 'utf8');
 const loginLayout = fs.readFileSync(path.join(root, 'resources/views/layouts/marketing-auth.blade.php'), 'utf8');
 assert(loginView.startsWith("@extends('layouts.marketing-auth')"));
-for (const contract of ["route('login')", "route('password.email')", '@csrf', 'name="workspace"', 'name="remember"', 'id="captcha_container"', 'autocomplete="current-password"']) {
+for (const contract of ["route('login')", "tenant_route('password.request')", "@section('workspace-login')", '@csrf', 'name="workspace"', 'name="remember"', 'id="captcha_container"', 'autocomplete="current-password"']) {
   assert(loginView.includes(contract), `Login contract missing: ${contract}`);
 }
-for (const contract of ["@include('marketing.header')", "@include('marketing.footer')", "@include('marketing.styles')", "@include('marketing.login-styles')", "@include('marketing.login-brand')", "@include('marketing.login-image')", "@yield('content')", "@stack('scripts')", "@include('partials.ats-app-head')", 'to-recover', 'back-to-login']) {
+for (const contract of ["@include('marketing.header')", "@include('marketing.footer')", "@include('marketing.styles')", "@include('marketing.login-styles')", "@include('marketing.login-brand')", "@include('marketing.login-image')", "@yield('content')", "@stack('scripts')", "@include('partials.ats-app-head')", "@yield('workspace-login')", "asset('marketing/workspace-login.css')"]) {
   assert(loginLayout.includes(contract), `Login layout contract missing: ${contract}`);
 }
-assert.equal((loginView.match(/@csrf/g) || []).length, 2, 'Login and recovery retain CSRF');
+const recoveryView = fs.readFileSync(path.join(root, 'resources/views/auth/passwords/email.blade.php'), 'utf8');
+for (const contract of ["tenant_route('password.email')", "tenant_route('login')", '@csrf', 'name="workspace"', 'id="recover_email"']) {
+  assert(recoveryView.includes(contract), 'Password recovery contract missing: ' + contract);
+}
 // Exercise the real login controls without credentials or requests to the server.
 const loginElements = new Map();
-for (const id of ['loginform', 'recoverform', 'login-submit-btn', 'login-submit-spinner', 'login-submit-arrow', 'login-submit-text', 'password', 'toggle-password', 'eyeIcon', 'remember', 'rememberToggle', 'to-recover', 'back-to-login', 'recover_email', 'login_email']) {
+for (const id of ['loginform', 'login-submit-btn', 'login-submit-spinner', 'login-submit-arrow', 'login-submit-text', 'password', 'toggle-password', 'eyeIcon', 'remember', 'rememberToggle', 'login_email']) {
   loginElements.set(id, {
     attributes: {}, dataset: {}, listeners: {}, type: 'password', checked: true, disabled: false,
     classList: { values: new Set(), add(...values) { values.forEach(value => this.values.add(value)); }, remove(...values) { values.forEach(value => this.values.delete(value)); }, contains(value) { return this.values.has(value); }, toggle(value, on) { on ? this.values.add(value) : this.values.delete(value); } },
@@ -121,7 +124,6 @@ for (const id of ['loginform', 'recoverform', 'login-submit-btn', 'login-submit-
     dispatchEvent(event) { this.listeners[event.type]?.(event); }, focus() { this.focused = true; },
   });
 }
-loginElements.get('recoverform').classList.add('hidden');
 loginElements.get('login-submit-spinner').classList.add('hidden');
 loginElements.get('toggle-password').dataset = { showLabel: 'Show password', hideLabel: 'Hide password' };
 const loginContext = { document: { getElementById: id => loginElements.get(id) }, Event: class { constructor(type) { this.type = type; } } };
@@ -144,15 +146,7 @@ assert(loginElements.get('login-submit-btn').disabled);
 assert.equal(loginElements.get('login-submit-btn').attributes['aria-busy'], 'true');
 assert(!loginElements.get('login-submit-spinner').classList.contains('hidden'));
 assert(loginElements.get('login-submit-arrow').classList.contains('hidden'));
-vm.runInNewContext(loginLayout.match(/<script>([\s\S]*?)<\/script>/)[1], loginContext);
-loginElements.get('to-recover').listeners.click({ preventDefault() {} });
-assert(loginElements.get('loginform').classList.contains('hidden'));
-assert(!loginElements.get('recoverform').classList.contains('hidden'));
-assert(loginElements.get('recover_email').focused);
-loginElements.get('back-to-login').listeners.click({ preventDefault() {} });
-assert(!loginElements.get('loginform').classList.contains('hidden'));
-assert(loginElements.get('recoverform').classList.contains('hidden'));
-assert(loginElements.get('login_email').focused);
+
 const signupView = fs.readFileSync(path.join(root, 'resources/views/saas/signup.blade.php'), 'utf8');
 const signupLayout = fs.readFileSync(path.join(root, 'resources/views/layouts/marketing-register.blade.php'), 'utf8');
 assert(signupView.startsWith("@extends('layouts.marketing-register')"));
