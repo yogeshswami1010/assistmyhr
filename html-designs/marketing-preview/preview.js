@@ -2,11 +2,20 @@ const views = [...document.querySelectorAll('.view')];
 const siteHeader = document.querySelector('.site-header');
 const menuToggle = document.querySelector('.header-menu-toggle');
 const whyMenu = document.querySelector('.header-why');
+const compactNavigation = window.matchMedia('(max-width: 1200px)');
 
 function closeWhyMenu() {
   if (whyMenu) whyMenu.open = false;
 }
 
+whyMenu?.addEventListener('pointerenter', event => {
+  if (event.pointerType === 'mouse' && !compactNavigation.matches) whyMenu.open = true;
+});
+whyMenu?.addEventListener('pointerleave', event => {
+  if (event.pointerType === 'mouse' && !compactNavigation.matches && !whyMenu.querySelector('a:focus')) {
+    closeWhyMenu();
+  }
+});
 whyMenu?.addEventListener('focusout', event => {
   if (!whyMenu.contains(event.relatedTarget)) closeWhyMenu();
 });
@@ -49,7 +58,7 @@ document.addEventListener('pointerdown', event => {
   if (!siteHeader.contains(event.target)) closeHeaderMenu();
   else if (!whyMenu?.contains(event.target)) closeWhyMenu();
 });
-window.matchMedia('(max-width: 1200px)').addEventListener('change', closeHeaderMenu);
+compactNavigation.addEventListener('change', closeHeaderMenu);
 
 function navigate() {
   closeHeaderMenu();

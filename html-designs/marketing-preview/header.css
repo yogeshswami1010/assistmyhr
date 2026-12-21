@@ -275,6 +275,15 @@ body.is-home .header-why[open] summary { color: #fff; background: #81aeff18; }
   background: #fff;
   box-shadow: 0 14px 34px #061a4026;
 }
+/* Keep the space between the trigger and dropdown inside the hover target. */
+@media (min-width: 1201px) {
+  .header-why-links::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0 auto;
+    height: 13px;
+  }
+}
 .site-header nav .header-why-links a { justify-content: flex-start; }
 body.is-home .header-why-links { background: #102544; border-color: #304661; }
 @media (min-width: 1201px) and (max-width: 1340px) {

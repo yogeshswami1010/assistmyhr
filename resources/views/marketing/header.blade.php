@@ -1,6 +1,6 @@
 <header class="site-header" data-menu-open="false">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="AssistMyHR home"><img class="brand-logo" src="/marketing/assets/assistmyhr-logo.webp?v=041d83a79aba" width="1600" height="438" alt="AssistMyHR"></a>
+    <a class="brand" href="/" aria-label="AssistMyHR home"><img class="brand-logo" src="/marketing/assets/assistmyhr-logo.webp?v=49a0ff851fe5" width="1600" height="438" alt="AssistMyHR"></a>
     <nav id="header-navigation" aria-label="Main navigation">
       <div class="header-menu-links">
         <a href="/">Home</a>

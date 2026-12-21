@@ -182,7 +182,7 @@ assert(!authParts[2].includes('/marketing/site.js'), 'Public enquiry runtime mus
 assert(authParts[2].includes('/marketing/chrome.js'));
 
 // Shared navigation marks the current page and supports the mobile menu.
-function chromeHarness(page) {
+function chromeHarness(page, compact = false) {
   const element = () => ({
     dataset: {}, attributes: {}, listeners: {}, focused: false,
     classList: { values: new Set(), add(value) { this.values.add(value); }, contains(value) { return this.values.has(value); } },
@@ -201,10 +201,21 @@ function chromeHarness(page) {
       querySelectorAll: selector => selector === '.header-trial' ? trial : selector === '.header-login' ? [login] : selector === '.header-pricing' ? [pricing] : selector === '.footer-privacy' ? [privacy] : [],
       addEventListener(event, callback) { listeners[event] = callback; },
     },
-    window: { matchMedia: () => ({ matches: false, addEventListener() {} }), scrollTo() {} },
+    window: { matchMedia: () => ({ matches: compact, addEventListener() {} }), scrollTo() {} },
   });
   return { header, toggle, whyMenu, summary, login, pricing, privacy, trial, listeners };
 }
+const desktopMenu = chromeHarness('pricing').whyMenu;
+desktopMenu.listeners.pointerenter({ pointerType: 'mouse' });
+assert.equal(desktopMenu.open, true);
+desktopMenu.listeners.pointerleave({ pointerType: 'mouse' });
+assert.equal(desktopMenu.open, false);
+desktopMenu.listeners.pointerenter({ pointerType: 'touch' });
+assert(!desktopMenu.open);
+const compactMenu = chromeHarness('pricing', true).whyMenu;
+compactMenu.listeners.pointerenter({ pointerType: 'mouse' });
+assert(!compactMenu.open);
+
 for (const name of ['login', 'register', 'pricing', 'privacy']) {
   const page = chromeHarness(name);
   assert.equal(page.login.attributes['aria-current'] === 'page', name === 'login');
