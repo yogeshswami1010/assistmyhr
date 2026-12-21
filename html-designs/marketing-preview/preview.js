@@ -26,7 +26,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
   if (!siteHeader.contains(event.target)) closeHeaderMenu();
 });
-window.matchMedia('(max-width: 1340px)').addEventListener('change', closeHeaderMenu);
+window.matchMedia('(max-width: 1200px)').addEventListener('change', closeHeaderMenu);
 
 function navigate() {
   closeHeaderMenu();

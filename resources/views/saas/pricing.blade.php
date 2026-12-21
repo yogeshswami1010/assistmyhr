@@ -5,7 +5,7 @@
 @section('body-class', 'marketing-pricing')
 @push('styles')
 <link rel="canonical" href="https://assistmyhr.com/pricing">
-<link rel="stylesheet" href="/marketing/pricing.css?v=8c8f0fd17669">
+<link rel="stylesheet" href="/marketing/pricing.css?v=17399223c50d">
 @endpush
 @section('content')
 @if(app()->environment('staging') || request()->getHost() === 'staging.assistmyhr.com')
@@ -183,5 +183,5 @@
 @endif
 @endsection
 @push('scripts')
-<script defer src="/marketing/pricing.js?v=8c8f0fd17669"></script>
+<script defer src="/marketing/pricing.js?v=17399223c50d"></script>
 @endpush
