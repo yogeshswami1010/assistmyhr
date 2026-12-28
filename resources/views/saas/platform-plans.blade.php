@@ -45,20 +45,22 @@
                 <span class="platform-directory-badge">{{ $plan->public ? 'Public plan' : 'Private plan' }}</span>
             </div>
             <p class="plan-price"><small>{{ $plan->currency }}</small> {{ number_format($plan->price, 2) }}</p>
-            <p class="muted">Per user for {{ $plan->durationDays() }} days</p>
+            <p class="muted">{{ $plan->package() ? 'Per account' : 'Per user' }} for {{ $plan->durationDays() }} days</p>
             <ul class="plan-features">
-                <li><span>Team members</span><strong>Per approved user seat</strong></li>
-                @foreach(['max_jobs' => 'Stored jobs', 'max_candidates' => 'Candidates', 'storage_mb' => 'Storage'] as $field => $label)
+                <li><span>Team members</span><strong>{{ $plan->package() ? $plan->max_users.' included' : 'Per approved user seat' }}</strong></li>
+                @foreach(['max_jobs' => ($plan->package() ? 'Active jobs' : 'Stored jobs'), 'max_candidates' => 'Candidates', 'storage_mb' => 'Storage'] as $field => $label)
                     <li><span>{{ $label }}</span><strong>{{ $plan->$field === null ? 'Unlimited' : number_format($plan->$field).($field === 'storage_mb' ? ' MB' : '') }}</strong></li>
                 @endforeach
             </ul>
             <div class="plan-actions">
                 <button class="secondary" type="button" data-plan-open="plan-{{ $plan->id }}">Edit plan</button>
+                @unless($plan->package())
                 <form method="post" action="{{ route('superadmin.plans.destroy', $plan) }}" onsubmit="return confirm('Delete this plan? Plans assigned to clients or trials cannot be deleted.')">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="plan-delete">Delete plan</button>
                 </form>
+                @endunless
             </div>
         </article>
     @empty

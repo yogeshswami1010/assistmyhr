@@ -1,12 +1,12 @@
 @php
     $catalog = [
         'staffing-agencies' => ['name' => 'Staffing Agencies', 'plans' => [
-            ['name' => 'Standard', 'monthly' => 250, 'annual_monthly' => 225],
-            ['name' => 'Professional', 'monthly' => 350, 'annual_monthly' => 325],
+            ['name' => 'Standard', 'monthly' => 250, 'annual' => 2700],
+            ['name' => 'Professional', 'monthly' => 350, 'annual' => 3900],
         ]],
         'corporate-hr' => ['name' => 'Corporate HR', 'plans' => [
-            ['name' => 'Standard', 'monthly' => 150, 'annual_monthly' => 125],
-            ['name' => 'Professional', 'monthly' => 250, 'annual_monthly' => 225],
+            ['name' => 'Standard', 'monthly' => 150, 'annual' => 1500],
+            ['name' => 'Professional', 'monthly' => 250, 'annual' => 2700],
         ]],
     ];
     $comparison = [
@@ -64,6 +64,27 @@
             'Data migration assistance' => ['Paid', 'Free', 'Paid', 'Free'],
         ],
     ];
+
+    if (isset($packages) && $packages->isNotEmpty()) {
+        $column = 0;
+        foreach ($catalog as $key => $group) {
+            foreach ($group['plans'] as $index => $entry) {
+                $prefix = 'account-'.$key.'-'.strtolower($entry['name']).'-';
+                foreach (['monthly', 'annual'] as $cycle) {
+                    $record = $packages->get($prefix.$cycle);
+                    $visible = $record?->enabled && $record->public;
+                    $catalog[$key]['plans'][$index][$cycle] = $visible ? $record->price : null;
+                }
+                $limits = $packages->get($prefix.'monthly') ?? $packages->get($prefix.'annual');
+                if ($limits) {
+                    $comparison['Core recruitment']['Number of Users'][$column] = $limits->max_users;
+                    $comparison['Core recruitment']['Active jobs per organization'][$column] = $limits->max_jobs;
+                    $comparison['Core recruitment']['Candidate profiles'][$column] = $limits->max_candidates;
+                }
+                $column++;
+            }
+        }
+    }
 
     $planHighlights = [
         'staffing-agencies' => [
@@ -196,12 +217,16 @@
                             </div>
                             <p class="preview-card-purpose">{{ $index === 0 ? 'Core recruiting tools' : 'Expanded limits, AI, and automation' }}</p>
                             <p class="preview-rate preview-rate-monthly">
-                                <strong>CAD {{ number_format($plan['monthly']) }}</strong> per account / month
+                                @if(isset($plan['monthly']))
+                                <strong>CAD {{ number_format($plan['monthly'], 2) }}</strong> per account / month
                                 <small>Billed monthly</small>
+                                @else Unavailable @endif
                             </p>
                             <p class="preview-rate preview-rate-annual">
-                                <strong>CAD {{ number_format($plan['annual_monthly'] * 12) }}</strong> per account / year
-                                <small>Equivalent to CAD {{ number_format($plan['annual_monthly']) }} per month, billed annually</small>
+                                @if(isset($plan['annual']))
+                                <strong>CAD {{ number_format($plan['annual'], 2) }}</strong> per account / year
+                                <small>Equivalent to CAD {{ number_format($plan['annual'] / 12, 2) }} per month, billed annually</small>
+                                @else Unavailable @endif
                             </p>
                             <ul class="preview-limits" aria-label="Account limits">
                                 @foreach(['Number of Users' => 'Users', 'Active jobs per organization' => 'Active jobs', 'Candidate profiles' => 'Candidate profiles'] as $key => $label)

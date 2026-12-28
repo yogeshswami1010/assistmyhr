@@ -7,17 +7,24 @@ use Illuminate\Validation\ValidationException;
 
 class QuotaService
 {
-    public function assertCanCreate(string $table): void
+    public function assertCanCreate(string $table, ?string $jobStatus = null): void
     {
         $tenant = app(TenantContext::class)->current();
         if (!$tenant) { return; }
         $field = ['users' => 'max_users', 'jobs' => 'max_jobs', 'job_applications' => 'max_candidates'][$table] ?? null;
         $limit = $field ? $tenant->subscription?->plan?->$field : null;
         if ($table === 'users') { $limit = $tenant->subscription?->userLimit(); }
-        if ($limit !== null && DB::table($table)->count() >= $limit) {
+        $query = DB::table($table);
+        if ($table === 'jobs' && $tenant->subscription?->plan?->package()) {
+            if ($jobStatus !== null && $jobStatus !== 'open') {
+                return;
+            }
+            $query->where('status', 'open')->whereNull('deleted_at');
+        }
+        if ($limit !== null && $query->count() >= $limit) {
             if ($table === 'users') {
                 throw ValidationException::withMessages(['subscription' => $tenant->subscription?->status === 'trialing'
-                    ? 'Your trial allows up to 3 team members, including the account owner. Choose a per-user plan and request an upgrade from Account Subscription.'
+                    ? 'Your trial allows up to 3 team members, including the account owner. Choose a package and request an upgrade from Account Subscription.'
                     : 'All approved user seats are in use. Request additional seats from Account Subscription. You can add more members after super admin approval.']);
             }
             throw ValidationException::withMessages(['subscription' => 'Your plan has reached its '.str_replace('_', ' ', $field).' limit. Contact the administrator to upgrade.']);
@@ -27,7 +34,7 @@ class QuotaService
     public function usage(): array
     {
         return [
-            'users' => DB::table('users')->count(), 'jobs' => DB::table('jobs')->count(),
+            'users' => DB::table('users')->count(), 'jobs' => DB::table('jobs')->when(app(TenantContext::class)->current()?->subscription?->plan?->package(), fn ($q) => $q->where('status', 'open')->whereNull('deleted_at'))->count(),
             'candidates' => DB::table('job_applications')->count(), 'storage_bytes' => $this->storageBytes(),
         ];
     }

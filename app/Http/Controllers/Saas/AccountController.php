@@ -21,7 +21,7 @@ class AccountController extends Controller
 
     abort_unless($tenant, 404);
 
-    $plans = Plan::where('enabled', true)
+    $plans = Plan::forWorkspace($tenant)->where('enabled', true)
         ->where('public', true)
         ->orderBy('price', 'asc')
         ->get();
@@ -50,13 +50,14 @@ class AccountController extends Controller
             'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
-        $plan = Plan::findOrFail($data['plan_id']);
+        $plan = Plan::forWorkspace(app(TenantContext::class)->current())->where('enabled', true)->where('public', true)->findOrFail($data['plan_id']);
+        $data['seat_count'] = $plan->checkoutSeats((int) $data['seat_count'], DB::table('users')->count());
         AuditLog::create([
             'tenant_id' => app(TenantContext::class)->current()->id, 'action' => 'subscription.change_requested',
             'reason' => $data['reason'], 'after' => [
                 'plan_id' => $data['plan_id'], 'plan_name' => $plan->name, 'duration_days' => $plan->durationDays(),
                 'seat_count' => (int) $data['seat_count'], 'unit_price' => $plan->price,
-                'total_price' => number_format((float) $plan->price * (int) $data['seat_count'], 2, '.', ''),
+                'total_price' => number_format((float) $plan->price * ($plan->package() ? 1 : (int) $data['seat_count']), 2, '.', ''),
                 'currency' => $plan->currency, 'requested_by_user_id' => $request->user()->id,
             ],
         ]);

@@ -136,7 +136,7 @@ Illuminate\Support\Facades\Notification::swap($failedNotifications);
 $app->instance(Illuminate\Contracts\Debug\ExceptionHandler::class, $mailFailureHandler);
 $failedSignupRequest = middlewareRequest('/register', $session);
 $failedSignupRequest->setMethod('POST');
-$failedSignupRequest->merge(array_replace($data, ['company_name' => 'Mail Failure', 'email' => 'mail-failure@example.test', 'password_confirmation' => $data['password']]));
+$failedSignupRequest->merge(array_replace($data, ['workspace_category' => 'staffing-agencies', 'privacy_policy' => '1', 'company_name' => 'Mail Failure', 'email' => 'mail-failure@example.test', 'password_confirmation' => $data['password']]));
 $failedSignupResponse = $middleware->handle($failedSignupRequest, fn($request) => $signup->store($request));
 $failedSignupTenant = App\Saas\Tenant::where('owner_email', 'mail-failure@example.test')->firstOrFail();
 check(str_contains($failedSignupResponse->headers->get('Location'), '/email/verify?workspace='.$failedSignupTenant->slug), 'Signup mail failure still redirects to mandatory verification');

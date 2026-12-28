@@ -73,8 +73,13 @@ class SaasServiceProvider extends ServiceProvider
             ]));
         \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(fn ($user, $token) => tenant_route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
         foreach ([\App\User::class => 'users', \App\Job::class => 'jobs', \App\JobApplication::class => 'job_applications'] as $model => $table) {
-            $model::creating(fn () => app(QuotaService::class)->assertCanCreate($table));
+            $model::creating(fn ($record) => app(QuotaService::class)->assertCanCreate($table, $table === 'jobs' ? $record->status : null));
         }
+        \App\Job::updating(function ($job) {
+            if ($job->isDirty('status') && $job->status === 'open' && app(TenantContext::class)->current()?->subscription?->plan?->package()) {
+                app(QuotaService::class)->assertCanCreate('jobs');
+            }
+        });
         JobApiIntegration::saved(function ($integration) {
             $tenant = app(TenantContext::class)->current();
             if ($tenant) {

@@ -34,7 +34,7 @@ class InstallSaas extends Command
             }
             PlatformAdmin::create(['name' => $this->option('name') ?: 'Platform administrator', 'email' => $email, 'password' => Hash::make($password)]);
         }
-        $trial = Plan::firstOrCreate(['slug' => 'starter'], ['name' => 'Starter', 'price' => 0, 'currency' => 'INR', 'max_users' => 3, 'max_jobs' => 10, 'max_candidates' => 500, 'storage_mb' => 1024, 'enabled' => true, 'public' => true]);
+        $trial = Plan::firstOrCreate(['slug' => 'starter'], ['name' => 'Starter', 'price' => 0, 'currency' => 'INR', 'max_users' => 3, 'max_jobs' => 10, 'max_candidates' => 500, 'storage_mb' => 1024, 'enabled' => true, 'public' => false]);
         $legacy = Plan::firstOrCreate(['slug' => 'existing-workspace'], ['name' => 'Existing workspace', 'price' => 0, 'currency' => 'INR', 'enabled' => true, 'public' => false]);
         foreach (['signup_enabled' => '0', 'trial_days' => '14', 'trial_plan_id' => (string) $trial->id] as $key => $value) {
             PlatformSetting::firstOrCreate(['key' => $key], ['value' => $value]);

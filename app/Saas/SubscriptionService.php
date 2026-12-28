@@ -29,6 +29,9 @@ class SubscriptionService
             $subscription->status = 'active';
             if (isset($data['seat_count'])) { $subscription->seat_count = $data['seat_count']; }
             if (!empty($data['plan_id'])) { $subscription->plan_id = $data['plan_id']; }
+            if ($plan->package()) {
+                $subscription->seat_count = !empty($data['plan_id']) ? $plan->max_users : max($before['seat_count'], $plan->max_users);
+            }
             $subscription->save();
             AuditLog::create([
                 'tenant_id' => $tenant->id, 'admin_id' => $admin->id, 'action' => 'subscription.extended',

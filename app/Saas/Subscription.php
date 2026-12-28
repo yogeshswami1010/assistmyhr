@@ -18,6 +18,18 @@ class Subscription extends LandlordModel
     protected $table = 'saas_subscriptions';
     protected $casts = ['starts_at' => 'datetime', 'expires_at' => 'datetime', 'seat_count' => 'integer'];
 
+    protected static function booted(): void
+    {
+        static::saved(function (self $subscription) {
+            if ($subscription->wasChanged('plan_id') || $subscription->wasRecentlyCreated) {
+                $package = Plan::find($subscription->plan_id)?->package();
+                if ($package) {
+                    Tenant::whereKey($subscription->tenant_id)->update($package);
+                }
+            }
+        });
+    }
+
     public function plan() { return $this->belongsTo(Plan::class); }
     public function tenant() { return $this->belongsTo(Tenant::class); }
 
@@ -34,7 +46,11 @@ class Subscription extends LandlordModel
 
     public function userLimit(): ?int
     {
-        return $this->status === 'trialing' ? self::TRIAL_USER_LIMIT : ($this->seat_count ?? self::TRIAL_USER_LIMIT);
+        if ($this->status === 'trialing') {
+            return self::TRIAL_USER_LIMIT;
+        }
+        $approved = $this->seat_count ?? self::TRIAL_USER_LIMIT;
+        return $this->plan?->package() ? max($approved, (int) $this->plan->max_users) : $approved;
     }
 
     public function hasAccess(): bool

@@ -127,10 +127,10 @@
         @forelse($plans as $availablePlan)
             <label class="billing-option">
                 <input type="radio" name="plan_id" value="{{ $availablePlan->id }}" @checked((string) $selectedPlan === (string) $availablePlan->id)
-                    data-plan-name="{{ $availablePlan->name }}" data-unit-price="{{ $availablePlan->price }}" data-currency="{{ $availablePlan->currency }}" data-duration="{{ $availablePlan->durationDays() }}"
+                    data-included="{{ $availablePlan->package() ? $availablePlan->max_users : '' }}" data-plan-name="{{ $availablePlan->name }}" data-unit-price="{{ $availablePlan->price }}" data-currency="{{ $availablePlan->currency }}" data-duration="{{ $availablePlan->durationDays() }}"
                     @if($canRequest) form="subscription-request" required @else disabled @endif>
                 <strong>{{ $availablePlan->name }}</strong>
-                <strong class="billing-price">{{ $availablePlan->currency }} {{ number_format($availablePlan->price, 2) }}<small> per user / {{ $availablePlan->durationDays() }} days</small></strong>
+                <strong class="billing-price">{{ $availablePlan->currency }} {{ number_format($availablePlan->price, 2) }}<small> per {{ $availablePlan->package() ? 'account' : 'user' }} / {{ $availablePlan->durationDays() }} days</small></strong>
             </label>
         @empty
             <p class="billing-note">No public plans are available. Contact the platform administrator to renew.</p>
@@ -142,7 +142,7 @@
             <h2 id="usage-title">Workspace usage</h2>
             <p class="muted">Your current usage against this plan's limits.</p>
             <div class="subscription-metrics">
-                @foreach([['Team members', $usage['users'], $subscription?->userLimit(), '', 'fa-users'], ['Stored jobs', $usage['jobs'], $plan?->max_jobs, '', 'fa-briefcase'], ['Candidates', $usage['candidates'], $plan?->max_candidates, '', 'fa-user'], ['Storage', $usage['storage_bytes'] / 1048576, $plan?->storage_mb, ' MB', 'fa-database']] as [$label, $used, $limit, $unit, $icon])
+                @foreach([['Team members', $usage['users'], $subscription?->userLimit(), '', 'fa-users'], [$plan?->package() ? 'Active jobs' : 'Stored jobs', $usage['jobs'], $plan?->max_jobs, '', 'fa-briefcase'], ['Candidates', $usage['candidates'], $plan?->max_candidates, '', 'fa-user'], ['Storage', $usage['storage_bytes'] / 1048576, $plan?->storage_mb, ' MB', 'fa-database']] as [$label, $used, $limit, $unit, $icon])
                     <div>
                         <span class="subscription-icon" aria-hidden="true"><i class="fa {{ $icon }}"></i></span>
                         <div>{{ $label }}</div>
@@ -170,7 +170,7 @@
         <div class="{{ $showCheckout ? 'checkout-details' : '' }}">
             <div>
                 <h2 id="renewal-title">{{ $showCheckout ? 'Subscription checkout' : 'Request a renewal or plan change' }}</h2>
-                <p class="muted">Include the workspace owner in your seat count.</p>
+                <p class="muted">The user count includes the workspace owner. Account packages have a fixed price.</p>
             </div>
             <div class="{{ $showCheckout ? 'checkout-seats' : '' }}">
                 <label for="seat-count">Total user seats</label>
@@ -241,13 +241,31 @@
     if (!seats || !total) return;
     const update = () => {
         const plan = document.querySelector('input[name="plan_id"]:checked');
+        const included = Number(plan?.dataset.included);
+        seats.readOnly = !!included;
+        if (included) seats.value = included;
+        const tooSmall = included && included < Number(seats.min);
+        const submit = document.querySelector('#subscription-request button[type=submit]');
+        if (submit && tooSmall && !submit.disabled) {
+            submit.dataset.capacityBlocked = '1';
+            submit.disabled = true;
+        } else if (submit?.dataset.capacityBlocked && !tooSmall) {
+            delete submit.dataset.capacityBlocked;
+            submit.disabled = false;
+        }
+        seats.setCustomValidity(tooSmall ? 'Choose a package with more users.' : '');
+        if (tooSmall) {
+            total.textContent = 'This package has too few users.';
+            if (breakdown) breakdown.textContent = 'Choose a larger package or contact support.';
+            return;
+        }
         if (!plan || !seats.validity.valid) {
             total.textContent = breakdown ? '—' : 'Choose a plan and a valid number of seats.';
             if (breakdown) breakdown.textContent = 'Choose a plan and a valid number of seats.';
             return;
         }
         const { planName, unitPrice, currency, duration } = plan.dataset;
-        const amount = Number(unitPrice) * Number(seats.value);
+        const amount = Number(unitPrice) * (included ? 1 : Number(seats.value));
         const formatted = `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         const seatsLabel = Number(seats.value) === 1 ? 'seat' : 'seats';
         if (breakdown) {

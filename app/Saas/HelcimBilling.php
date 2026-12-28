@@ -49,13 +49,14 @@ class HelcimBilling
 
     private function invoice(SubscriptionPayment $payment): array
     {
+        $quantity = $payment->plan?->package() ? 1 : $payment->seat_count;
         return [
             'invoiceNumber' => $payment->invoice_number,
             'lineItems' => [[
                 'sku' => 'AMH-SUBSCRIPTION',
                 'description' => 'AssistMyHR subscription ('.$payment->duration_days.' days)',
-                'quantity' => $payment->seat_count,
-                'price' => intdiv($payment->amount_cents, $payment->seat_count) / 100,
+                'quantity' => $quantity,
+                'price' => intdiv($payment->amount_cents, $quantity) / 100,
                 'total' => $payment->amount_cents / 100,
             ]],
         ];

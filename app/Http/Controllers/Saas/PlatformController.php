@@ -415,12 +415,8 @@ class PlatformController extends Controller
             $subscription = Subscription::where('tenant_id', $tenant->id)->lockForUpdate()->firstOrFail();
             $before = $subscription->only(['plan_id', 'status', 'starts_at', 'expires_at', 'seat_count']);
             $subscription->plan_id = $data['plan_id'];
-            $subscription->seat_count = $data['seat_count'];
-            if ($subscription->status === 'trialing' || !$subscription->hasAccess()) {
-                $subscription->status = 'active';
-                $subscription->starts_at = now();
-                $subscription->expires_at = now()->addDays(Plan::findOrFail($data['plan_id'])->durationDays());
-            }
+            $plan = Plan::findOrFail($data['plan_id']);
+            $subscription->seat_count = $plan->package() ? $plan->max_users : $data['seat_count'];
             $subscription->save();
             return [$before, $subscription->only(['plan_id', 'status', 'starts_at', 'expires_at', 'seat_count'])];
         });
@@ -448,9 +444,19 @@ class PlatformController extends Controller
         'max_candidates' => ['nullable', 'integer', 'min:1'], 'storage_mb' => ['nullable', 'integer', 'min:1'],
         'enabled' => ['required', 'boolean'], 'public' => ['required', 'boolean'],
     ]);
+    if ($plan?->package()) {
+        $data = array_replace($data, $request->validate([
+            'max_users' => ['required', 'integer', 'min:1', 'max:100000'],
+            'max_jobs' => ['required', 'integer', 'min:1'],
+            'max_candidates' => ['required', 'integer', 'min:1'],
+            'currency' => ['required', 'in:CAD'],
+            'duration_days' => ['required', 'in:'.$plan->durationDays()],
+        ]));
+    }
     if (!$plan) {
         $baseSlug = substr(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($data['name'])), '-') ?: 'plan', 0, 38);
         $data['slug'] = $baseSlug;
+        if (str_starts_with($baseSlug, 'account-')) { $baseSlug = $data['slug'] = 'custom-'.$baseSlug; }
         while ($data['slug'] === 'existing-workspace' || Plan::where('slug', $data['slug'])->exists()) {
             $data['slug'] = $baseSlug.'-'.strtolower(\Illuminate\Support\Str::random(10));
         }
@@ -460,6 +466,11 @@ class PlatformController extends Controller
 
     DB::connection('saas_landlord')->transaction(function () use ($plan, $data) {
         $plan->fill($data)->save();
+        if ($plan->package()) {
+            $prefix = substr($plan->slug, 0, strrpos($plan->slug, '-') + 1);
+            Plan::whereIn('slug', [$prefix.'monthly', $prefix.'annual'])
+                ->update($plan->only(['max_users', 'max_jobs', 'max_candidates', 'storage_mb']));
+        }
     });
 
     AuditLog::create(['admin_id' => Auth::guard('platform')->id(), 'action' => 'plan.saved', 'reason' => 'Platform plan configuration updated.', 'before' => $before, 'after' => $plan->toArray()]);
@@ -469,7 +480,7 @@ class PlatformController extends Controller
     {
         DB::connection('saas_landlord')->transaction(function () use ($plan) {
             $plan = Plan::whereKey($plan->id)->lockForUpdate()->firstOrFail();
-            if ($plan->slug === 'existing-workspace'
+            if ($plan->package() || $plan->slug === 'existing-workspace'
                 || Subscription::where('plan_id', $plan->id)->exists()
                ) {
                 throw \Illuminate\Validation\ValidationException::withMessages([

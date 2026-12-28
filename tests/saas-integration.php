@@ -37,7 +37,7 @@ $app->instance('config', new Illuminate\Config\Repository([
     'hashing'=>['driver'=>'bcrypt','bcrypt'=>['rounds'=>4,'verify'=>true]],
     'view'=>['paths'=>[$root.'/resources/views'],'compiled'=>$temp],
     'filesystems'=>['default'=>'local','disks'=>['local'=>['driver'=>'local','root'=>$temp.'/original'], 'public'=>['driver'=>'local','root'=>$temp.'/public'], 'candidate_call_audio'=>['driver'=>'local','root'=>$temp.'/calls']]],
-    'mail'=>['driver'=>'log','from'=>['address'=>'platform@example.test','name'=>'Platform'], 'ai_search_smtp'=>['username'=>'PLATFORM-MAIL','password'=>'PLATFORM-SECRET']],
+    'mail'=>['driver'=>'log','host'=>'','port'=>587,'encryption'=>null,'username'=>'','password'=>'','from'=>['address'=>'platform@example.test','name'=>'Platform'], 'ai_search_smtp'=>['username'=>'PLATFORM-MAIL','password'=>'PLATFORM-SECRET']],
     'services'=>['deepseek'=>['key'=>'PLATFORM-AI'], 'candidate_email_imap'=>['host'=>'platform.example.test']],
     'entrust'=>['models'=>['role'=>App\Role::class,'permission'=>App\Permission::class], 'tables'=>['roles'=>'roles','permissions'=>'permissions','role_user'=>'role_user','permission_role'=>'permission_role'], 'foreign_keys'=>['user'=>'user_id','role'=>'role_id','permission'=>'permission_id']],
 ]));
@@ -131,6 +131,9 @@ check(tenant_external_url('javascript:evil()')===''&&tenant_external_url('https:
 check($alpha->status==='active'&&$alpha->hasAccess(),'Signup creates accessible trial');
 check($alpha->subscription->expires_at->eq(now()->addDays(30)) && $alpha->subscription->plan_id===null,'Standalone 30-day trial applied');
 check($context->current()===null&&DB::getDefaultConnection()==='sqlite','Provisioning restores landlord context');
+$app['router']->group([], $root.'/routes/saas.php');
+$app['router']->getRoutes()->refreshNameLookups();
+require __DIR__.'/saas-package-checks.php';
 $context->activate($alpha);
 check(DB::table('users')->count()===1&&DB::table('users')->value('email_verified_at')===null,'Only new unverified owner seeded');
 check(DB::table('jobs')->count()===0&&DB::table('job_applications')->count()===0,'Source jobs and candidates never copied');
@@ -141,6 +144,7 @@ check(DB::table('google_captcha_settings')->value('secret')===null,'Source integ
 check(DB::table('smtp_settings')->value('mail_password')==='','New client does not inherit SMTP password');
 check(config('services.deepseek.key')==='PLATFORM-AI'&&config('mail.ai_search_smtp.password')==='','Company AI default available without platform email credentials');
 App\AiApiKey::create(['name'=>'DeepSeek Alpha','provider'=>'deepseek','model'=>'alpha-model','api_key'=>'ALPHA-AI','is_active'=>true]);
+PlatformSetting::where('key','smtp_mode.'.$alpha->id)->update(['value'=>'client']);
 DB::table('smtp_settings')->update(['mail_username'=>'alpha@example.test','mail_password'=>'ALPHA-SMTP']);
 $context->activate($alpha);
 check(config('services.deepseek.key')==='ALPHA-AI'&&config('services.deepseek.model')==='alpha-model','Client AI key and model loaded together');
@@ -201,7 +205,7 @@ $app['router']->post('telnyx-webhook',fn()=>null)->name('telnyx-webhook');
 $app['router']->get('logout',fn()=>null)->name('logout');
 $app['router']->get('admin/settings/smtp-settings',fn()=>null)->name('admin.smtp-settings.index');
 $app['router']->get('admin/settings/ai-settings',fn()=>null)->name('admin.ai-settings.index');
-$app['router']->group([], $root.'/routes/saas.php');$app['router']->getRoutes()->refreshNameLookups();
+$app['router']->group([], $root.'/routes/website.php');$app['router']->getRoutes()->refreshNameLookups();
 $request=Request::create('https://ats.example.test/login');$request->setLaravelSession($session);$app->instance('request',$request);$app['url']->setRequest($request);
 check(str_contains(tenant_route('jobs.jobApply',['engineer',1]),'workspace=alpha'),'External job apply URLs preserve workspace');
 $signed=tenant_asset_url('resume.txt');$fileRequest=Request::create($signed);$fileRequest->setLaravelSession($session);$app->instance('request',$fileRequest);$app['url']->setRequest($fileRequest);
@@ -439,6 +443,9 @@ try{$signup->store($duplicateRequest);throw new RuntimeException('Duplicate owne
 check(!str_contains($signup->form(middlewareRequest('/register',$session))->render(),'name="slug"'),'Registration has no workspace input');
 $context->activate($gamma);
 check(Illuminate\Support\Facades\Notification::sent(App\User::find(1),Illuminate\Auth\Notifications\VerifyEmail::class)->count()===1,'Signup sends verification notification');
+// The invalid login scenarios above cleared the browser session.
+$session->put('saas_tenant_id', $gamma->id);
+Auth::guard('web')->login(App\User::findOrFail(1));
 require __DIR__.'/saas-email-verification-checks.php';
 $app['router']->aliasMiddleware('auth',Illuminate\Auth\Middleware\Authenticate::class);
 $deleteRequest=Request::create('https://ats.example.test/superadmin/tenants/'.$beta->id,'DELETE');

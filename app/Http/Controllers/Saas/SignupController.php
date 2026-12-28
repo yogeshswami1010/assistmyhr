@@ -19,7 +19,8 @@ class SignupController extends Controller
         abort_unless(config('saas.enabled'), 404);
         $pricing = ['trial_days' => \App\Saas\Subscription::TRIAL_DAYS];
 
-        return view('saas.pricing', compact('pricing'));
+        $packages = \App\Saas\Plan::where('slug', 'like', 'account-%')->get()->keyBy('slug');
+        return view('saas.pricing', compact('pricing', 'packages'));
     }
     public function form(Request $request)
     {
