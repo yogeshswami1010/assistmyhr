@@ -307,9 +307,8 @@ $supportPlan = Subscription::where('tenant_id', $alpha->id)->firstOrFail();
 $supportPlanExpiry = $supportPlan->expires_at;
 $supportPlan->update(['expires_at' => now()->subSecond()]);
 $supportResponse = $middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha', $session), $blocked);
-check($supportResponse->getStatusCode() === 403
-    && str_contains($supportResponse->getContent(), 'Plan expired')
-    && str_contains($supportResponse->getContent(), 'Return to Super Admin'), 'Expired support sessions see the centered lock screen');
+check($supportResponse->isRedirect() && parse_url($supportResponse->headers->get('Location'), PHP_URL_PATH) === '/account/subscription',
+    'Expired support sessions go straight to subscription');
 $supportAjax = middlewareRequest('/admin/job-applications/1?workspace=alpha', $session);
 $supportAjax->headers->set('X-Requested-With', 'XMLHttpRequest');
 $supportResponse = $middleware->handle($supportAjax, $blocked);
@@ -340,8 +339,8 @@ $clientPlan->status = 'expired';
 $renewalHtml = $renewalView->with('errors', new Illuminate\Support\ViewErrorBag)->render();
 $clientPlan->status = $originalStatus;
 check(str_contains($renewalHtml, 'Renew package') && str_contains($renewalHtml, 'id="subscription-request"')
-    && !str_contains($renewalHtml, 'id="ra-app"') && !str_contains($renewalHtml, 'Workspace usage'),
-    'Expired clients only see standalone renewal controls');
+    && str_contains($renewalHtml, 'id="ra-app"') && str_contains($renewalHtml, 'aria-current="page"') && !str_contains($renewalHtml, 'Workspace usage'),
+    'Expired clients see subscription inside the restricted dashboard');
 $request->merge(['plan_id'=>$plan->id,'seat_count'=>3,'reason'=>'Please renew our subscription']);
 $sentResponse=$account->requestPlan($request);
 check(App\Saas\AuditLog::where('tenant_id',$alpha->id)->where('action','subscription.change_requested')->where('reason','Please renew our subscription')->exists(),'Client request persists in platform database');

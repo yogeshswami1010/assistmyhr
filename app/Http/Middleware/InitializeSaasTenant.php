@@ -112,13 +112,7 @@ class InitializeSaasTenant
                         try {
                             $user = Auth::guard('web')->user();
                             if ($user && ($supportAccess || $user->hasVerifiedEmail())) {
-                                if (!$supportAccess) {
-                                    return $this->privateResponse(redirect(tenant_route('saas.subscription')));
-                                }
-                                return $this->privateResponse(response()->view('saas.plan-expired', [
-                                    'subscriptionUrl' => tenant_route('saas.subscription'),
-                                    'exitClientUrl' => $supportAccess ? route('superadmin.exit-client') : null,
-                                ], 403));
+                                return $this->privateResponse(redirect(tenant_route('saas.subscription')));
                             }
                             if ($user) {
                                 return $this->privateResponse(redirect(tenant_route('verification.notice')));
