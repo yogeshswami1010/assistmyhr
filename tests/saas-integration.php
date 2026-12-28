@@ -342,6 +342,15 @@ $clientPlan = $renewalView->getData()['subscription'];
 $originalStatus = $clientPlan->status;
 $clientPlan->status = 'expired';
 $renewalHtml = view('saas.subscription-content', $renewalView->getData())->render();
+$previousBilling = config('helcim');
+config(['helcim.api_token'=>'test', 'helcim.auto_renewal'=>true]);
+$checkoutHtml = view('saas.subscription-content', $renewalView->getData())->render();
+config(['helcim'=>$previousBilling]);
+check(!str_contains($checkoutHtml, 'Subscription checkout') && !str_contains($checkoutHtml, 'Total user seats')
+    && !str_contains($checkoutHtml, 'Automatically renew using this card')
+    && str_contains($checkoutHtml, 'type="hidden" id="seat-count"')
+    && str_contains($checkoutHtml, 'id="subscription-pay"') && str_contains($checkoutHtml, 'Total due today'),
+    'Card checkout displays the total and payment button without seat or auto-renew controls');
 $clientPlan->status = $originalStatus;
 check(str_contains($renewalHtml, 'Your plan has expired.') && str_contains($renewalHtml, 'id="subscription-request"')
     && str_contains($renewalHtml, 'Workspace usage')

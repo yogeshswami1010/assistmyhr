@@ -36,17 +36,8 @@
 .subscription-page .renewal-message label { margin:0 0 5px; }
 .subscription-page .renewal-message textarea { min-height:64px; resize:vertical; }
 .subscription-page .button { margin:0; }
-.subscription-page .subscription-checkout { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,360px); align-items:start; gap:24px; padding:24px; margin-bottom:14px; }
-.checkout-details { display:grid; gap:16px; }
-.checkout-details h2 { font-size:20px; }
-.checkout-seats { width:100%; max-width:240px; }
-.subscription-page .checkout-seats label { display:block; margin:0 0 6px; }
-.subscription-page .checkout-seats input { margin:0; }
-.checkout-auto-renew { padding-top:14px; border-top:1px solid #e1e7f0; }
-.subscription-page .checkout-auto-renew label { display:flex; align-items:flex-start; gap:9px; margin:0 0 4px; }
-.subscription-page .checkout-auto-renew input { width:auto; margin:3px 0 0; accent-color:#2563eb; }
-.subscription-page .checkout-auto-renew p { margin-inline-start:22px; font-size:13px; }
-.checkout-total { display:grid; gap:12px; padding:18px; background:#f5f8ff; border:1px solid #dce6f8; border-radius:12px; }
+.subscription-page .subscription-checkout { margin-bottom:14px; }
+.checkout-total { display:grid; gap:12px; text-align:center; max-width:420px; margin:auto; }
 .checkout-total-label { color:#475569; font-size:13px; font-weight:700; }
 .checkout-total-amount { display:block; color:#10264b; font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .checkout-breakdown { color:#475569; font-size:13px; }
@@ -59,7 +50,6 @@
 @media (max-width:800px) { .subscription-grid { grid-template-columns:1fr; } }
 @media (max-width:650px) {
     .subscription-page .subscription-checkout { grid-template-columns:1fr; gap:16px; padding:16px; }
-    .checkout-seats { max-width:none; }
 }
 @media (max-width:480px) { .subscription-metrics,.subscription-features { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>
@@ -165,31 +155,11 @@
 
 @if($canRequest)
     <form id="subscription-request" class="subscription-card {{ $showCheckout ? 'subscription-checkout' : 'subscription-renewal' }}" method="post"
-        action="{{ tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-labelledby="renewal-title">
+        action="{{ tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-label="Renew subscription">
         @csrf
-        <div class="{{ $showCheckout ? 'checkout-details' : '' }}">
-            <div>
-                <h2 id="renewal-title">{{ $showCheckout ? 'Subscription checkout' : 'Request a renewal or plan change' }}</h2>
-                <p class="muted">The user count includes the workspace owner. Account packages have a fixed price.</p>
-            </div>
-            <div class="{{ $showCheckout ? 'checkout-seats' : '' }}">
-                <label for="seat-count">Total user seats</label>
-                <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
-            </div>
-            @if($showCheckout && config('helcim.auto_renewal'))
-                <div class="checkout-auto-renew">
-                    <label for="subscription-auto-renew">
-                        <input type="checkbox" id="subscription-auto-renew" aria-describedby="subscription-renewal-terms" @disabled($inSupportMode)>
-                        Automatically renew using this card
-                    </label>
-                    <p id="subscription-renewal-terms" class="muted">The same total is charged each term, starting when this paid term ends. You can turn this off from this page.</p>
-                </div>
-            @endif
-            @unless($showCheckout)
-                <p id="subscription-total" role="status"></p>
-            @endunless
-        </div>
         @if($showCheckout)
+            <input type="hidden" id="seat-count" name="seat_count" data-min-users="{{ max(1, $usage['users']) }}"
+                value="{{ $plans->firstWhere('id', $selectedPlan)?->max_users }}">
             <div class="checkout-total">
                 <div role="status" aria-atomic="true">
                     <span class="checkout-total-label">Total due today</span>
@@ -203,6 +173,12 @@
                 <p id="subscription-payment-status" class="checkout-status" role="status"></p>
             </div>
         @else
+            <div>
+                <h2 id="renewal-title">Request a renewal or plan change</h2>
+                <label for="seat-count">Total user seats</label>
+                <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
+                <p id="subscription-total" role="status"></p>
+            </div>
             <div class="renewal-message">
                 <label for="reason">Describe your request</label>
                 <textarea id="reason" name="reason" required maxlength="1000" placeholder="Renew my subscription, change plans, add users…">{{ old('reason') }}</textarea>
@@ -244,7 +220,7 @@
         const included = Number(plan?.dataset.included);
         seats.readOnly = !!included;
         if (included) seats.value = included;
-        const tooSmall = included && included < Number(seats.min);
+        const tooSmall = included && included < Number(seats.dataset.minUsers ?? seats.min);
         const submit = document.querySelector('#subscription-request button[type=submit]');
         if (submit && tooSmall && !submit.disabled) {
             submit.dataset.capacityBlocked = '1';
