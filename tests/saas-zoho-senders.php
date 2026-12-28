@@ -25,6 +25,10 @@ use Illuminate\Support\Facades\Http;
     Http::fake(function ($request) use (&$seq, &$sent) {
         $path = parse_url($request->url(), PHP_URL_PATH);
         if ($path === '/oauth/v2/token') {
+            if ($request['grant_type'] === 'authorization_code') {
+                check(strlen($request['code_verifier']) === 96 && $request['client_id'] === 'web', 'OAuth uses PKCE and separate server credentials');
+                return Http::response(['refresh_token'=>'token-'.$request['code']]);
+            }
             if ($request['refresh_token'] === 'revoked') {
                 return Http::response(['error'=>'invalid_grant'], 400);
             }
@@ -118,5 +122,47 @@ use Illuminate\Support\Facades\Http;
     } finally {
         $context->reset();
     }
-    $session->forget(['errors', 'client_tab', 'status']);
+    config(['zoho-sign.oauth_id'=>'web', 'zoho-sign.oauth_secret'=>'web-secret']);
+    app('router')->get('admin/document-sign', fn()=>null)->name('admin.document-sign.index');
+    app('router')->get('admin/document-sign/zoho/callback', fn()=>null)->name('admin.document-sign.zoho.callback');
+    app('router')->getRoutes()->refreshNameLookups();
+    $controller = new \App\Http\Controllers\Admin\ZohoSenderController();
+    $owner = new class {
+        public $id = 19;
+        public $email = 'other@example.test';
+        public function cans($permission) { return true; }
+    };
+    $request = Request::create('/admin/document-sign/zoho/connect', 'POST');
+    $request->setLaravelSession($session);
+    $request->setUserResolver(fn()=>$owner);
+    $context->activate($alpha);
+    try {
+        check(!$controller::canConnect($request, $alpha), 'Team members cannot change signing account');
+        $owner->email = $alpha->owner_email;
+        $before = $credits->summary($alpha->id);
+        $callback = function ($params) use ($request, $controller, $context, $service, $session) {
+            $session->forget('sender_error');
+            $controller->callback($request->duplicate($params), $context, $service);
+            return $session->get('sender_error');
+        };
+        foreach (['cancel','beta','alpha-connected'] as $code) {
+            $url = $controller->connect($request, $context, $service)->getTargetUrl();
+            parse_str(parse_url($url, PHP_URL_QUERY), $params);
+            check($params['access_type']==='offline' && isset($params['code_challenge']) && !isset($params['client_secret']), 'Consent URL requests offline access safely');
+            $state = $params['state'];
+            check($callback(['state'=>'wrong','code'=>$code]), 'Invalid OAuth state rejected');
+            if ($code === 'cancel') {
+                check($callback(['state'=>$state,'error'=>'access_denied']), 'Denied consent handled');
+                continue;
+            }
+            $error = $callback(compact('state','code'));
+            check($code === 'beta' ? str_contains($error, 'original') : !$error, 'Only original sender can reconnect');
+            check($callback(compact('state','code')), 'OAuth callback cannot be reused');
+        }
+        check(ZohoSignSender::forTenant($alpha->id)->credentials['refresh_token'] === 'token-alpha-connected', 'OAuth saves verified sender');
+        check($credits->summary($alpha->id) === $before, 'Connecting does not change Super Admin allowance or usage');
+    } finally {
+        $context->reset();
+    }
+    $session->forget(['errors', 'client_tab', 'status', 'sender_error', 'sender_connected']);
 })();

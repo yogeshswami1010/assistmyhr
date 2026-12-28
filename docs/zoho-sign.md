@@ -1,4 +1,19 @@
 # Zoho Sign for offer letters
+## Connect from the client dashboard
+
+Register one Server-based Application in https://api-console.zoho.com/ for the configured Zoho region.
+Register the exact HTTPS callback https://assistmyhr.com/admin/document-sign/zoho/callback
+(replace the origin for other deployments, omit workspace parameters). Set
+`ZOHO_SIGN_OAUTH_CLIENT_ID` and `ZOHO_SIGN_OAUTH_CLIENT_SECRET` on the server and refresh
+Laravel configuration. Keep the shared sender settings intact. Apply the existing workspace
+sender migration before enabling connections. Redact callback query strings from access logs.
+
+The workspace owner opens Document Sign, chooses Connect Zoho Sign and approves access
+as the intended sender. For central Zoho billing, invite that user to your Zoho Sign
+organization first. Connecting does not enroll a user or verify organization membership.
+Use the same Zoho region as the platform. Reconnect with the original identity to retain
+document access. Super Admin controls envelope allocations independently of Zoho billing.
+
 
 1. Create a Zoho OAuth client in the same data center as your Zoho Sign organization. Generate an offline refresh token with `ZohoSign.documents.CREATE,ZohoSign.documents.READ,ZohoSign.documents.UPDATE`. Set the client ID, secret, refresh token, and regional suffix (for example, `in` for `sign.zoho.in`) in the ATS server environment. [Zoho OAuth setup](https://www.zoho.com/sign/api/oauth.html) · [Zoho data centers](https://www.zoho.com/sign/api/api-endpoint.html)
 2. These are the default credentials for workspaces without an individual sender. Run `php artisan migrate --force`, then `php artisan saas:migrate --force` for SaaS deployments. Run `php artisan config:cache` after editing the server environment.

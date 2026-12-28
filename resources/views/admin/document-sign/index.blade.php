@@ -3,7 +3,30 @@
 @section('page-subtitle', 'Send PDFs to clients and applicants for signature through Zoho Sign.')
 
 @section('content')
-    @if(!empty($signingCompany))
+    @if(!empty($canConnectSender))
+        <div class="sign-overview mb-4">
+            <div class="sign-overview-header">
+                <div>
+                    <strong>{{ $senderEmail ? 'Connected to Zoho Sign' : 'Workspace signing account' }}</strong>
+                    @if($senderEmail)<p>{{ $senderEmail }}</p>@endif
+                    <p class="text-sm text-gray-600">Use your Zoho Sign account for new envelopes. Super Admin manages your envelope allowance.</p>
+                </div>
+                @if($senderConfigured)
+                    <form method="post" action="{{ tenant_route('admin.document-sign.zoho.connect') }}">
+                        @csrf
+                        <button class="sign-overview-action" type="submit">{{ $senderEmail ? 'Reconnect Zoho Sign' : 'Connect Zoho Sign' }}</button>
+                    </form>
+                @else
+                    <p>Ask Super Admin to enable Zoho Sign connections.</p>
+                @endif
+            </div>
+            @if(session('sender_error'))
+                <p role="alert" class="p-3 text-red-700">{{ session('sender_error') }}</p>
+            @elseif(session('sender_connected'))
+                <p role="status" class="p-3 text-green-800">Zoho Sign connected successfully.</p>
+            @endif
+        </div>
+    @elseif(!empty($signingCompany))
         <p class="mb-3 text-sm text-gray-600">Sending as <strong>{{ $signingCompany }}</strong> through Zoho Sign</p>
     @endif
     @if(!$zohoEnabled)

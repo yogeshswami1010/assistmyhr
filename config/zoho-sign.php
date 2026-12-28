@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'oauth_id' => env('ZOHO_SIGN_OAUTH_CLIENT_ID'),
+    'oauth_secret' => env('ZOHO_SIGN_OAUTH_CLIENT_SECRET'),
     'domain' => env('ZOHO_SIGN_DOMAIN', 'com'),
     'client_id' => env('ZOHO_SIGN_CLIENT_ID'),
     'client_secret' => env('ZOHO_SIGN_CLIENT_SECRET'),

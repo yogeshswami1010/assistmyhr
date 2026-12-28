@@ -326,6 +326,42 @@ class ZohoSign
 
     public function verifySender(array $credentials, string $expectedEmail): string
     {
+        return $this->senderProfile($credentials, $expectedEmail)['zoho_user_id'];
+    }
+
+    public function authorizationUrl(string $state, string $verifier): string
+    {
+        return 'https://accounts.'.$this->regionalHost().'/oauth/v2/auth?'.http_build_query([
+            'client_id' => config('zoho-sign.oauth_id'),
+            'redirect_uri' => route('admin.document-sign.zoho.callback'),
+            'scope' => 'AaaServer.profile.READ,ZohoSign.documents.CREATE,ZohoSign.documents.READ,ZohoSign.documents.UPDATE',
+            'response_type' => 'code', 'access_type' => 'offline', 'prompt' => 'consent',
+            'state' => $state, 'code_challenge_method' => 'S256',
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
+        ]);
+    }
+
+    public function authorizedSender(string $code, string $verifier): array
+    {
+        $credentials = [
+            'client_id' => config('zoho-sign.oauth_id'),
+            'client_secret' => config('zoho-sign.oauth_secret'),
+        ];
+        $response = Http::asForm()->withoutRedirecting()->connectTimeout(5)->timeout(15)
+            ->post('https://accounts.'.$this->regionalHost().'/oauth/v2/token', $credentials + [
+                'code' => $code, 'code_verifier' => $verifier, 'grant_type' => 'authorization_code',
+                'redirect_uri' => route('admin.document-sign.zoho.callback'),
+            ]);
+        $refresh = $response->json('refresh_token');
+        if (!$response->successful() || !is_string($refresh) || blank($refresh)) {
+            throw new ZohoSignException('Zoho did not grant offline access.');
+        }
+        $credentials['refresh_token'] = $refresh;
+        return $this->senderProfile($credentials) + ['credentials' => $credentials];
+    }
+
+    private function senderProfile(array $credentials, ?string $expectedEmail = null): array
+    {
         $host = $this->regionalHost();
         $token = $this->exchangeToken($host, $credentials);
         $http = Http::withHeaders(['Authorization' => 'Zoho-oauthtoken '.$token])
@@ -333,12 +369,13 @@ class ZohoSign
         $profile = $http->get("https://accounts.{$host}/oauth/user/info");
         $id = (string) $profile->json('ZUID');
         if (!$profile->successful() || !preg_match('/^[0-9]{1,64}$/D', $id)
-            || strcasecmp($expectedEmail, (string) $profile->json('Email')) !== 0) {
+            || !filter_var($profile->json('Email'), FILTER_VALIDATE_EMAIL)
+            || ($expectedEmail !== null && strcasecmp($expectedEmail, $profile->json('Email')) !== 0)) {
             throw new ZohoSignException('Check the sender email and AaaServer.profile.READ permission.');
         }
 
         $this->json($http->get("https://sign.{$host}/api/v1/requests", ['limit' => 1]), 'verify document access');
-        return $id;
+        return ['zoho_user_id' => $id, 'email' => strtolower($profile->json('Email'))];
     }
 
     private function client(?ZohoSignSender $sender): PendingRequest

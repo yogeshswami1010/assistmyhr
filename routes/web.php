@@ -410,6 +410,8 @@ Route::middleware('auth')->group(function () {
             Route::get('job-onboard/send-offer/{id?}',  [AdminJobOnboardController::class, 'sendOffer'])->name('job-onboard.send-offer');
             Route::get('job-onboard/update-status/{id?}',[AdminJobOnboardController::class, 'updateStatus'])->name('job-onboard.update-status');
             Route::prefix('document-sign')->name('document-sign.')->middleware(RequireTenantFeature::class.':document_sign')->controller(\App\Http\Controllers\Admin\AdminOfferZohoSignController::class)->group(function () {
+                Route::post('zoho/connect', [\App\Http\Controllers\Admin\ZohoSenderController::class, 'connect'])->middleware('throttle:6,1')->name('zoho.connect');
+                Route::get('zoho/callback', [\App\Http\Controllers\Admin\ZohoSenderController::class, 'callback'])->middleware('throttle:10,1')->name('zoho.callback');
                 Route::get('/', 'index')->name('index');
                 Route::post('clients', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'storeClient'])->name('clients.store');
                 Route::get('prepare', [\App\Http\Controllers\Admin\AdminCandidateSigningController::class, 'show'])->name('prepare');
