@@ -1,4 +1,6 @@
-@php($userPermissions = $userPermissions ?? [])
+@php
+    $userPermissions = $userPermissions ?? [];
+@endphp
 <aside id="ra-sidebar" class="ra-sidebar" aria-label="@lang('app.adminPanel')">
     <a href="{{ route('admin.dashboard') }}" class="ra-logo-wrap">
         @if(!empty($global->logo_url))

@@ -348,6 +348,26 @@ $previousBilling = config('helcim');
 config(['helcim.api_token'=>'test', 'helcim.auto_renewal'=>true]);
 $denied = $middleware->handle(middlewareRequest('/account/subscription?workspace=alpha', $session), fn () => response('Forbidden', 403));
 check($denied->getStatusCode() === 403, 'Dashboard recovery preserves access denials');
+// Render the full sidebar: a malformed Blade directive can produce valid PHP
+// while leaving the unread count uninitialized at runtime.
+$originalRoutes = $app['router']->getRoutes();
+$sidebarRoutes = clone $originalRoutes;
+$app['router']->setRoutes($sidebarRoutes);
+try {
+    $source = file_get_contents($root.'/resources/views/sections/left-sidebar.blade.php');
+    preg_match_all("/route\\('([^']+)'/", $source, $matches);
+    foreach (array_unique($matches[1]) as $name) {
+        if (!$sidebarRoutes->getByName($name)) {
+            $app['router']->get('/test-sidebar/'.$name, fn () => null)->name($name);
+        }
+    }
+    $sidebarRoutes->refreshNameLookups();
+    $sidebar = view('sections.left-sidebar', ['user'=>Auth::guard('web')->user()])->render();
+    check(str_contains($sidebar, 'id="ra-sidebar"') && str_contains($sidebar, 'id="internal-messages-sidebar-count"')
+        && !str_contains($sidebar, '@php') && !str_contains($sidebar, '@if('), 'Dashboard sidebar renders without raw Blade or missing unread count');
+} finally {
+    $app['router']->setRoutes($originalRoutes);
+}
 foreach (['admin/dashboard/index','layouts/app','sections/left-sidebar','sections/todo_items_list_dashboard'] as $template) {
     $compiled = $app['blade.compiler']->compileString(file_get_contents($root.'/resources/views/'.$template.'.blade.php'));
     token_get_all($compiled, TOKEN_PARSE);
