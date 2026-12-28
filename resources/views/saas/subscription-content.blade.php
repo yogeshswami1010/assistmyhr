@@ -62,8 +62,7 @@
     $canRequest = $canManageBilling && $plans->isNotEmpty();
     $inSupportMode = session()->has('support_access');
     $showCheckout = $canRequest && $subscription && $tenant->status === 'active' && config('helcim.api_token');
-    $preferred = old('plan_id', request()->integer('plan_id'));
-    $selectedPlan = $plans->firstWhere('id', $preferred)?->id ?? $plans->firstWhere('id', $plan?->id)?->id ?? $plans->first()?->id;
+    $selectedPlan = old('plan_id', $plans->firstWhere('id', $plan?->id)?->id ?? $plans->first()?->id);
 @endphp
 
 <header class="subscription-header">
@@ -156,7 +155,7 @@
 
 @if($canRequest)
     <form id="subscription-request" class="subscription-card {{ $showCheckout ? 'subscription-checkout' : 'subscription-renewal' }}" method="post"
-        action="{{ $showCheckout && $inSupportMode ? route('superadmin.exit-client') : tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-label="Renew subscription">
+        action="{{ tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-label="Renew subscription">
         @csrf
         @if($showCheckout)
             <input type="hidden" id="seat-count" name="seat_count" data-min-users="{{ max(1, $usage['users']) }}"
@@ -167,17 +166,11 @@
                     <strong id="subscription-total" class="checkout-total-amount"></strong>
                     <p id="subscription-breakdown" class="checkout-breakdown"></p>
                 </div>
-                @if($inSupportMode)
-                    <input type="hidden" name="checkout_login" value="1">
-                    <button class="button" type="submit">Sign in to buy</button>
-                    <p class="checkout-provider">This signs you out of Super Admin. Sign in as the workspace billing administrator to continue with this plan.</p>
-                @else
-                    <button class="button" type="submit" id="subscription-pay" data-confirm="{{ tenant_route('saas.billing.confirm') }}">
-                        {{ $subscription->status === 'trialing' ? 'Buy plan' : 'Pay by card' }}
-                    </button>
-                    <p class="checkout-provider">Secure checkout powered by Helcim</p>
-                    <p id="subscription-payment-status" class="checkout-status" role="status"></p>
-                @endif
+                <button class="button" type="submit" id="subscription-pay" data-confirm="{{ tenant_route('saas.billing.confirm') }}" @disabled($inSupportMode)>
+                    {{ $subscription->status === 'trialing' ? 'Buy plan' : 'Pay by card' }}
+                </button>
+                <p class="checkout-provider">{{ $inSupportMode ? 'The client can pay from their own account.' : 'Secure checkout powered by Helcim' }}</p>
+                <p id="subscription-payment-status" class="checkout-status" role="status"></p>
             </div>
         @else
             <div>
