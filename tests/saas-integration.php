@@ -342,8 +342,17 @@ $clientPlan = $renewalView->getData()['subscription'];
 $originalStatus = $clientPlan->status;
 $clientPlan->status = 'expired';
 $renewalHtml = view('saas.subscription-content', $renewalView->getData())->render();
+$session->put('saas_tenant_id', $alpha->id);
 $previousBilling = config('helcim');
 config(['helcim.api_token'=>'test', 'helcim.auto_renewal'=>true]);
+$denied = $middleware->handle(middlewareRequest('/account/subscription?workspace=alpha', $session), fn () => response('Forbidden', 403));
+check($denied->getStatusCode() === 403, 'Dashboard recovery preserves access denials');
+$recovered = $middleware->handle(middlewareRequest('/account/subscription?workspace=alpha', $session), fn () => response('Dashboard failure', 500));
+check($recovered->isOk() && str_contains($recovered->getContent(), 'id="subscription-request"')
+    && str_contains($recovered->getContent(), 'id="subscription-pay"')
+    && str_contains($recovered->headers->get('Cache-Control'), 'no-store'), 'Subscription remains available during dashboard failure');
+$context->activate($alpha);
+Auth::guard('web')->login(App\User::find(1));
 $checkoutHtml = view('saas.subscription-content', $renewalView->getData())->render();
 config(['helcim'=>$previousBilling]);
 check(!str_contains($checkoutHtml, 'Subscription checkout') && !str_contains($checkoutHtml, 'Total user seats')

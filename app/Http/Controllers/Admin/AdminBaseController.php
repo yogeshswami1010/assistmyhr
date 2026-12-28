@@ -111,7 +111,7 @@ class AdminBaseController extends Controller
             // Eager-load only the `permissions` relation to avoid calling a non-existent nested `permission` relation.
             $this->getPermissions = User::with('roles.permissions')->find($this->user->id);
             $userPermissions = array();
-            foreach ($this->getPermissions->roles[0]->permissions as $key => $value) {
+            foreach ($this->getPermissions?->roles?->first()?->permissions ?? [] as $key => $value) {
                 // Depending on how `Role::permissions()` is defined, `$value` can be either:
                 // 1) a pivot-like object that has `permission` relation, or
                 // 2) a `Permission` model directly (has `name`).

@@ -1,3 +1,4 @@
+@php($userPermissions = $userPermissions ?? [])
 <aside id="ra-sidebar" class="ra-sidebar" aria-label="@lang('app.adminPanel')">
     <a href="{{ route('admin.dashboard') }}" class="ra-logo-wrap">
         @if(!empty($global->logo_url))
@@ -165,7 +166,7 @@
                 class="ra-nav-sub"
                 style="display: {{ \Request()->is('admin/settings/*') || \Request()->is('admin/profile') || request()->is('account/subscription*') ? 'block' : 'none' }};">
                 <li>
-                    <a href="@if(!$user->is_superadmin){{ route('admin.profile.index') }}@else{{ route('superadmin.profile.index') }}@endif"
+                    <a href="{{ $user->is_superadmin && auth('platform')->check() && Route::has('superadmin.profile') ? route('superadmin.profile') : route('admin.profile.index') }}"
                        class="ra-nav-sublink {{ request()->is('admin/profile*') ? 'on' : '' }}">
                         <span class="ra-sublink-dot" aria-hidden="true"></span>
                         <span>@lang('menu.myProfile')</span>

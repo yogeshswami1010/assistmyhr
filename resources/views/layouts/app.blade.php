@@ -216,7 +216,7 @@
                         <svg class="w-3 h-3 text-[#9CA3AF] shrink-0 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     </button>
                     <div x-show="openUser" @click.away="openUser = false" x-transition class="absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-lg border border-[#E8E6E1] py-1 z-50" style="display: none;">
-                        <a href="@if(!$user->is_superadmin){{ route('admin.profile.index') }}@else{{ route('superadmin.profile.index') }}@endif" class="block px-4 py-2.5 text-[12.5px] font-medium text-[#3D4A5C] hover:bg-[#EEF0F5]">@lang('menu.myProfile')</a>
+                        <a href="{{ $user->is_superadmin && auth('platform')->check() && Route::has('superadmin.profile') ? route('superadmin.profile') : route('admin.profile.index') }}" class="block px-4 py-2.5 text-[12.5px] font-medium text-[#3D4A5C] hover:bg-[#EEF0F5]">@lang('menu.myProfile')</a>
                         <a href="{{ route('logout') }}" class="block px-4 py-2.5 text-[12.5px] font-medium text-[#3D4A5C] hover:bg-[#EEF0F5]" onclick="event.preventDefault(); document.getElementById('logout-form').submit();">@lang('app.logout')</a>
                         <form id="logout-form" action="{{ route('logout') }}" method="POST" class="hidden">
                             {{ csrf_field() }}

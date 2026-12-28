@@ -16,10 +16,10 @@ class QuotaService
         if ($table === 'users') { $limit = $tenant->subscription?->userLimit(); }
         $query = DB::table($table);
         if ($table === 'jobs' && $tenant->subscription?->plan?->package()) {
-            if ($jobStatus !== null && $jobStatus !== 'open') {
+            if ($jobStatus !== null && !in_array($jobStatus, ['open', 'active'], true)) {
                 return;
             }
-            $query->where('status', 'open')->whereNull('deleted_at');
+            $this->onlyActiveJobs($query);
         }
         if ($limit !== null && $query->count() >= $limit) {
             if ($table === 'users') {
@@ -31,10 +31,23 @@ class QuotaService
         }
     }
 
+    private function onlyActiveJobs($query): void
+    {
+        $schema = DB::connection()->getSchemaBuilder();
+        if ($schema->hasColumn('jobs', 'status')) {
+            $query->whereIn('status', ['open', 'active']);
+        }
+        if ($schema->hasColumn('jobs', 'deleted_at')) {
+            $query->whereNull('deleted_at');
+        }
+    }
+
     public function usage(): array
     {
         return [
-            'users' => DB::table('users')->count(), 'jobs' => DB::table('jobs')->when(app(TenantContext::class)->current()?->subscription?->plan?->package(), fn ($q) => $q->where('status', 'open')->whereNull('deleted_at'))->count(),
+            'users' => DB::table('users')->count(),
+            'jobs' => DB::table('jobs')->when(app(TenantContext::class)->current()?->subscription?->plan?->package(),
+                fn ($query) => $this->onlyActiveJobs($query))->count(),
             'candidates' => DB::table('job_applications')->count(), 'storage_bytes' => $this->storageBytes(),
         ];
     }

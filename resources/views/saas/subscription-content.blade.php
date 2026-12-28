@@ -128,6 +128,7 @@
     </section>
 
     <div class="subscription-stack">
+        @if(isset($usage['jobs'], $usage['candidates'], $usage['storage_bytes']))
         <section class="subscription-card" aria-labelledby="usage-title">
             <h2 id="usage-title">Workspace usage</h2>
             <p class="muted">Your current usage against this plan's limits.</p>
@@ -142,6 +143,7 @@
                 @endforeach
             </div>
         </section>
+        @endif
         <section class="subscription-card" aria-labelledby="subscription-features">
             <h2 id="subscription-features">Workspace features</h2>
             <ul class="subscription-features">
