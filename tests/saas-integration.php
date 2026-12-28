@@ -319,6 +319,16 @@ $supportResponse = $middleware->handle($supportAjax, $blocked);
 check($supportResponse->getStatusCode() === 403 && $supportResponse->getData(true)['code'] === 'plan_expired',
     'Expired support sessions cannot open profiles behind the lock screen');
 $supportPlan->update(['expires_at' => $supportPlanExpiry]);
+$handoffRate = Plan::create(['name'=>'Staffing Agencies Professional - Annual','slug'=>'account-staffing-agencies-professional-annual','max_users'=>5,'price'=>3900,'currency'=>'CAD']);
+$handoff = middlewareRequest('/superadmin/exit-client',$session);
+$handoff->merge(['checkout_login'=>1,'plan_id'=>$handoffRate->id]);
+$loginResponse = $platform->exitClient($handoff);
+check($loginResponse->isRedirect(route('login',['workspace'=>$alpha->slug])) && !Auth::guard('platform')->check()
+    && !Auth::guard('web')->check() && !$session->has('support_access')
+    && $session->get('url.intended') === route('saas.subscription',['workspace'=>$alpha->slug,'plan_id'=>$handoffRate->id]),
+    'Checkout handoff ends support and preserves workspace and annual plan for client login');
+Auth::guard('platform')->login($admin);
+$platform->loginAsClient($supportRequest,$alpha->fresh());
 $platform->exitClient($supportRequest);
 check(!$session->has('support_access')&&!$session->has(Auth::guard('web')->getName()),'Exiting clears client authentication');
 check(Auth::guard('platform')->check(),'Exit preserves super admin authentication');
@@ -345,6 +355,11 @@ $renewalHtml = view('saas.subscription-content', $renewalView->getData())->rende
 $previousBilling = config('helcim');
 config(['helcim.api_token'=>'test', 'helcim.auto_renewal'=>true]);
 $checkoutHtml = view('saas.subscription-content', $renewalView->getData())->render();
+$session->put('support_access', ['admin_id'=>$admin->id, 'tenant_id'=>$alpha->id, 'expires_at'=>now()->addHour()->timestamp]);
+$supportHtml = view('saas.subscription-content', $renewalView->getData())->render();
+check(str_contains($supportHtml,'Sign in to buy') && str_contains($supportHtml,route('superadmin.exit-client'))
+    && !str_contains($supportHtml,'id="subscription-pay"'), 'Support checkout offers a sign-in action without card access');
+$session->forget('support_access');
 config(['helcim'=>$previousBilling]);
 check(!str_contains($checkoutHtml, 'Subscription checkout') && !str_contains($checkoutHtml, 'Total user seats')
     && !str_contains($checkoutHtml, 'Automatically renew using this card')

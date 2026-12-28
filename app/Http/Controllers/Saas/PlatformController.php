@@ -241,11 +241,26 @@ class PlatformController extends Controller
     public function exitClient(Request $request)
     {
         $access = $request->session()->get('support_access');
+        if ($request->boolean('checkout_login')) {
+            abort_unless($access && (int) $access['admin_id'] === (int) Auth::guard('platform')->id()
+                && (int) $access['expires_at'] > now()->timestamp, 403);
+            $tenant = Tenant::findOrFail($access['tenant_id']);
+            $plan = Plan::clientOffers()->findOrFail($request->validate(['plan_id' => 'required|integer'])['plan_id']);
+        }
         if ($access && (int) $access['admin_id'] === (int) Auth::guard('platform')->id()) {
             AuditLog::create(['tenant_id' => $access['tenant_id'], 'admin_id' => $access['admin_id'],
                 'action' => 'support.access_ended', 'reason' => 'Super administrator exited the client account.']);
         }
         $request->session()->forget([Auth::guard('web')->getName(), 'support_access', 'saas_tenant_id', 'user', 'storage_setting', 'password_hash_web', 'url.intended', 'auth.password_confirmed_at']);
+        if (isset($plan)) {
+            $this->logout($request);
+            Auth::forgetGuards();
+            $request->session()->put([
+                'saas_tenant_id' => $tenant->id,
+                'url.intended' => route('saas.subscription', ['workspace' => $tenant->slug, 'plan_id' => $plan->id]),
+            ]);
+            return redirect()->route('login', ['workspace' => $tenant->slug]);
+        }
         Auth::forgetGuards();
         $request->session()->regenerate();
         return redirect()->route('superadmin.dashboard');
