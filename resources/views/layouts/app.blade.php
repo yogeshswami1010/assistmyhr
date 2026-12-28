@@ -181,7 +181,7 @@
                     <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg z-50 border border-[#E8E6E1]" style="display: none;">
                         <div class="max-h-96 overflow-y-auto">
                             @foreach ($user->unreadNotifications as $notification)
-                                @include('notifications.'.snake_case(class_basename($notification->type)))
+                                @includeIf('notifications.'.snake_case(class_basename($notification->type)))
                             @endforeach
                         </div>
                         <div class="border-t border-[#F0EEE9]">

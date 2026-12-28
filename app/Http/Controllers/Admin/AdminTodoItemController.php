@@ -17,6 +17,10 @@ class AdminTodoItemController extends AdminBaseController
     public function __construct()
     {
         parent::__construct();
+        $this->middleware(function ($request, $next) {
+            $this->todoItems = TodoItem::visibleTo($this->user->id)->orderBy('status')->orderBy('position')->get();
+            return $next($request);
+        });
         $this->pageIcon = 'icon-speedometer';
         $this->pageTitle = __('menu.todoList');
     }

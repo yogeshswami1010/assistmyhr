@@ -8,8 +8,8 @@ use App\Job;
 use App\JobApplication;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Company;
-use App\SmsSetting;
 use App\User;
 
 class AdminDashboardController extends AdminBaseController
@@ -32,20 +32,16 @@ class AdminDashboardController extends AdminBaseController
         $this->replayTour = $tenant && request()->boolean('tour');
         $this->showWelcome = $tenant && $tenant->slug !== 'main'
             && !\App\Saas\PlatformSetting::valueFor('welcome.'.$tenant->id.'.'.$this->user->id);
-        $this->smsSettings = SmsSetting::first();
-        $this->teamMembers = User::with('role.role')->orderBy('name')->get();
-        $this->onlineTeamMemberIds = User::query()
-            ->where('last_seen_at', '>=', now()->subSeconds(75))
-            ->pluck('id')
-            ->push((int) $this->user->id)
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-        $this->totalOpenings = Job::open()->count();
+        $online = Schema::hasColumn('users', 'last_seen_at')
+            ? User::where('last_seen_at', '>=', now()->subSeconds(75))->pluck('id')
+            : collect();
+        $this->onlineTeamMemberIds = $online->push((int) $this->user->id)->unique()->values();
+        $applicationColumns = Schema::getColumnListing('job_applications');
+        $hasTrash = in_array('moved_to_trash_at', $applicationColumns, true);
         
         $this->totalCompanies = Company::count();
         $this->totalApplications = JobApplication::withTrashed()
-            ->whereNull('moved_to_trash_at')
+            ->when($hasTrash, fn ($query) => $query->whereNull('moved_to_trash_at'))
             ->count();
         $this->totalHired = JobApplication::join('application_status', 'application_status.id', '=', 'job_applications.status_id')
             ->where('application_status.status', 'hired')
@@ -56,7 +52,8 @@ class AdminDashboardController extends AdminBaseController
             $this->newApplications = JobApplication::join('application_status', 'application_status.id', '=', 'job_applications.status_id')
             ->where('application_status.status', 'applied')
             ->count();
-        $this->candidateMarketing = JobApplication::where('is_marketing', 1)->count();
+        $this->candidateMarketing = in_array('is_marketing', $applicationColumns, true)
+            ? JobApplication::where('is_marketing', 1)->count() : null;
 
         $currentDate = Carbon::now()->format('Y-m-d');
 
@@ -68,7 +65,7 @@ class AdminDashboardController extends AdminBaseController
 
         // Recent Applications (same exclusion rule as your Candidate Database count)
         $this->recentApplications = JobApplication::with(['job', 'status'])
-            ->whereNull('moved_to_trash_at')
+            ->when($hasTrash, fn ($query) => $query->whereNull('moved_to_trash_at'))
             ->latest()
             ->take(5)
             ->get();
@@ -86,6 +83,7 @@ class AdminDashboardController extends AdminBaseController
                 + (int) ($jobStatusCounts['inactive'] ?? 0) + (int) ($jobStatusCounts['expired'] ?? 0),
             'on_hold' => (int) ($jobStatusCounts[Job::STATUS_ON_HOLD] ?? 0),
         ];
+        $this->totalOpenings = $jobsByStatus['open'];
         $this->jobsOverview = $jobsByStatus + [
             'total' => $totalJobs,
             'other' => $totalJobs - array_sum($jobsByStatus),
@@ -112,13 +110,13 @@ class AdminDashboardController extends AdminBaseController
         $progress = [];
         $progress['progress_completed'] = false;
 
-        $smtpSetting = EmailSetting::first();
+        $smtpSetting = config('saas.enabled') ? null : EmailSetting::first();
         if ($this->global->company_email != 'company@example.com') {
             $completedItem++;
             $progress['company_setting_completed'] = true;
         }
 
-        if (!config('saas.enabled') && ($smtpSetting->verified !== 0 || $smtpSetting->mail_driver == 'mail')) {
+        if ($smtpSetting && ($smtpSetting->verified !== 0 || $smtpSetting->mail_driver == 'mail')) {
             $progress['smtp_setting_completed'] = true;
 
             $completedItem++;

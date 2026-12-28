@@ -52,7 +52,7 @@
 @if(session('status'))<div role="status" class="mb-4 rounded-xl p-4" style="background:#eff6ff;color:#1e40af">{{ session('status') }}</div>@endif
 @if($errors->has('delivery'))<div role="alert" class="mb-4 rounded-xl p-4" style="background:#fff1f2;color:#be123c">{{ $errors->first('delivery') }}</div>@endif
 @if(($showWelcome ?? false) || ($replayTour ?? false)) @include('admin.dashboard.welcome') @endif
-    @if (!$user->mobile_verified && $smsSettings->nexmo_status == 'active')
+    @if (!$user->mobile_verified && $smsSettings?->nexmo_status == 'active')
         <div id="verify-mobile-info" class="rd-a rd-a1 mb-4">
             <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4" role="alert">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -181,7 +181,11 @@
                             </div>
                             <span class="rd-stag bg-blue-50 text-blue-600">@lang('modules.dashboard.tagPipeline')</span>
                         </div>
-                        <div class="rd-snum rd-cnt" data-v="{{ (int) $candidateMarketing }}">0</div>
+                        @if($candidateMarketing === null)
+                            <div class="rd-snum">Unavailable</div>
+                        @else
+                            <div class="rd-snum rd-cnt" data-v="{{ (int) $candidateMarketing }}">0</div>
+                        @endif
                         <div class="rd-slbl">Candidate Marketing</div>
                 @if($user->cans('view_job_applications'))
                     </a>
@@ -239,20 +243,20 @@
                                 </tr>
                             </thead>
                             <tbody>
-                            @forelse(($recentApplications ?? collect()) as $app)
+                            @forelse(($recentApplications ?? collect()) as $recentApplicant)
                                 <tr class="border-b border-[#F8F9FB]">
                                     <td class="px-4 py-2.5">
                                         <span class="inline-flex items-center gap-2">
                                             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#EFF6FF] text-[10px] font-bold text-[#2563EB]">
-                                                {{ strtoupper(collect(explode(' ', $app->full_name))->map(fn($w) => $w[0] ?? '')->take(2)->implode('')) }}
+                                                {{ strtoupper(collect(explode(' ', (string) $recentApplicant->full_name))->map(fn($w) => $w[0] ?? '')->take(2)->implode('')) }}
                                             </span>
-                                            <span class="font-semibold text-[#1A1E2E]">{{ $app->full_name }}</span>
+                                            <span class="font-semibold text-[#1A1E2E]">{{ $recentApplicant->full_name }}</span>
                                         </span>
                                     </td>
-                                    <td class="px-4 py-2.5 text-[#3D4A5C]">{{ $app->job->title ?? '-' }}</td>
-                                    <td class="px-4 py-2.5 text-[#3D4A5C]">{{ $app->created_at->format('M j, Y') }}</td>
+                                    <td class="px-4 py-2.5 text-[#3D4A5C]">{{ $recentApplicant->job->title ?? '-' }}</td>
+                                    <td class="px-4 py-2.5 text-[#3D4A5C]">{{ $recentApplicant->created_at?->format('M j, Y') ?? '-' }}</td>
                                     <td class="px-4 py-2.5">
-                                        <span class="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[10.5px] font-semibold text-[#2563EB]">{{ ucfirst($app->status->status ?? 'New') }}</span>
+                                        <span class="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[10.5px] font-semibold text-[#2563EB]">{{ ucfirst($recentApplicant->status->status ?? 'New') }}</span>
                                     </td>
                                 </tr>
                             @empty
@@ -570,7 +574,7 @@
         }
 
         @if ($user->roles->count() > 0)
-            $('#todo-items-list').html(`{!! $todoItemsView !!}`);
+            $('#todo-items-list').html(@json($todoItemsView));
             initSortable();
         @endif
 

@@ -17,7 +17,7 @@
                         <input data-id="{{ $todo->id }}" type="checkbox" name="status" id="status-{{ $todo->id }}" class="mt-0.5 rounded border-[#D1D9E8] text-[var(--ra-accent,#2563eb)] focus:ring-[var(--ra-accent,#2563eb)]">
                         <div class="flex-1 min-w-0">
                             <label for="status-{{ $todo->id }}" class="text-[12.5px] font-medium text-[#3D4A5C] cursor-pointer block">{{ $todo->title }}</label>
-                            <p class="text-[11px] text-[#8892A0] mt-0.5">{{ $todo->created_at->format('Y-m-d') }}</p>
+                            <p class="text-[11px] text-[#8892A0] mt-0.5">{{ $todo->created_at?->format('Y-m-d') ?? '' }}</p>
                         </div>
                         <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button type="button" onclick="showUpdateTodoForm('{{ $todo->id }}')" class="p-1.5 rounded-lg text-[#2563EB] hover:bg-[#EFF6FF]" aria-label="@lang('app.edit')"><i class="fa fa-pencil text-xs"></i></button>
@@ -40,7 +40,7 @@
                         <input data-id="{{ $todo->id }}" checked type="checkbox" name="status" id="status-c-{{ $todo->id }}" class="mt-0.5 rounded border-[#D1D9E8] text-[var(--ra-accent,#2563eb)] focus:ring-[var(--ra-accent,#2563eb)]">
                         <div class="flex-1 min-w-0">
                             <label for="status-c-{{ $todo->id }}" class="text-[12.5px] text-[#B0B8C4] line-through cursor-pointer block">{{ $todo->title }}</label>
-                            <p class="text-[11px] text-[#8892A0] mt-0.5">{{ $todo->created_at->format('Y-m-d') }}</p>
+                            <p class="text-[11px] text-[#8892A0] mt-0.5">{{ $todo->created_at?->format('Y-m-d') ?? '' }}</p>
                         </div>
                         <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button type="button" onclick="showUpdateTodoForm('{{ $todo->id }}')" class="p-1.5 rounded-lg text-[#2563EB] hover:bg-[#EFF6FF]" aria-label="@lang('app.edit')"><i class="fa fa-pencil text-xs"></i></button>

@@ -240,7 +240,8 @@ check($response->getStatusCode()===410,'Expired public jobs blocked');
 $blocked=fn()=>throw new RuntimeException('Expired workspace request reached an ATS controller');
 foreach (['/admin/dashboard', '/admin/job-applications/1', '/admin/jobs'] as $page) {
     $response=$middleware->handle(middlewareRequest($page.'?workspace=beta',$session),$blocked);
-    check($response->isRedirect() && parse_url($response->headers->get('Location'), PHP_URL_PATH) === '/account/subscription','Expired workspace pages redirect to renewal');
+    check($response->isRedirect(route('saas.subscription', ['workspace'=>'beta'])) && !$context->current(),
+        'Expired workspace pages preserve the selected workspace on redirect');
 }
 $ajax=middlewareRequest('/admin/job-applications/1?workspace=beta',$session);
 $ajax->headers->set('Accept','application/json');
@@ -347,6 +348,40 @@ $previousBilling = config('helcim');
 config(['helcim.api_token'=>'test', 'helcim.auto_renewal'=>true]);
 $denied = $middleware->handle(middlewareRequest('/account/subscription?workspace=alpha', $session), fn () => response('Forbidden', 403));
 check($denied->getStatusCode() === 403, 'Dashboard recovery preserves access denials');
+foreach (['admin/dashboard/index','layouts/app','sections/left-sidebar','sections/todo_items_list_dashboard'] as $template) {
+    $compiled = $app['blade.compiler']->compileString(file_get_contents($root.'/resources/views/'.$template.'.blade.php'));
+    token_get_all($compiled, TOKEN_PARSE);
+}
+$ownerSubscription = $alpha->fresh()->subscription;
+$originalExpiry = $ownerSubscription->expires_at;
+$ownerSubscription->update(['expires_at'=>now()->subMinute()]);
+$expiredDashboard = $middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha',$session), $blocked);
+check($expiredDashboard->isRedirect(route('saas.subscription',['workspace'=>'alpha'])), 'Verified owner is routed to their expired workspace billing page');
+$billingPage = $middleware->handle(middlewareRequest(parse_url($expiredDashboard->getTargetUrl(), PHP_URL_PATH).'?'.parse_url($expiredDashboard->getTargetUrl(), PHP_URL_QUERY),$session), function () use ($account) {
+    return response(view('saas.subscription-content', $account->subscription()->getData())->render());
+});
+check($billingPage->isOk() && str_contains($billingPage->getContent(), 'Your plan has expired.'), 'Verified owner can open renewal after redirect');
+$ownerSubscription->update(['expires_at'=>$originalExpiry]);
+$activeDashboard = $middleware->handle(middlewareRequest('/admin/dashboard?workspace=alpha',$session), function () {
+    // An older tenant without optional tracking, marketing, trash or task columns.
+    $schema = DB::connection()->getSchemaBuilder();
+    $schema->table('jobs', fn (Blueprint $t) => $t->string('status')->default('open'));
+    $schema->table('job_applications', fn (Blueprint $t) => $t->integer('status_id')->nullable());
+    $schema->create('application_status', function (Blueprint $t) { $t->increments('id'); $t->string('status'); });
+    $schema->create('interview_schedules', function (Blueprint $t) { $t->increments('id'); $t->dateTime('schedule_date'); });
+    $dashboard = new class extends App\Http\Controllers\Admin\AdminDashboardController {
+        public function __construct()
+        {
+            $this->user = Auth::guard('web')->user();
+            $this->global = DB::table('company_settings')->first();
+        }
+    };
+    $view = $dashboard->index();
+    check($view->name() === 'admin.dashboard.index' && $view->getData()['onlineTeamMemberIds']->contains(1)
+        && $view->getData()['todoItemsView'] === '', 'Dashboard loads in an older workspace after subscription validation');
+    return response('Active dashboard');
+});
+check($activeDashboard->getContent() === 'Active dashboard', 'Active owner can open the dashboard after renewal');
 $recovered = $middleware->handle(middlewareRequest('/account/subscription?workspace=alpha', $session), fn () => response('Dashboard failure', 500));
 check($recovered->isOk() && str_contains($recovered->getContent(), 'id="subscription-request"')
     && str_contains($recovered->getContent(), 'id="subscription-pay"')

@@ -108,18 +108,11 @@ class InitializeSaasTenant
                 if ($request->is('admin', 'admin/*') || $tenant->status === 'suspended') {
                     if ($request->is('admin', 'admin/*') && $request->isMethod('GET')
                         && !$request->expectsJson() && !$request->ajax() && $planExpired) {
-                        $context->activate($tenant);
-                        try {
-                            $user = Auth::guard('web')->user();
-                            if ($user && ($supportAccess || $user->hasVerifiedEmail())) {
-                                return $this->privateResponse(redirect(tenant_route('saas.subscription')));
-                            }
-                            if ($user) {
-                                return $this->privateResponse(redirect(tenant_route('verification.notice')));
-                            }
-                        } finally {
-                            $context->reset();
-                        }
+                        // Billing authenticates the user and verifies their email after tenant activation.
+                        // Do not initialize the workspace or load the user twice for an expired plan.
+                        return $this->privateResponse(redirect()->route('saas.subscription', [
+                            'workspace' => $tenant->slug,
+                        ]));
                     }
                     $response = ($request->expectsJson() || $request->ajax())
                         ? response()->json([

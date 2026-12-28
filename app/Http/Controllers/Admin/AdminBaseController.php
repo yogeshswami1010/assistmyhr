@@ -101,7 +101,6 @@ class AdminBaseController extends Controller
             // Ensure `$user` is available in blade views that expect it.
             // Other properties are added through __set, but `$user` is a real property.
             $this->data['user'] = $this->user;
-            $this->todoItems = \App\TodoItem::visibleTo($this->user->id)->groupBy('status', 'position')->get();
             $this->linkedinGlobal = LinkedInSetting::first();
             $this->stickyNotes = StickyNote::where('user_id', $this->user->id)
                 ->orderBy('updated_at', 'desc')
@@ -150,8 +149,17 @@ class AdminBaseController extends Controller
 
     public function generateTodoView()
     {
-        $pendingTodos = \App\TodoItem::visibleTo($this->user->id)->status('pending')->orderBy('position', 'DESC')->limit(5)->get();
-        $completedTodos = \App\TodoItem::visibleTo($this->user->id)->status('completed')->orderBy('position', 'DESC')->limit(5)->get();
+        if (!DB::getSchemaBuilder()->hasTable('todo_items')) {
+            return '';
+        }
+        $todos = \App\TodoItem::query()->where(function ($query) {
+            $query->where('user_id', $this->user->id);
+            if (DB::getSchemaBuilder()->hasColumn('todo_items', 'assigned_to')) {
+                $query->orWhere('assigned_to', $this->user->id);
+            }
+        })->orderBy('position')->limit(5);
+        $pendingTodos = (clone $todos)->status('pending')->get();
+        $completedTodos = (clone $todos)->status('completed')->get();
 
         $view = view('sections.todo_items_list_dashboard', compact('pendingTodos', 'completedTodos'))->render();
 
