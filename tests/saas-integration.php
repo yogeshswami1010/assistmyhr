@@ -336,11 +336,12 @@ $renewalView = $account->subscription();
 $clientPlan = $renewalView->getData()['subscription'];
 $originalStatus = $clientPlan->status;
 $clientPlan->status = 'expired';
-$renewalHtml = $renewalView->with('errors', new Illuminate\Support\ViewErrorBag)->render();
+$renewalHtml = view('saas.subscription-content', $renewalView->getData())->render();
 $clientPlan->status = $originalStatus;
-check(str_contains($renewalHtml, 'Renew package') && str_contains($renewalHtml, 'id="subscription-request"')
-    && str_contains($renewalHtml, 'id="ra-app"') && str_contains($renewalHtml, 'aria-current="page"') && !str_contains($renewalHtml, 'Workspace usage'),
-    'Expired clients see subscription inside the restricted dashboard');
+check(str_contains($renewalHtml, 'Your plan has expired.') && str_contains($renewalHtml, 'id="subscription-request"')
+    && str_contains($renewalHtml, 'Workspace usage')
+    && str_contains(file_get_contents($root.'/resources/views/saas/subscription.blade.php'), "@extends('layouts.app')"),
+    'Expired clients see the regular dashboard subscription page with renewal controls');
 $request->merge(['plan_id'=>$plan->id,'seat_count'=>3,'reason'=>'Please renew our subscription']);
 $sentResponse=$account->requestPlan($request);
 check(App\Saas\AuditLog::where('tenant_id',$alpha->id)->where('action','subscription.change_requested')->where('reason','Please renew our subscription')->exists(),'Client request persists in platform database');

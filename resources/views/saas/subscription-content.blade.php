@@ -66,7 +66,6 @@
 
 @php
     $subscription = $tenant->subscription;
-    $expired = $subscription?->isExpired() === true;
     $plan = $subscription?->plan;
     $hasAccess = $tenant->hasAccess();
     $canManageBilling = auth()->user()->cans('manage_settings');
@@ -78,15 +77,9 @@
 
 <header class="subscription-header">
     <div>
-        @if($expired)
-            <h1>{{ $canRequest ? 'Renew package' : 'Plan expired' }}</h1>
-            <p class="muted">{{ $tenant->name }}</p>
-        @else
         <p class="muted">Manage your subscription and review workspace usage.</p>
         <h1>Workspace: <span>{{ $tenant->name }}</span></h1>
-        @endif
     </div>
-    @unless($expired)
     <dl class="subscription-workspace-details" aria-label="Workspace details">
         <div>
             <dt>Team type</dt>
@@ -97,10 +90,10 @@
             <dd>{{ ucfirst($tenant->package_tier ?? \App\Saas\Tenant::DEFAULT_PACKAGE) }}</dd>
         </div>
     </dl>
-    @endunless
 </header>
 
 @php
+    $expired = $subscription?->status === 'expired' || ($subscription?->expires_at && !$subscription->expires_at->isFuture());
     $planStatus = $expired ? 'Expired' : ($hasAccess ? ucfirst($subscription->status) : 'Paused');
 @endphp
 <section class="subscription-summary" aria-label="Current plan">
@@ -124,7 +117,6 @@
     </div>
 @endif
 
-@if(!$expired || $canRequest)
 <div class="subscription-grid">
     <section class="subscription-card" aria-labelledby="billing-title">
         <h2 id="billing-title">{{ $subscription?->status === 'trialing' ? 'Upgrade your trial' : 'Choose your billing' }}</h2>
@@ -145,7 +137,6 @@
         @endforelse
     </section>
 
-    @unless($expired)
     <div class="subscription-stack">
         <section class="subscription-card" aria-labelledby="usage-title">
             <h2 id="usage-title">Workspace usage</h2>
@@ -170,9 +161,7 @@
             </ul>
         </section>
     </div>
-    @endunless
 </div>
-@endif
 
 @if($canRequest)
     <form id="subscription-request" class="subscription-card {{ $showCheckout ? 'subscription-checkout' : 'subscription-renewal' }}" method="post"
@@ -223,7 +212,7 @@
     </form>
 @endif
 
-@if(!$expired && ($billingRenewal ?? null) && $canManageBilling)
+@if(($billingRenewal ?? null) && $canManageBilling)
     <section class="subscription-card">
         <h2>Automatic renewal</h2>
         @if($subscription?->expires_at && $billingRenewal->attempted_expiry?->eq($subscription->expires_at))
@@ -279,7 +268,7 @@
     <script defer src="{{ asset('js/subscription-payment.js') }}"></script>
 @endif
 
-@if(!$expired && !$showCheckout && isset($requests) && $requests->isNotEmpty())
+@if(!$showCheckout && isset($requests) && $requests->isNotEmpty())
     <section class="subscription-card">
         <h2>Your recent requests</h2>
         @foreach($requests as $sent)

@@ -903,6 +903,9 @@
         });
     });
     function sendPresenceHeartbeat() {
+        @if(request()->is('account/subscription') && isset($subscription) && $subscription->isExpired())
+            return;
+        @endif
         if (presenceHeartbeatRunning || planLockRedirecting) return;
         presenceHeartbeatRunning = true;
         $.ajax({
