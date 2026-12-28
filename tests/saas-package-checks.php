@@ -19,7 +19,7 @@ try {
     check(Tenant::where('workspace_category','staffing-agencies')->where('package_tier','professional')->count() === 3, 'All existing tenants assigned Staffing Professional');
     check($beta->fresh()->subscription->plan->slug === 'account-staffing-agencies-professional-annual', 'Yearly billing retained');
     check($alpha->fresh()->subscription->plan->slug === 'account-staffing-agencies-professional-monthly', 'Trial assigned without activation');
-    $offers = Plan::forWorkspace($alpha->fresh())->where('public',true)->get();
+    $offers = Plan::clientOffers()->get();
     check($offers->count() === 4 && $offers->every(fn ($p)=>$p->package()['workspace_category']==='staffing-agencies'), 'Staffing accounts see only their own four rates');
     $rates = Plan::where('public', true)->orderBy('id')->pluck('price')->map(fn ($price) => (int) $price)->all();
     check($rates === [250,2700,350,3900,150,1500,250,2700], 'All eight published CAD prices');
@@ -51,7 +51,11 @@ try {
             return 'test-token';
         }
     };
+    $alpha->fresh()->update(['workspace_category'=>'corporate-hr']);
+    $plan->fresh()->update(['public'=>true]);
     $context->activate($alpha->fresh());
+    $visible = (new App\Http\Controllers\Saas\AccountController)->subscription()->getData()['plans'];
+    check($visible->modelKeys() === $offers->sortBy('price')->values()->modelKeys(), 'Corporate workspaces see only the four staffing offers');
     try {
         $checkout = Illuminate\Http\Request::create('/account/subscription/checkout', 'POST', ['plan_id'=>$offer->id, 'seat_count'=>99]);
         $checkout->setLaravelSession($session);
@@ -63,7 +67,7 @@ try {
             $billing->checkout($checkout, $gateway);
             throw new RuntimeException('Cross-category checkout accepted');
         } catch (Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            check(true, 'Corporate checkout blocked for staffing account');
+            check(true, 'Corporate checkout blocked even for a corporate workspace');
         }
     } finally {
         $context->reset();

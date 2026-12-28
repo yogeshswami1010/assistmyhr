@@ -336,6 +336,7 @@ Auth::guard('web')->login(App\User::find(1));
 check(App\User::find(1)->cans('manage_settings'),'Seeded owner has settings permission');
 $request=middlewareRequest('/account/subscription?workspace=alpha',$session);$request->setUserResolver(fn()=>Auth::guard('web')->user());
 $account=new App\Http\Controllers\Saas\AccountController;
+$staffingRate = Plan::create(['name'=>'Staffing Agencies Standard - Monthly','slug'=>'account-staffing-agencies-standard-monthly','max_users'=>3,'price'=>250,'currency'=>'CAD']);
 $renewalView = $account->subscription();
 $clientPlan = $renewalView->getData()['subscription'];
 $originalStatus = $clientPlan->status;
@@ -346,7 +347,7 @@ check(str_contains($renewalHtml, 'Your plan has expired.') && str_contains($rene
     && str_contains($renewalHtml, 'Workspace usage')
     && str_contains(file_get_contents($root.'/resources/views/saas/subscription.blade.php'), "@extends('layouts.app')"),
     'Expired clients see the regular dashboard subscription page with renewal controls');
-$request->merge(['plan_id'=>$plan->id,'seat_count'=>3,'reason'=>'Please renew our subscription']);
+$request->merge(['plan_id'=>$staffingRate->id,'seat_count'=>3,'reason'=>'Please renew our subscription']);
 $sentResponse=$account->requestPlan($request);
 check(App\Saas\AuditLog::where('tenant_id',$alpha->id)->where('action','subscription.change_requested')->where('reason','Please renew our subscription')->exists(),'Client request persists in platform database');
 check(str_contains($sentResponse->getTargetUrl(),'/account/subscription'),'Client request returns to subscription page');

@@ -15,11 +15,14 @@ class Plan extends LandlordModel
         return ['workspace_category' => $parts[1], 'package_tier' => $parts[2]];
     }
 
-    public function scopeForWorkspace($query, Tenant $tenant)
+    public function scopeClientOffers($query)
     {
-        $category = $tenant->workspace_category ?: 'staffing-agencies';
-        return $query->where(fn ($q) => $q->where('slug', 'like', "account-$category-%")
-            ->orWhere('slug', 'not like', 'account-%'));
+        return $query->where('enabled', true)->where('public', true)->whereIn('slug', [
+            'account-staffing-agencies-standard-monthly',
+            'account-staffing-agencies-professional-monthly',
+            'account-staffing-agencies-standard-annual',
+            'account-staffing-agencies-professional-annual',
+        ]);
     }
 
     public function checkoutSeats(int $requested, int $users): int

@@ -26,7 +26,7 @@ class BillingController
             'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],
             'auto_renew' => ['sometimes', 'boolean'],
         ]);
-        $plan = Plan::forWorkspace($tenant)->where('enabled', true)->where('public', true)->findOrFail($data['plan_id']);
+        $plan = Plan::clientOffers()->findOrFail($data['plan_id']);
         $unitPrice = HelcimBilling::cents($plan->price);
         if (!$unitPrice || !in_array($plan->currency, ['CAD', 'USD'], true)) {
             throw ValidationException::withMessages(['plan_id' => 'This plan is unavailable for online card payment.']);

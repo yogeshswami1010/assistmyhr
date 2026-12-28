@@ -21,8 +21,7 @@ class AccountController extends Controller
 
     abort_unless($tenant, 404);
 
-    $plans = Plan::forWorkspace($tenant)->where('enabled', true)
-        ->where('public', true)
+    $plans = Plan::clientOffers()
         ->orderBy('price', 'asc')
         ->get();
 
@@ -50,7 +49,7 @@ class AccountController extends Controller
             'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
-        $plan = Plan::forWorkspace(app(TenantContext::class)->current())->where('enabled', true)->where('public', true)->findOrFail($data['plan_id']);
+        $plan = Plan::clientOffers()->findOrFail($data['plan_id']);
         $data['seat_count'] = $plan->checkoutSeats((int) $data['seat_count'], DB::table('users')->count());
         AuditLog::create([
             'tenant_id' => app(TenantContext::class)->current()->id, 'action' => 'subscription.change_requested',
