@@ -9,7 +9,6 @@ use App\Saas\SubscriptionRenewal;
 use App\Saas\Tenant;
 use App\Saas\TenantContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
@@ -23,7 +22,7 @@ class BillingController
             'Online checkout setup is incomplete. Contact support to enable billing.');
         $data = $request->validate([
             'plan_id' => ['required', 'integer'],
-            'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],
+            'seat_count' => ['required', 'integer', 'min:1', 'max:100000'],
             'auto_renew' => ['sometimes', 'boolean'],
         ]);
         $plan = Plan::clientOffers()->findOrFail($data['plan_id']);
@@ -31,7 +30,7 @@ class BillingController
         if (!$unitPrice || !in_array($plan->currency, ['CAD', 'USD'], true)) {
             throw ValidationException::withMessages(['plan_id' => 'This plan is unavailable for online card payment.']);
         }
-        $seats = $plan->checkoutSeats((int) $data['seat_count'], DB::table('users')->count());
+        $seats = $plan->checkoutSeats((int) $data['seat_count']);
         $amount = $unitPrice * ($plan->package() ? 1 : $seats);
         $autoRenew = config('helcim.auto_renewal') && $request->boolean('auto_renew');
         $quote = [

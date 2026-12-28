@@ -57,11 +57,18 @@ try {
     $visible = (new App\Http\Controllers\Saas\AccountController)->subscription()->getData()['plans'];
     check($visible->modelKeys() === $offers->sortBy('price')->values()->modelKeys(), 'Corporate workspaces see only the four staffing offers');
     try {
-        $checkout = Illuminate\Http\Request::create('/account/subscription/checkout', 'POST', ['plan_id'=>$offer->id, 'seat_count'=>99]);
+        DB::beginTransaction();
+        foreach (range(1, 5) as $i) {
+            DB::table('users')->insert(['name'=>'Member', 'email'=>"member$i@example.test", 'password'=>'unused']);
+        }
+        check(DB::table('users')->count() > $offer->max_users, 'Existing workspace exceeds package size');
+        $checkout = Illuminate\Http\Request::create('/account/subscription/checkout', 'POST', ['plan_id'=>$offer->id, 'seat_count'=>5]);
         $checkout->setLaravelSession($session);
         $checkout->setUserResolver(fn () => App\User::findOrFail(1));
         $billing = new App\Http\Controllers\Saas\BillingController;
         $billing->checkout($checkout, $gateway);
+        $checkout->merge(['reason'=>'Renew existing team']);
+        check((new App\Http\Controllers\Saas\AccountController)->requestPlan($checkout)->isRedirect(), 'Over-limit workspace can request renewal');
         $checkout->merge(['plan_id'=>$corporateRate->id]);
         try {
             $billing->checkout($checkout, $gateway);
@@ -70,11 +77,11 @@ try {
             check(true, 'Corporate checkout blocked even for a corporate workspace');
         }
     } finally {
+        DB::rollBack();
         $context->reset();
     }
     $corporate = Plan::where('slug','account-corporate-hr-standard-monthly')->firstOrFail();
-    check($corporate->checkoutSeats(999, 2) === 3, 'Account seats controlled by plan');
-    rejected(fn ()=>$corporate->checkoutSeats(5, 5), 'Over-capacity purchase rejected');
+    check($corporate->checkoutSeats(999) === 3, 'Account seats controlled by plan');
     $alpha->fresh()->subscription->update(['plan_id'=>$corporate->id]);
     check($alpha->fresh()->package_tier === 'standard' && $alpha->fresh()->workspace_category === 'corporate-hr', 'Plan assignment updates workspace');
     check(str_contains(view('saas.plan-form',['plan'=>$corporate])->render(),'Included users'), 'Super admin can edit seats');

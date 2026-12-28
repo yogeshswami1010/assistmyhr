@@ -25,13 +25,9 @@ class Plan extends LandlordModel
         ]);
     }
 
-    public function checkoutSeats(int $requested, int $users): int
+    public function checkoutSeats(int $requested): int
     {
-        $seats = $this->package() ? (int) $this->max_users : $requested;
-        if ($seats < max(1, $users)) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['seat_count' => 'This plan does not include enough users for your workspace. Contact support.']);
-        }
-        return $seats;
+        return $this->package() ? (int) $this->max_users : $requested;
     }
 
     public function durationDays(): int

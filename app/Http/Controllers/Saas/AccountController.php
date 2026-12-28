@@ -56,11 +56,11 @@ class AccountController extends Controller
         abort_unless($request->user()->cans('manage_settings'), 403);
         $data = $request->validate([
             'plan_id' => ['required', Rule::exists('saas_landlord.saas_plans', 'id')->where('enabled', true)->where('public', true)],
-            'seat_count' => ['required', 'integer', 'min:'.max(1, DB::table('users')->count()), 'max:100000'],
+            'seat_count' => ['required', 'integer', 'min:1', 'max:100000'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
         $plan = Plan::clientOffers()->findOrFail($data['plan_id']);
-        $data['seat_count'] = $plan->checkoutSeats((int) $data['seat_count'], DB::table('users')->count());
+        $data['seat_count'] = $plan->checkoutSeats((int) $data['seat_count']);
         AuditLog::create([
             'tenant_id' => app(TenantContext::class)->current()->id, 'action' => 'subscription.change_requested',
             'reason' => $data['reason'], 'after' => [

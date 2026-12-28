@@ -160,7 +160,7 @@
         action="{{ tenant_route($showCheckout ? 'saas.billing.checkout' : 'saas.request-plan') }}" aria-label="Renew subscription">
         @csrf
         @if($showCheckout)
-            <input type="hidden" id="seat-count" name="seat_count" data-min-users="{{ max(1, $usage['users']) }}"
+            <input type="hidden" id="seat-count" name="seat_count"
                 value="{{ $plans->firstWhere('id', $selectedPlan)?->max_users }}">
             <div class="checkout-total">
                 <div role="status" aria-atomic="true">
@@ -178,7 +178,7 @@
             <div>
                 <h2 id="renewal-title">Request a renewal or plan change</h2>
                 <label for="seat-count">Total user seats</label>
-                <input id="seat-count" name="seat_count" type="number" min="{{ max(1, $usage['users']) }}" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
+                <input id="seat-count" name="seat_count" type="number" min="1" max="100000" required value="{{ old('seat_count', max(1, $usage['users'], $subscription?->seat_count ?? 0)) }}">
                 <p id="subscription-total" role="status"></p>
             </div>
             <div class="renewal-message">
@@ -222,21 +222,6 @@
         const included = Number(plan?.dataset.included);
         seats.readOnly = !!included;
         if (included) seats.value = included;
-        const tooSmall = included && included < Number(seats.dataset.minUsers ?? seats.min);
-        const submit = document.querySelector('#subscription-request button[type=submit]');
-        if (submit && tooSmall && !submit.disabled) {
-            submit.dataset.capacityBlocked = '1';
-            submit.disabled = true;
-        } else if (submit?.dataset.capacityBlocked && !tooSmall) {
-            delete submit.dataset.capacityBlocked;
-            submit.disabled = false;
-        }
-        seats.setCustomValidity(tooSmall ? 'Choose a package with more users.' : '');
-        if (tooSmall) {
-            total.textContent = 'This package has too few users.';
-            if (breakdown) breakdown.textContent = 'Choose a larger package or contact support.';
-            return;
-        }
         if (!plan || !seats.validity.valid) {
             total.textContent = breakdown ? '—' : 'Choose a plan and a valid number of seats.';
             if (breakdown) breakdown.textContent = 'Choose a plan and a valid number of seats.';
