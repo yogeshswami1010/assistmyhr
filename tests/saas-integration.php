@@ -354,14 +354,36 @@ $originalRoutes = $app['router']->getRoutes();
 $sidebarRoutes = clone $originalRoutes;
 $app['router']->setRoutes($sidebarRoutes);
 try {
-    $source = file_get_contents($root.'/resources/views/sections/left-sidebar.blade.php');
-    preg_match_all("/route\\('([^']+)'/", $source, $matches);
+    $source = '';
+    foreach (['sections/left-sidebar','layouts/app','sections/sticky-notes-sidebar','sections/right-sidebar','admin/partials/candidate-communications'] as $partial) {
+        $source .= file_get_contents($root.'/resources/views/'.$partial.'.blade.php');
+    }
+    preg_match_all("/route\\('([^']+)'/", str_replace(chr(34), chr(39), $source), $matches);
     foreach (array_unique($matches[1]) as $name) {
         if (!$sidebarRoutes->getByName($name)) {
             $app['router']->get('/test-sidebar/'.$name, fn () => null)->name($name);
         }
     }
     $sidebarRoutes->refreshNameLookups();
+    $context->activate($alpha);
+    $viewer = Auth::guard('web')->user();
+    $viewer->setRelation('unreadNotifications', collect());
+    $dashboardData = ['user'=>$viewer, 'stickyNotes'=>collect(), 'companySetting'=>(object)['favicon_url'=>''], 'pageTitle'=>'Subscription'];
+    $fullPage = view('saas.subscription', $renewalView->getData() + $dashboardData)->render();
+    check(str_contains($fullPage, 'id="ra-sidebar"') && str_contains($fullPage, 'class="ra-topbar"')
+        && str_contains($fullPage, 'id="subscription-pay"'), 'Subscription renders with the regular dashboard navigation and checkout');
+    $app->instance(App\Saas\QuotaService::class, new class extends App\Saas\QuotaService {
+        public function usage(): array { throw new RuntimeException('Unavailable metrics'); }
+    });
+    try {
+        $activePage = $account->subscription()->with($dashboardData)->render();
+        check(str_contains($activePage, 'id="ra-sidebar"') && str_contains($activePage, 'class="ra-topbar"')
+            && str_contains($activePage, 'id="subscription-pay"') && !str_contains($activePage, 'id="usage-title"'),
+            'Missing metrics preserve the dashboard layout and the payment form');
+    } finally {
+        $app->forgetInstance(App\Saas\QuotaService::class);
+        $context->reset();
+    }
     $sidebar = view('sections.left-sidebar', ['user'=>Auth::guard('web')->user()])->render();
     check(str_contains($sidebar, 'id="ra-sidebar"') && str_contains($sidebar, 'id="internal-messages-sidebar-count"')
         && !str_contains($sidebar, '@php') && !str_contains($sidebar, '@if('), 'Dashboard sidebar renders without raw Blade or missing unread count');
@@ -402,10 +424,6 @@ $activeDashboard = $middleware->handle(middlewareRequest('/admin/dashboard?works
     return response('Active dashboard');
 });
 check($activeDashboard->getContent() === 'Active dashboard', 'Active owner can open the dashboard after renewal');
-$recovered = $middleware->handle(middlewareRequest('/account/subscription?workspace=alpha', $session), fn () => response('Dashboard failure', 500));
-check($recovered->isOk() && str_contains($recovered->getContent(), 'id="subscription-request"')
-    && str_contains($recovered->getContent(), 'id="subscription-pay"')
-    && str_contains($recovered->headers->get('Cache-Control'), 'no-store'), 'Subscription remains available during dashboard failure');
 $context->activate($alpha);
 Auth::guard('web')->login(App\User::find(1));
 $checkoutHtml = view('saas.subscription-content', $renewalView->getData())->render();

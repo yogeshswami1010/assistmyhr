@@ -152,19 +152,7 @@ class InitializeSaasTenant
                     return $this->privateResponse($next($request));
                 });
             }
-            $response = $next($request);
-            // A failed dashboard widget must not prevent a verified client from renewing.
-            if ($response->getStatusCode() === 500 && $request->isMethod('GET')
-                && $request->is('account/subscription') && !$request->expectsJson()
-                && ($viewer = Auth::guard('web')->user()) && ($supportAccess || $viewer->hasVerifiedEmail())) {
-                Log::warning('Subscription dashboard failed, rendering billing only.', ['tenant_id' => $tenant->id]);
-                $response = response()->view('saas.billing-only', [
-                    'tenant' => $tenant,
-                    'plans' => \App\Saas\Plan::clientOffers()->orderBy('price')->get(),
-                    'usage' => ['users' => DB::table('users')->count()],
-                ]);
-            }
-            return $this->privateResponse($response);
+            return $this->privateResponse($next($request));
         } finally { $context->reset(); }
     }
 

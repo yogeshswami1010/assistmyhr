@@ -25,6 +25,16 @@ class AccountController extends Controller
         ->orderBy('price', 'asc')
         ->get();
 
+    try {
+        $usage = app(QuotaService::class)->usage();
+    } catch (\Throwable $error) {
+        // Keep checkout capacity validation even if optional workspace metrics fail.
+        \Illuminate\Support\Facades\Log::warning('Subscription usage unavailable', [
+            'tenant_id' => $tenant->id, 'exception' => $error,
+        ]);
+        $usage = ['users' => DB::table('users')->count()];
+    }
+
     return view('saas.subscription', [
         'tenant' => $tenant,
         'subscription' => $tenant->subscription,
@@ -33,7 +43,7 @@ class AccountController extends Controller
             ->latest('id')
             ->limit(10)
             ->get(),
-        'usage' => app(QuotaService::class)->usage(),
+        'usage' => $usage,
         'plans' => $plans,
         'billingRenewal' => Schema::connection('saas_landlord')->hasTable('saas_subscription_renewals')
             ? SubscriptionRenewal::where('tenant_id', $tenant->id)->with('consentPayment')->first()
