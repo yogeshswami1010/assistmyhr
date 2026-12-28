@@ -312,13 +312,25 @@
                     </div>
                 </div>
                 <details>
-                    <summary>Use a different OAuth client</summary>
+                    <summary style="cursor:pointer;color:#245bd6">How do I create a refresh token?</summary>
+                    <ol style="list-style:decimal;padding-left:1.5rem;line-height:1.65">
+                        <li>Sign in to the <a href="https://api-console.zoho.com/" target="_blank" rel="noopener noreferrer"><u>Zoho API Console</u></a> with the sender email above. Open or create a <strong>Self Client</strong>.</li>
+                        <li>Under <strong>Generate Code</strong>, paste these scopes, choose a duration, enter a description and click <strong>Create</strong>.
+                            <code style="display:block;overflow-wrap:anywhere;user-select:all">AaaServer.profile.READ,ZohoSign.documents.CREATE,ZohoSign.documents.READ,ZohoSign.documents.UPDATE</code>
+                        </li>
+                        <li>Before the code expires, follow <a href="https://www.zoho.com/developer/oauth/self-client/authorization-code-flow.html" target="_blank" rel="noopener noreferrer"><u>Zoho’s token exchange instructions (step 2)</u></a>. Use the same Self Client’s ID and secret and the Zoho Accounts server for your region.</li>
+                        <li>Paste only the returned <code>refresh_token</code> above. The temporary code and <code>access_token</code> won’t work here. Check the OAuth client below, then select <strong>Verify and save sender</strong>.</li>
+                    </ol>
+                </details>
+                <p class="signing-allowance-note">An OAuth client is the app registered with Zoho. If the token was created with AssistMyHR’s configured app, leave both fields below blank. If you created a new Self Client or used another app, enter its ID and secret below.</p>
+                <details>
+                    <summary style="cursor:pointer">Use a different OAuth client (optional)</summary>
                     <label class="bs-set-lbl" for="zoho-id">Client ID</label>
                     <input class="bs-f-input" id="zoho-id" name="zoho_client_id">
                     <label class="bs-set-lbl" for="zoho-secret">Client secret</label>
                     <input class="bs-f-input" id="zoho-secret" name="zoho_client_secret" type="password" autocomplete="new-password">
                 </details>
-                <p class="signing-allowance-note">Required scopes include AaaServer.profile.READ and ZohoSign.documents.CREATE, READ and UPDATE. Verification sends no documents.</p>
+                <p class="signing-allowance-note">Verification checks the sender email without sending any documents.</p>
                 <button type="submit">Verify and save sender</button>
             </form>
         </div>
