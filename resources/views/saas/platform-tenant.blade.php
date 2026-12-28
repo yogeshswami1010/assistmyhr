@@ -287,6 +287,43 @@
 
     </div>
 
+    @if(isset($signingSenderReady) && $signingSenderReady)
+        <div class="card signing-allowance">
+            <h2>Zoho Sign sender</h2>
+            <p class="signing-allowance-note">
+                @if($signingSenderEmail)
+                    Connected as <strong>{{ $signingSenderEmail }}</strong>. Use the same Zoho user to renew credentials.
+                @else
+                    This workspace currently uses the shared sender. Connect a dedicated user from your Zoho Sign organization.
+                @endif
+            </p>
+            <p class="signing-allowance-note">Set the Zoho user's display name to <strong>{{ $tenant->name }}</strong>. New envelope titles will include this company name. The envelope allowance stays the same.</p>
+            <form method="post" action="{{ route('superadmin.tenants.signing-sender', $tenant) }}" autocomplete="off">
+                @csrf
+                <input type="hidden" name="client_tab" value="features">
+                <div class="signing-allowance-grid">
+                    <div>
+                        <label class="bs-set-lbl" for="zoho-email">Zoho user email</label>
+                        <input class="bs-f-input" id="zoho-email" name="zoho_sender_email" type="email" required value="{{ $signingSenderEmail }}">
+                    </div>
+                    <div>
+                        <label class="bs-set-lbl" for="zoho-token">Individual refresh token</label>
+                        <input class="bs-f-input" id="zoho-token" name="zoho_refresh_token" type="password" autocomplete="new-password" required>
+                    </div>
+                </div>
+                <details>
+                    <summary>Use a different OAuth client</summary>
+                    <label class="bs-set-lbl" for="zoho-id">Client ID</label>
+                    <input class="bs-f-input" id="zoho-id" name="zoho_client_id">
+                    <label class="bs-set-lbl" for="zoho-secret">Client secret</label>
+                    <input class="bs-f-input" id="zoho-secret" name="zoho_client_secret" type="password" autocomplete="new-password">
+                </details>
+                <p class="signing-allowance-note">Required scopes include AaaServer.profile.READ and ZohoSign.documents.CREATE, READ and UPDATE. Verification sends no documents.</p>
+                <button type="submit">Verify and save sender</button>
+            </form>
+        </div>
+    @endif
+
     @if($signingCredits !== null)
         <div class="card signing-allowance">
             <h2>Document Sign envelopes</h2>

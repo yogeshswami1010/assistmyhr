@@ -22,6 +22,8 @@ class AdminOfferZohoSignController extends AdminBaseController
 
         $this->pageTitle = 'Document Sign';
         $this->zohoEnabled = $zoho->enabled();
+        $workspace = config('saas.enabled') ? app(\App\Saas\TenantContext::class)->current() : null;
+        $this->signingCompany = $workspace && \App\Saas\ZohoSignSender::forTenant($workspace->id) ? $workspace->name : null;
         if ($this->zohoEnabled) {
             $this->clientDocuments = \App\CandidateSigningDocument::whereNull('job_application_id')
                 ->latest('id')

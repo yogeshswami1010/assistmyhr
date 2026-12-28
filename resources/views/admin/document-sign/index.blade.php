@@ -3,6 +3,9 @@
 @section('page-subtitle', 'Send PDFs to clients and applicants for signature through Zoho Sign.')
 
 @section('content')
+    @if(!empty($signingCompany))
+        <p class="mb-3 text-sm text-gray-600">Sending as <strong>{{ $signingCompany }}</strong> through Zoho Sign</p>
+    @endif
     @if(!$zohoEnabled)
         <div class="rounded-xl border border-gray-200 bg-white p-5" role="status">
             Zoho Sign is unavailable for this workspace. Ask your administrator to check the connection.

@@ -16,7 +16,7 @@ class ZohoSignWebhookController extends Controller
     public function __invoke(Request $request, ZohoSign $zoho): JsonResponse
     {
         $secret = config('zoho-sign.webhook_secret');
-        abort_unless($zoho->enabled() && filled($secret), 404);
+        abort_unless(filled($secret) && (config('saas.enabled') || $zoho->enabled()), 404);
 
         $body = $request->getContent();
         $signature = base64_encode(hash_hmac('sha256', $body, $secret, true));

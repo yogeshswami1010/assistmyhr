@@ -8,6 +8,7 @@ use App\Notifications\JobOfferAccepted;
 use App\Notifications\JobOfferRejected;
 use App\Onboard;
 use App\Saas\TenantContext;
+use App\Saas\ZohoSignSender;
 use App\User;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -28,8 +29,12 @@ class ZohoSign
 
     public function enabled(): bool
     {
+        if (config('saas.enabled') && !app(TenantContext::class)->current()) {
+            return false;
+        }
+
         return in_array(config('zoho-sign.domain'), self::DOMAINS, true)
-            && ($this->developmentToken() !== null || (
+            && ($this->workspaceSender() !== null || $this->developmentToken() !== null || (
                 filled(config('zoho-sign.client_id'))
                 && filled(config('zoho-sign.client_secret'))
                 && filled(config('zoho-sign.refresh_token'))
@@ -50,11 +55,12 @@ class ZohoSign
 
         $days = (int) ceil(now()->diffInHours($offer->accept_last_date->copy()->endOfDay()) / 24);
         try {
-            $response = $this->client()
+            $sender = $this->workspaceSender();
+            $response = $this->client($sender)
                 ->attach('file', $stream, 'offer-letter.pdf', ['Content-Type' => 'application/pdf'])
                 ->post('requests', [
                     'data' => json_encode(['requests' => [
-                        'request_name' => 'ATS offer '.$offer->id,
+                        'request_name' => $this->envelopeTitle('ATS offer '.$offer->id),
                         'expiration_days' => max(1, min(365, $days)),
                         'is_sequential' => true,
                     ]], JSON_THROW_ON_ERROR),
@@ -71,6 +77,7 @@ class ZohoSign
             throw new RuntimeException('Zoho Sign did not return a request ID.');
         }
 
+        $this->registerWorkspace($id, $sender?->id);
         return $id;
     }
 
@@ -81,7 +88,7 @@ class ZohoSign
         if ($status === 'draft') {
             $this->credits->reserve($offer->zoho_sign_request_id);
             $candidate = $offer->applications;
-            $response = $this->client()->asMultipart()->post($path.'/submit', [
+            $response = $this->client($this->requestSender($offer->zoho_sign_request_id))->asMultipart()->post($path.'/submit', [
                 'data' => json_encode(['requests' => ['actions' => [[
                     'action_type' => 'SIGN',
                     'recipient_name' => $candidate->full_name,
@@ -127,11 +134,12 @@ class ZohoSign
         }
 
         try {
-            $response = $this->client()
+            $sender = $this->workspaceSender();
+            $response = $this->client($sender)
                 ->attach('file', $stream, $filename, ['Content-Type' => 'application/pdf'])
                 ->post('requests', [
                     'data' => json_encode(['requests' => [
-                        'request_name' => $title ?? $filename,
+                        'request_name' => $this->envelopeTitle($title ?? $filename),
                         ...($message === null ? [] : ['notes' => $message]),
                         'expiration_days' => 30,
                         'is_sequential' => $sequential,
@@ -149,15 +157,16 @@ class ZohoSign
         if (! preg_match('/\A[0-9]{1,64}\z/', $id)) {
             throw new RuntimeException('Zoho Sign did not return a request ID.');
         }
-        $this->registerWorkspace($id);
+        $this->registerWorkspace($id, $sender?->id);
 
         return $id;
     }
 
     public function editorUrl(CandidateSigningDocument $document): string
     {
+        $client = $this->client($this->requestSender($document->zoho_sign_request_id));
         $this->credits->reserve($document->zoho_sign_request_id);
-        $response = $this->client()->send('POST', 'requests/'.$document->zoho_sign_request_id.'/embedsendtoken');
+        $response = $client->send('POST', 'requests/'.$document->zoho_sign_request_id.'/embedsendtoken');
         $url = $this->json($response, 'open the document editor')['send_url'] ?? null;
         $parts = is_string($url) ? parse_url($url) : false;
         if (($parts['scheme'] ?? null) !== 'https'
@@ -174,7 +183,7 @@ class ZohoSign
     public function status(Onboard|CandidateSigningDocument $offer): string
     {
         $this->registerWorkspace($offer->zoho_sign_request_id);
-        $response = $this->json($this->client()->get('requests/'.$offer->zoho_sign_request_id));
+        $response = $this->json($this->client($this->requestSender($offer->zoho_sign_request_id))->get('requests/'.$offer->zoho_sign_request_id));
         $status = data_get($response, 'requests.request_status');
         if (! is_string($status) || ! preg_match('/\A[a-z_ ]{1,32}\z/i', $status)) {
             throw new RuntimeException('Zoho Sign did not return a valid status.');
@@ -201,7 +210,7 @@ class ZohoSign
         }
     }
 
-    private function registerWorkspace(string $requestId): void
+    private function registerWorkspace(string $requestId, ?int $senderId = null): void
     {
         if (! config('saas.enabled')) {
             return;
@@ -215,6 +224,7 @@ class ZohoSign
         $requests = DB::connection('saas_landlord')->table('saas_zoho_sign_requests');
         $requests->insertOrIgnore([
             'request_id' => $requestId,
+            ...($senderId ? ['sender_id' => $senderId] : []),
             'tenant_id' => $tenant->id,
         ]);
         if ((int) $requests->where('request_id', $requestId)->value('tenant_id') !== (int) $tenant->id) {
@@ -263,7 +273,7 @@ class ZohoSign
 
     public function signedPdf(Onboard|CandidateSigningDocument $offer): string
     {
-        $response = $this->client()->get('requests/'.$offer->zoho_sign_request_id.'/pdf', [
+        $response = $this->client($this->requestSender($offer->zoho_sign_request_id))->get('requests/'.$offer->zoho_sign_request_id.'/pdf', [
             'with_coc' => 'true',
             'merge' => 'true',
         ]);
@@ -274,14 +284,68 @@ class ZohoSign
         return $response->body();
     }
 
-    private function client(): PendingRequest
+    private function workspaceSender(): ?ZohoSignSender
     {
-        if (! $this->enabled()) {
-            throw new RuntimeException('Zoho Sign is unavailable for this workspace.');
+        if (!config('saas.enabled')) {
+            return null;
+        }
+        $tenant = app(TenantContext::class)->current();
+        if (!$tenant) {
+            throw new ZohoSignException('Select a workspace before using Zoho Sign.');
         }
 
+        return ZohoSignSender::forTenant($tenant->id);
+    }
+
+    private function envelopeTitle(string $title): string
+    {
+        $company = config('saas.enabled') ? app(TenantContext::class)->current()?->name : null;
+
+        return $company ? mb_substr($company.' - '.$title, 0, 200) : $title;
+    }
+
+    private function requestSender(string $requestId): ?ZohoSignSender
+    {
+        if (!config('saas.enabled')) {
+            return null;
+        }
+
+        $tenant = app(TenantContext::class)->current();
+        $request = DB::connection('saas_landlord')->table('saas_zoho_sign_requests')
+            ->where('request_id', $requestId)->first();
+        if (!$tenant || ($request && (int) $request->tenant_id !== (int) $tenant->id)) {
+            throw new ZohoSignException('This request does not belong to this workspace.');
+        }
+        if (!isset($request->sender_id)) {
+            return null;
+        }
+
+        return ZohoSignSender::where('tenant_id', $tenant->id)->find($request->sender_id)
+            ?? throw new ZohoSignException('The original signing account is unavailable.');
+    }
+
+    public function verifySender(array $credentials, string $expectedEmail): string
+    {
         $host = $this->regionalHost();
-        $token = $this->developmentToken() ?? $this->refreshAccessToken($host);
+        $token = $this->exchangeToken($host, $credentials);
+        $http = Http::withHeaders(['Authorization' => 'Zoho-oauthtoken '.$token])
+            ->connectTimeout(5)->timeout(15)->withoutRedirecting();
+        $profile = $http->get("https://accounts.{$host}/oauth/user/info");
+        $id = (string) $profile->json('ZUID');
+        if (!$profile->successful() || !preg_match('/^[0-9]{1,64}$/D', $id)
+            || strcasecmp($expectedEmail, (string) $profile->json('Email')) !== 0) {
+            throw new ZohoSignException('Check the sender email and AaaServer.profile.READ permission.');
+        }
+
+        $this->json($http->get("https://sign.{$host}/api/v1/requests", ['limit' => 1]), 'verify document access');
+        return $id;
+    }
+
+    private function client(?ZohoSignSender $sender): PendingRequest
+    {
+        $host = $this->regionalHost();
+        $token = $sender ? $this->refreshAccessToken($host, $sender->credentials, $sender->tenant_id)
+            : ($this->developmentToken() ?? $this->refreshAccessToken($host, config('zoho-sign')));
 
         return Http::baseUrl("https://sign.{$host}/api/v1")
             ->withHeaders(['Authorization' => 'Zoho-oauthtoken '.$token])
@@ -295,39 +359,58 @@ class ZohoSign
         return config('zoho-sign.testing') && $token !== '' ? $token : null;
     }
 
-    private function refreshAccessToken(string $host): string
+    private function refreshAccessToken(string $host, array $credentials, ?int $tenantId = null): string
     {
-        $cacheKey = 'zoho-sign.token.'.hash('sha256', $host.config('zoho-sign.client_id').config('zoho-sign.refresh_token'));
+        if (blank($credentials['client_id'] ?? null) || blank($credentials['client_secret'] ?? null)
+            || blank($credentials['refresh_token'] ?? null)) {
+            throw new ZohoSignException('The original signing credentials are unavailable. Contact the platform administrator.');
+        }
+        $cacheKey = 'zoho-sign.token.'.hash('sha256', json_encode([$host, $tenantId, $credentials['client_id'], $credentials['client_secret'], $credentials['refresh_token']], JSON_THROW_ON_ERROR));
         $cache = config('saas.enabled')
             ? Cache::build(['driver' => 'file', 'path' => storage_path('framework/cache/data')])
             : Cache::store();
-        return $cache->remember($cacheKey, now()->addMinutes(45), function () use ($host) {
-            $response = Http::asForm()->connectTimeout(5)->timeout(15)->withoutRedirecting()
-                ->post("https://accounts.{$host}/oauth/v2/token", [
-                    'client_id' => config('zoho-sign.client_id'),
-                    'client_secret' => config('zoho-sign.client_secret'),
-                    'refresh_token' => config('zoho-sign.refresh_token'),
-                    'grant_type' => 'refresh_token',
-                ]);
-            $token = $response->json('access_token');
-            if (! $response->successful() || ! is_string($token) || $token === '') {
-                $hint = match ($response->json('error')) {
-                    'invalid_client' => 'Check ZOHO_SIGN_CLIENT_ID and the Zoho account region.',
-                    'invalid_client_secret' => 'Check ZOHO_SIGN_CLIENT_SECRET for the same Zoho Self Client.',
-                    'invalid_code', 'invalid_grant' => 'Check ZOHO_SIGN_REFRESH_TOKEN. It must be the refresh token from the same Zoho Self Client.',
-                    'access_denied' => 'Wait a moment and retry. If it persists, check the Zoho Self Client access.',
-                    default => 'Check the Zoho OAuth credentials and try again.',
-                };
-                throw new ZohoSignException('Zoho Accounts could not refresh the access token. '.$hint);
+        try {
+            $encrypted = $cache->remember($cacheKey, now()->addMinutes(45),
+                fn () => encrypt($this->exchangeToken($host, $credentials)));
+            return decrypt($encrypted);
+        } catch (ZohoSignException $error) {
+            if (!$tenantId) {
+                throw $error;
             }
+            throw new ZohoSignException('Your workspace Zoho Sign connection needs attention. Ask Super Admin to verify the sender.');
+        }
+    }
 
-            return $token;
-        });
+    private function exchangeToken(string $host, array $credentials): string
+    {
+        $response = Http::asForm()->connectTimeout(5)->timeout(15)->withoutRedirecting()
+            ->post("https://accounts.{$host}/oauth/v2/token", [
+                'client_id' => $credentials['client_id'],
+                'client_secret' => $credentials['client_secret'],
+                'refresh_token' => $credentials['refresh_token'],
+                'grant_type' => 'refresh_token',
+            ]);
+        $token = $response->json('access_token');
+        if (! $response->successful() || ! is_string($token) || $token === '') {
+            $hint = match ($response->json('error')) {
+                'invalid_client' => 'Check ZOHO_SIGN_CLIENT_ID and the Zoho account region.',
+                'invalid_client_secret' => 'Check ZOHO_SIGN_CLIENT_SECRET for the same Zoho Self Client.',
+                'invalid_code', 'invalid_grant' => 'Check ZOHO_SIGN_REFRESH_TOKEN. It must be the refresh token from the same Zoho Self Client.',
+                'access_denied' => 'Wait a moment and retry. If it persists, check the Zoho Self Client access.',
+                default => 'Check the Zoho OAuth credentials and try again.',
+            };
+            throw new ZohoSignException('Zoho Accounts could not refresh the access token. '.$hint);
+        }
+
+        return $token;
     }
 
     private function regionalHost(): string
     {
         $domain = config('zoho-sign.domain');
+        if (!in_array($domain, self::DOMAINS, true)) {
+            throw new ZohoSignException('Invalid Zoho data center.');
+        }
 
         return $domain === 'zohocloud.ca' ? $domain : 'zoho.'.$domain;
     }

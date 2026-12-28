@@ -259,6 +259,7 @@ check(DB::table('jobs')->value('title')==='Original private job','Original ATS d
 // Exercise actual controller actions and render their complete Blade pages.
 $platform=new App\Http\Controllers\Saas\PlatformController;
 $request=middlewareRequest('/superadmin',$session);Auth::guard('platform')->login($admin);
+require __DIR__.'/saas-zoho-senders.php';
 $dashboard=$platform->dashboard();
 $subscriptions=Subscription::all();
 check($dashboard->getData()['activeSubscriptions']===$subscriptions->filter(fn($subscription)=>$subscription->status==='active' && $subscription->hasAccess())->count(),'Dashboard counts current active subscriptions');
@@ -275,6 +276,8 @@ check($directory->getData()['clients']->pluck('id')->all()===[$alpha->id],'Clien
 $directoryHtml=$directory->render();
 check(str_contains($directoryHtml,'Access Client Account')&&str_contains($directoryHtml,route('superadmin.tenants.login-as',$alpha)),'Platform client directory includes direct account access');
 $clientHtml=$platform->tenant($alpha)->render();
+check(str_contains($clientHtml, 'Verify and save sender') && str_contains($clientHtml, 'a@example.test')
+    && !str_contains($clientHtml, 'token-alpha') && str_contains($clientHtml, 'Save allowance'), 'Super Admin manages senders beside envelope allowances without exposing credentials');
 check(str_contains($clientHtml,'Extend subscription manually')&&str_contains($clientHtml,'Access Client Account')&&str_contains($clientHtml,route('superadmin.tenants.login-as',$alpha)),'Client management page includes account access');
 check(str_contains($platform->plans()->render(),'Create plan'),'Plan editor renders');
 check(str_contains($platform->settings()->render(),'Signup and trial settings'),'Platform settings render');

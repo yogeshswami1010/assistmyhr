@@ -324,11 +324,55 @@ class PlatformController extends Controller
                 : null,
             'smtpMode' => PlatformSetting::valueFor('smtp_mode.'.$tenant->id, 'custom'),
             'platformSenderEmail' => config('mail.from.address'),
+            'signingSenderReady' => Schema::connection('saas_landlord')->hasColumn('saas_zoho_sign_requests', 'sender_id'),
+            'signingSenderEmail' => \App\Saas\ZohoSignSender::forTenant($tenant->id)?->email,
             'signingCredits' => app(\App\Services\ZohoSignCredits::class)->summary($tenant->id),
             'featureDefinitions' => $this->tenantFeatureDefinitions(),
             'tenantFeatures' => $tenantFeatures,'tenant' => $tenant->load('subscription.plan'), 'usage' => $usage, 'plans' => Plan::where('enabled', true)->get(), 'logs' => $tenant->auditLogs()->with(['admin', 'tenant'])->limit(50)->get(),
             'microsoftApp' => app(\App\Services\MicrosoftReplyAppSettings::class)->metadata($tenant), 'outlookMailbox' => $outlookMailbox, 'clientSmtp' => $clientSmtp, 'clientImap' => $clientImap]);
     }
+    public function updateSigningSender(Request $request, Tenant $tenant, \App\Services\ZohoSign $zoho)
+    {
+        abort_unless(Schema::connection('saas_landlord')->hasColumn('saas_zoho_sign_requests', 'sender_id'), 503);
+        $data = $request->validate([
+            'zoho_sender_email' => ['required', 'email', 'max:254'],
+            'zoho_refresh_token' => ['required', 'string', 'max:4096'],
+            'zoho_client_id' => ['nullable', 'required_with:zoho_client_secret', 'string', 'max:512'],
+            'zoho_client_secret' => ['nullable', 'required_with:zoho_client_id', 'string', 'max:1024'],
+        ]);
+        $email = strtolower($data['zoho_sender_email']);
+        $credentials = [
+            'client_id' => $data['zoho_client_id'] ?? config('zoho-sign.client_id'),
+            'client_secret' => $data['zoho_client_secret'] ?? config('zoho-sign.client_secret'),
+            'refresh_token' => $data['zoho_refresh_token'],
+        ];
+        if (blank($credentials['client_id']) || blank($credentials['client_secret'])) {
+            return back()->with('client_tab', 'features')->withErrors(['zoho_sender_email' => 'Provide the Zoho OAuth client ID and secret.']);
+        }
+        try {
+            $userId = $zoho->verifySender($credentials, $email);
+            $this->auditMutation($request, $tenant, 'tenant.signing_sender_updated', 'Verified Zoho Sign sender.',
+                function () use ($tenant, $credentials, $email, $userId) {
+                    $sender = \App\Saas\ZohoSignSender::firstOrNew(['tenant_id' => $tenant->id]);
+                    if ($sender->exists && $sender->zoho_user_id !== $userId) {
+                        throw new \App\Services\ZohoSignException('Renew the token using the original Zoho user to retain access to existing documents.');
+                    }
+                    $before = $sender->only('email');
+                    $sender->fill(['email' => $email, 'zoho_user_id' => $userId, 'credentials' => $credentials])->save();
+                    return [$before, $sender->only('email')];
+                });
+        } catch (\App\Services\ZohoSignException $error) {
+            return back()->with('client_tab', 'features')->withErrors(['zoho_sender_email' => $error->getMessage()]);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return back()->with('client_tab', 'features')->withErrors(['zoho_sender_email' => 'That Zoho user is already assigned to another workspace.']);
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            return back()->with('client_tab', 'features')->withErrors(['zoho_sender_email' => 'Zoho could not be reached. Try again.']);
+        }
+
+        return redirect()->route('superadmin.tenants.show', $tenant)->with('client_tab', 'features')
+            ->with('status', 'Zoho Sign sender verified for '.$tenant->name.'.');
+    }
+
     public function updateSigningCredits(Request $request, Tenant $tenant, \App\Services\ZohoSignCredits $credits)
     {
         abort_unless($credits->available(), 503);

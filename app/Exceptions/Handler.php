@@ -28,6 +28,8 @@ class Handler extends ExceptionHandler
         'password',
         'password_confirmation',
         'microsoft_client_secret',
+        'zoho_client_secret',
+        'zoho_refresh_token',
         'trustii_token',
         'mail_password',
     ];

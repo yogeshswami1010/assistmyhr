@@ -36,6 +36,8 @@ Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::post('tenants/{tenant}/login-as', [PlatformController::class, 'loginAsClient'])->middleware('throttle:10,1')->name('tenants.login-as');
         Route::post('tenants/{tenant}/features', [PlatformController::class, 'updateTenantFeatures'])
     ->name('tenants.features');
+        Route::post('tenants/{tenant}/signing-sender', [PlatformController::class, 'updateSigningSender'])
+            ->middleware('throttle:6,1')->name('tenants.signing-sender');
         Route::post('tenants/{tenant}/signing-credits', [PlatformController::class, 'updateSigningCredits'])
             ->name('tenants.signing-credits');
         Route::post('exit-client', [PlatformController::class, 'exitClient'])->name('exit-client');
