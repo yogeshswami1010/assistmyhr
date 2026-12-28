@@ -1,7 +1,9 @@
-@extends('layouts.app')
+@extends($subscription?->isExpired() ? 'saas.renewal-layout' : 'layouts.app')
 @section('page-subtitle', 'Manage your plan, review usage and request a renewal.')
 @push('head-script')
-@include('admin.partials.settings-design-styles')
+@unless($subscription?->isExpired())
+    @include('admin.partials.settings-design-styles')
+@endunless
 @include('saas.account-design-styles')
 @endpush
 @section('content')

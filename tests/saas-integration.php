@@ -91,6 +91,7 @@ $migration=require $root.'/database/migrations/2026_10_06_000003_create_saas_pla
 (require $root.'/database/migrations/2026_11_05_000001_add_duration_to_saas_plans.php')->up();
 (require $root.'/database/migrations/2026_11_05_000002_add_seats_to_saas_subscriptions.php')->up();
 (require $root.'/database/migrations/2026_11_05_000003_allow_trials_without_a_plan.php')->up();
+(require $root.'/database/migrations/2026_11_16_153329_create_tenant_features_table.php')->up();
 (require $root.'/database/migrations/2026_10_27_000001_create_website_enquiries.php')->up();
 Schema::create('currencies',function(Blueprint $t){$t->increments('id');$t->string('currency_name');$t->string('currency_symbol');$t->string('currency_code');$t->boolean('default')->default(false);});
 Schema::table('company_settings',function(Blueprint $t){$t->integer('currency_id')->nullable();});
@@ -235,7 +236,7 @@ check($response->getStatusCode()===410,'Expired public jobs blocked');
 $blocked=fn()=>throw new RuntimeException('Expired workspace request reached an ATS controller');
 foreach (['/admin/dashboard', '/admin/job-applications/1', '/admin/jobs'] as $page) {
     $response=$middleware->handle(middlewareRequest($page.'?workspace=beta',$session),$blocked);
-    check($response->isRedirect('/account/subscription'),'Expired workspace pages redirect to renewal');
+    check($response->isRedirect() && parse_url($response->headers->get('Location'), PHP_URL_PATH) === '/account/subscription','Expired workspace pages redirect to renewal');
 }
 $ajax=middlewareRequest('/admin/job-applications/1?workspace=beta',$session);
 $ajax->headers->set('Accept','application/json');
@@ -332,6 +333,15 @@ Auth::guard('web')->login(App\User::find(1));
 check(App\User::find(1)->cans('manage_settings'),'Seeded owner has settings permission');
 $request=middlewareRequest('/account/subscription?workspace=alpha',$session);$request->setUserResolver(fn()=>Auth::guard('web')->user());
 $account=new App\Http\Controllers\Saas\AccountController;
+$renewalView = $account->subscription();
+$clientPlan = $renewalView->getData()['subscription'];
+$originalStatus = $clientPlan->status;
+$clientPlan->status = 'expired';
+$renewalHtml = $renewalView->with('errors', new Illuminate\Support\ViewErrorBag)->render();
+$clientPlan->status = $originalStatus;
+check(str_contains($renewalHtml, 'Renew package') && str_contains($renewalHtml, 'id="subscription-request"')
+    && !str_contains($renewalHtml, 'id="ra-app"') && !str_contains($renewalHtml, 'Workspace usage'),
+    'Expired clients only see standalone renewal controls');
 $request->merge(['plan_id'=>$plan->id,'seat_count'=>3,'reason'=>'Please renew our subscription']);
 $sentResponse=$account->requestPlan($request);
 check(App\Saas\AuditLog::where('tenant_id',$alpha->id)->where('action','subscription.change_requested')->where('reason','Please renew our subscription')->exists(),'Client request persists in platform database');
