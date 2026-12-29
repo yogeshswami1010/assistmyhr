@@ -21,11 +21,98 @@ class AdminTrustiiController extends AdminBaseController
                 ->where('checks.tenant_id', $trustii->tenantId())
                 ->orderByDesc('checks.updated_at')
                 ->orderByDesc('checks.id')
-                ->paginate(25, ['job_applications.id', 'job_applications.full_name', 'checks.status as check_status', 'checks.updated_at as checked_at'])
+                ->paginate(25, ['job_applications.id', 'job_applications.full_name', 'checks.status as check_status', 'checks.updated_at as checked_at', 'checks.inquiry_id'])
+                ->through(function ($check) {
+                    $check->checked_at = $this->checkedAt($check->checked_at);
+                    return $check;
+                })
                 ->appends(tenant_parameters());
         }
 
         return view('admin.trustii.index', $this->data);
+    }
+
+    private function checkedAt(?string $time): string
+    {
+        return $time ? \Illuminate\Support\Carbon::parse($time, 'UTC')
+            ->timezone($this->global->timezone ?? 'UTC')->format('M j, Y g:i A T') : '-';
+    }
+
+    private function documentInquiry(int $id, Trustii $trustii): string
+    {
+        abort_if($trustii->unavailableReason($this->user) !== null, 403);
+        JobApplication::findOrFail($id);
+        $inquiry = DB::table('trustii_checks')->where('tenant_id', $trustii->tenantId())
+            ->where('application_id', $id)->whereIn('status', ['Submitted', 'Completed'])->value('inquiry_id');
+        abort_unless(\Illuminate\Support\Str::isUuid($inquiry), 404);
+
+        return $inquiry;
+    }
+
+    public function documents(int $id, Trustii $trustii)
+    {
+        $inquiry = $this->documentInquiry($id, $trustii);
+        try {
+            $documents = $trustii->submittedDocuments($inquiry);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Could not load documents from Trustii. Check access or try again later.'], 502);
+        }
+
+        $files = [];
+        foreach ($documents ?? [] as $file => $key) {
+            $files[] = [
+                'label' => $key,
+                'url' => tenant_route('admin.trustii.document', ['id' => $id, 'file' => $file]),
+            ];
+        }
+
+        return response()->json([
+            'files' => $files,
+            'available' => $documents !== null,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function document(int $id, string $file, Trustii $trustii)
+    {
+        $inquiry = $this->documentInquiry($id, $trustii);
+        try {
+            $response = $trustii->document($inquiry, $file);
+        } catch (\Exception $e) {
+            return response('Trustii could not provide this document. Check access or try again later.', 502);
+        }
+        if (!$response) {
+            return response('This document is unavailable in Trustii. Some documents are released only after completion.', 404);
+        }
+
+        $type = strtolower(trim(explode(';', $response->header('Content-Type'))[0]));
+        $extension = match ($type) {
+            'application/pdf' => 'pdf',
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'application/msword' => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+            default => null,
+        };
+        abort_unless($extension, 415);
+        $disposition = in_array($extension, ['doc', 'docx'], true) ? 'attachment' : 'inline';
+
+        return response()->stream(function () use ($response) {
+            $stream = $response->toPsrResponse()->getBody();
+            try {
+                while (!$stream->eof()) {
+                    echo $stream->read(65536);
+                }
+            } finally {
+                $stream->close();
+            }
+        }, 200, [
+            'Content-Type' => $type,
+            'Content-Disposition' => $disposition.'; filename="trustii-document.'.$extension.'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            'Referrer-Policy' => 'no-referrer',
+        ]);
     }
 
     public function check(Request $request, int $id, Trustii $trustii)
@@ -44,11 +131,10 @@ class AdminTrustiiController extends AdminBaseController
                 return response()->json(['message' => 'Could not refresh Trustii. Try again later.'], 502);
             }
             $trustii->trackInquiry($check->inquiry_id);
-            if (!(clone $checks)->where('status', $check->status)
-                ->update(['status' => $status, 'updated_at' => now()])) {
-                $status = $checks->value('status');
-            }
-            return response()->json(['status' => $status]);
+            (clone $checks)->where('status', $check->status)->update(['status' => $status, 'updated_at' => now()]);
+            $latest = $checks->first(['status', 'updated_at']);
+            abort_unless($latest, 409);
+            return response()->json(['status' => $latest->status, 'checked_at' => $this->checkedAt($latest->updated_at)]);
         }
 
         $request->validate(['action' => 'required|in:invite', 'email' => 'required|email']);

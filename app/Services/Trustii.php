@@ -87,6 +87,56 @@ class Trustii
         return $this->account->status($id);
     }
 
+    /** Return only keys for supplied files. Never expose the full screening results. */
+    public function submittedDocuments(string $id): ?array
+    {
+        $response = $this->account->client()->get('inquiries/'.$id.'/results');
+        if (in_array($response->status(), [400, 404], true)) {
+            return null;
+        }
+        if (!$response->ok() || !is_array($response->json()) || !is_array($response->json('documents') ?? [])) {
+            throw new RuntimeException('Unable to retrieve Trustii documents');
+        }
+
+        $files = [];
+        foreach ($response->json('documents') ?? [] as $document) {
+            $key = $document['key'] ?? null;
+            if (($document['provided'] ?? false) !== true || !is_string($key) || trim($key) === ''
+                || in_array($key, ['.', '..'], true) || preg_match('/[\/\\\\\x00-\x1f\x7f]/', $key)) {
+                continue;
+            }
+
+            $files[hash('sha256', $id."\0".$key)] = $key;
+        }
+
+        return $files;
+    }
+
+    public function document(string $id, string $file): ?\Illuminate\Http\Client\Response
+    {
+        $path = 'inquiries/'.$id.'/results/';
+        if ($file === 'identity') {
+            $path .= 'id-document';
+        } else {
+            // Resolve the opaque file reference against this inquiry again on every open.
+            $key = $this->submittedDocuments($id)[$file] ?? null;
+            if ($key === null) {
+                return null;
+            }
+            $path .= 'documents/'.rawurlencode($key);
+        }
+
+        $response = $this->account->client()->accept('*/*')->withOptions(['stream' => true])->get($path);
+        if (in_array($response->status(), [400, 404], true)) {
+            return null;
+        }
+        if (!$response->ok()) {
+            throw new RuntimeException('Unable to retrieve Trustii file');
+        }
+
+        return $response;
+    }
+
     /** Index only confirmed local checks. Never reassign an ID to another workspace. */
     public function trackInquiry(string $id): void
     {

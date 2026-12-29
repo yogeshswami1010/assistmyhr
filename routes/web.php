@@ -333,6 +333,11 @@ Route::middleware('auth')->group(function () {
 
             // Job Applications — SPECIFIC routes FIRST (no wildcards)
             Route::get('trustii', [\App\Http\Controllers\Admin\AdminTrustiiController::class, 'index'])->middleware(RequireTenantFeature::class.':trustii')->name('trustii.index');
+            Route::get('trustii/{id}/documents', [\App\Http\Controllers\Admin\AdminTrustiiController::class, 'documents'])
+                ->whereNumber('id')->middleware(RequireTenantFeature::class.':trustii')->name('trustii.documents');
+            Route::get('trustii/{id}/documents/{file}', [\App\Http\Controllers\Admin\AdminTrustiiController::class, 'document'])
+                ->whereNumber('id')->where('file', 'identity|[a-f0-9]{64}')
+                ->middleware(RequireTenantFeature::class.':trustii')->name('trustii.document');
             Route::post('job-applications/{id}/trustii', [\App\Http\Controllers\Admin\AdminTrustiiController::class, 'check'])->whereNumber('id')->middleware(RequireTenantFeature::class.':trustii')->name('job-applications.trustii');
             Route::post('job-applications/rating-save/{id?}',              [AdminJobApplicationController::class, 'ratingSave'])->name('job-applications.rating-save');
             Route::get('job-applications/create-schedule/{id?}',           [AdminJobApplicationController::class, 'createSchedule'])->name('job-applications.create-schedule');

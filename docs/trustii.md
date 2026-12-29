@@ -21,6 +21,12 @@ The public POST endpoint treats every delivery as untrusted. The published callb
 
 The webhook does not create screening packages or invite candidates. Configure package access separately before testing new invitations.
 
+## Recent checks
+
+Refresh status reads the latest inquiry state without sending a new invitation. The list displays the workspace timezone. For submitted and completed checks, Documents requests the list of supplied files on demand. Trustii documents the results endpoint for completed checks, so some uploads may be unavailable while a submission is being reviewed. The identity document is a separate request and may be restricted by the provider.
+
+Only authorized recruiters with view and edit access to applications in the active Trustii workspace can open files. The ATS streams files with private, no-store headers and does not save them to candidate profiles. PDF and images open in a new tab when supported. Word files download. Handle downloads under your privacy policy.
+
 ## Verification
 
 Test with a sandbox account and controlled address. In Recruitment > Trustii Background Checks, open job applications and select a candidate. Confirm authorization before sending an invitation. Reopen the profile to refresh the status. Completed means the report is available for review in Trustii.

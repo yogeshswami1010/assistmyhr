@@ -265,6 +265,133 @@ class TrustiiTest extends TestCase
         }
     }
 
+    private function documentController(bool $edit = true)
+    {
+        $this->useWorkspace();
+        $this->createChecks();
+        \Illuminate\Support\Facades\DB::statement('CREATE TABLE job_applications (id INTEGER, full_name TEXT, deleted_at TEXT)');
+        \Illuminate\Support\Facades\DB::table('job_applications')->insert(['id' => 1, 'full_name' => 'Test Candidate']);
+        \Illuminate\Support\Facades\DB::table('trustii_checks')->insert([
+            'tenant_id' => 11, 'application_id' => 1, 'requested_by' => 5,
+            'package_id' => config('trustii.package'), 'inquiry_id' => self::INQUIRY,
+            'status' => 'Submitted', 'updated_at' => '2026-12-29 19:45:09',
+        ]);
+        Http::preventStrayRequests();
+
+        return new class($this->recruiter($edit)) extends \App\Http\Controllers\Admin\AdminTrustiiController {
+            public function __construct($user) {
+                $this->user = $user;
+                $this->global = (object) ['timezone' => 'America/Toronto'];
+            }
+        };
+    }
+
+    private const INQUIRY = '12345678-1234-4234-8234-123456789012';
+    private const RESULTS = 'https://example.test/hr/inquiries/'.self::INQUIRY.'/results';
+
+    public function test_recent_checks_list_only_supplied_documents_and_stream_verified_files(): void
+    {
+        $controller = $this->documentController();
+        $record = $controller->index(new Trustii())->getData()['checks']->first();
+        $this->assertSame('Dec 29, 2026 2:45 PM EST', $record->checked_at);
+        $this->assertSame(self::INQUIRY, $record->inquiry_id);
+        $results = ['firstName' => 'Confidential', 'documents' => [
+            ['key' => 'Work Permit', 'provided' => true],
+            ['key' => 'Not supplied', 'provided' => false],
+            ['key' => '../other', 'provided' => true],
+        ]];
+        Http::fake([
+            self::RESULTS => Http::response($results),
+            self::RESULTS.'/documents/Work%20Permit' => Http::response('%PDF-test', 200, ['Content-Type' => 'application/pdf']),
+            self::RESULTS.'/id-document' => Http::response('image-data', 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+        $list = $controller->documents(1, new Trustii());
+        $files = $list->getData(true)['files'];
+        $this->assertSame(['Work Permit'], array_column($files, 'label'));
+        $this->assertStringNotContainsString('Confidential', $list->getContent());
+        $this->assertStringNotContainsString(self::INQUIRY, $files[0]['url']);
+        $file = basename(parse_url($files[0]['url'], PHP_URL_PATH));
+        $response = $controller->document(1, $file, new Trustii());
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        ob_start();
+        $response->sendContent();
+        $this->assertSame('%PDF-test', ob_get_clean());
+        $this->assertSame('image/jpeg', $controller->document(1, 'identity', new Trustii())->headers->get('Content-Type'));
+        $this->assertSame(404, $controller->document(1, str_repeat('f', 64), new Trustii())->getStatusCode());
+        Http::assertSentCount(5);
+    }
+
+    public function test_documents_wait_for_release_and_handle_provider_failures(): void
+    {
+        $controller = $this->documentController();
+        Http::fake([
+            self::RESULTS => Http::sequence()->push([], 400)->push(['documents' => []])->push(['private' => 'hidden'], 403),
+            self::RESULTS.'/id-document' => Http::response([], 404),
+        ]);
+        $this->assertFalse($controller->documents(1, new Trustii())->getData()->available);
+        $this->assertSame(404, $controller->document(1, 'identity', new Trustii())->getStatusCode());
+        $this->assertSame([], $controller->documents(1, new Trustii())->getData()->files);
+        $response = $controller->documents(1, new Trustii());
+        $this->assertSame(502, $response->getStatusCode());
+        $this->assertStringNotContainsString('hidden', $response->getContent());
+    }
+
+    public function test_file_access_is_guarded_for_both_routes_and_checks_the_active_workspace(): void
+    {
+        $controller = $this->documentController();
+        foreach (['admin.trustii.documents', 'admin.trustii.document'] as $route) {
+            $this->assertContains(\App\Http\Middleware\RequireTenantFeature::class.':trustii',
+                app('router')->getRoutes()->getByName($route)->middleware());
+        }
+        foreach ([[12, 'Submitted'], [11, 'Pending']] as [$owner, $status]) {
+            \Illuminate\Support\Facades\DB::table('trustii_checks')->update(['tenant_id' => $owner, 'status' => $status]);
+            try {
+                $controller->document(1, 'identity', new Trustii());
+                $this->fail('Unexpected document access');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $this->assertSame(404, $e->getStatusCode());
+            }
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_deleted_candidate_cannot_be_used_to_open_former_documents(): void
+    {
+        $controller = $this->documentController();
+        \Illuminate\Support\Facades\DB::table('job_applications')->update(['deleted_at' => now()]);
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        $controller->document(1, 'identity', new Trustii());
+    }
+
+    public function test_word_uploads_download_and_unexpected_content_is_blocked(): void
+    {
+        $controller = $this->documentController();
+        Http::fake([
+            self::RESULTS => Http::response(['documents' => [['key' => 'Resume', 'provided' => true]]]),
+            self::RESULTS.'/documents/Resume' => Http::sequence()
+                ->push('sample', 200, ['Content-Type' => 'application/msword'])
+                ->push('unexpected', 200, ['Content-Type' => 'text/html']),
+        ]);
+        $url = $controller->documents(1, new Trustii())->getData()->files[0]->url;
+        $file = basename(parse_url($url, PHP_URL_PATH));
+        $response = $controller->document(1, $file, new Trustii());
+        $this->assertStringStartsWith('attachment;', $response->headers->get('Content-Disposition'));
+        try {
+            $controller->document(1, $file, new Trustii());
+            $this->fail('Unsupported content was returned to the browser');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(415, $e->getStatusCode());
+        }
+    }
+
+    public function test_view_only_recruiter_cannot_list_documents(): void
+    {
+        $controller = $this->documentController(false);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $controller->documents(1, new Trustii());
+    }
+
     private function useWorkspace(): void
     {
         config([
