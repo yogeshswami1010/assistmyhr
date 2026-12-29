@@ -555,9 +555,28 @@ class PlatformController extends Controller
     {
         $input = $request->validate([
             'trustii_token' => ['nullable', 'string', 'max:8192', 'regex:/^\S+$/D'],
-            'trustii_package' => ['required', 'uuid'],
+            'trustii_choice' => ['nullable', 'uuid'],
         ]);
+
+        if (!empty($input['trustii_choice'])) {
+            $pending = session()->pull('trustii_pending');
+            if (!$pending || $pending['admin'] !== Auth::guard('platform')->id()
+                || $pending['expires'] < time() || !isset($pending['packages'][$input['trustii_choice']])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['trustii' => 'The package selection expired. Verify the token again.']);
+            }
+            $input['trustii_token'] = \Illuminate\Support\Facades\Crypt::decryptString($pending['token']);
+        }
+
         $account = \App\Services\TrustiiAccount::verify($input);
+        if (is_array($account)) {
+            // Keep the token out of the HTML and verify the chosen package again before saving.
+            return redirect()->route('superadmin.settings')->withFragment('trustii')->with('trustii_pending', [
+                'packages' => $account,
+                'token' => \Illuminate\Support\Facades\Crypt::encryptString($input['trustii_token'] ?? ''),
+                'admin' => Auth::guard('platform')->id(),
+                'expires' => time() + 300,
+            ]);
+        }
 
         DB::connection('saas_landlord')->transaction(function () use ($account) {
             $account->save();

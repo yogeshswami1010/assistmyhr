@@ -56,13 +56,27 @@
         </div>
         <form class="directory-form" method="post" action="{{ route('superadmin.trustii.save') }}">
             @csrf
-            <label for="trustii-token">API token</label>
-            <input id="trustii-token" type="password" name="trustii_token" autocomplete="new-password" maxlength="8192" @required(!$trustii)>
-            <p class="directory-help">{{ $trustii ? 'Leave blank to keep the saved token.' : 'Paste the token without the Bearer prefix. It will be stored encrypted.' }}</p>
-            <label for="trustii-package">Screening package ID</label>
-            <input id="trustii-package" name="trustii_package" required maxlength="36" value="{{ old('trustii_package', $trustii['package'] ?? config('trustii.package')) }}">
-            <p class="directory-help">Verification reads the available packages without inviting a candidate. Saving applies to every enabled workspace. Keep the same account while checks are active.</p>
-            <button type="submit">Verify and save Trustii</button>
+            @if($pending = session('trustii_pending'))
+                <label for="trustii-choice">Screening package</label>
+                <select id="trustii-choice" name="trustii_choice" required>
+                    <option value="">Choose a package</option>
+                    @foreach($pending['packages'] as $id => $name)
+                        <option value="{{ $id }}">{{ $name }}</option>
+                    @endforeach
+                </select>
+                <p class="directory-help">Choose the package for all enabled clients. The account has not been saved yet.</p>
+                <button type="submit">Save selected package</button>
+                <a href="{{ route('superadmin.settings') }}#trustii">Start over</a>
+            @else
+                <label for="trustii-token">API token</label>
+                <input id="trustii-token" type="password" name="trustii_token" autocomplete="new-password" maxlength="8192" @required(!$trustii)>
+                <p class="directory-help">{{ $trustii ? 'Leave blank to keep the saved token.' : 'Paste the full token without the Bearer prefix. It will be stored encrypted.' }}</p>
+                @if(!empty($trustii['name']))
+                    <p class="directory-help">Current package: {{ $trustii['name'] }}</p>
+                @endif
+                <p class="directory-help">{{ $trustii ? 'Keep the same account while checks are active.' : 'Demo tokens connect to the Trustii sandbox. If several packages are available, choose one by name.' }} Verification does not invite candidates.</p>
+                <button type="submit">Verify and save Trustii</button>
+            @endif
         </form>
     </section>
 </div>

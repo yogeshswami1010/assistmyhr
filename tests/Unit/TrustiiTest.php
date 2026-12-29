@@ -111,7 +111,6 @@ class TrustiiTest extends TestCase
         config(['trustii.url' => 'https://sandbox.trustii.co/hr/']);
         $input = [
             'trustii_token' => 'private-test-token',
-            'trustii_package' => $package,
         ];
         Http::preventStrayRequests();
         Http::fake([
@@ -153,12 +152,12 @@ class TrustiiTest extends TestCase
         config(['trustii.url' => null]);
         $input['trustii_token'] = '';
         $this->assertSame($package, \App\Services\TrustiiAccount::verify($input)->package);
-        $input['trustii_package'] = (string) \Illuminate\Support\Str::uuid();
+        $input['trustii_choice'] = (string) \Illuminate\Support\Str::uuid();
         try {
             $controller->saveTrustii(\Illuminate\Http\Request::create('/settings/trustii', 'POST', $input));
             $this->fail('Unavailable package accepted');
         } catch (\Illuminate\Validation\ValidationException $e) {
-            $this->assertArrayHasKey('trustii_package', $e->errors());
+            $this->assertArrayHasKey('trustii', $e->errors());
             $this->assertSame($raw, \App\Saas\PlatformSetting::valueFor(\App\Services\TrustiiAccount::KEY));
         }
     }
@@ -172,12 +171,97 @@ class TrustiiTest extends TestCase
             \App\Services\TrustiiAccount::verify([
                 'trustii_url' => 'https://other.trustii.co/hr',
                 'trustii_token' => 'test-token',
-                'trustii_package' => config('trustii.package'),
             ]);
             $this->fail('Expected missing server configuration to stop verification.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->assertArrayHasKey('trustii', $e->errors());
             Http::assertNothingSent();
+        }
+    }
+
+    public function test_masked_tokens_are_rejected_without_contacting_trustii(): void
+    {
+        $this->useWorkspace();
+        Http::fake();
+        try {
+            \App\Services\TrustiiAccount::verify(['trustii_token' => 'verif_demo_example*****']);
+            $this->fail('Masked token accepted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('trustii_token', $e->errors());
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_demo_token_alone_discovers_the_package_on_the_sandbox(): void
+    {
+        $this->useWorkspace();
+        config(['trustii.url' => 'https://api.trustii.co/hr/v1', 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        $package = (string) \Illuminate\Support\Str::uuid();
+        Http::preventStrayRequests();
+        Http::fake(['https://api.trustii.co/demo/hr/v1/packages' => Http::response([['id' => $package, 'name' => 'Canada']])]);
+        $controller = new \App\Http\Controllers\Saas\PlatformController();
+        $controller->saveTrustii(\Illuminate\Http\Request::create('/settings/trustii', 'POST', ['trustii_token' => 'verif_demo_fake']));
+        $this->assertSame(['package' => $package, 'name' => 'Canada'], \App\Services\TrustiiAccount::metadata());
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->method() === 'GET' && $request->hasHeader('Authorization', 'Bearer verif_demo_fake'));
+    }
+
+    public function test_package_choice_is_verified_before_saving_and_retained_on_reverification(): void
+    {
+        $this->useWorkspace();
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        $first = (string) \Illuminate\Support\Str::uuid();
+        $second = (string) \Illuminate\Support\Str::uuid();
+        $packages = [['id' => $first, 'name' => 'Basic'], ['id' => $second, 'name' => 'Extended']];
+        Http::preventStrayRequests();
+        Http::fake(['https://example.test/hr/packages' => Http::response($packages)]);
+        $controller = new \App\Http\Controllers\Saas\PlatformController();
+        $submit = fn ($data) => $controller->saveTrustii(\Illuminate\Http\Request::create('/settings/trustii', 'POST', $data));
+        $submit(['trustii_token' => 'test-secret']);
+        $this->assertNull(\App\Services\TrustiiAccount::shared());
+        $this->assertSame([$first => 'Basic', $second => 'Extended'], session('trustii_pending.packages'));
+        $this->assertStringNotContainsString('test-secret', json_encode(session('trustii_pending')));
+        $this->assertSame(0, \App\Saas\AuditLog::count());
+        $submit(['trustii_choice' => $second]);
+        $this->assertSame($second, \App\Services\TrustiiAccount::shared()->package);
+        $this->assertNull(session('trustii_pending'));
+        $submit(['trustii_token' => '']);
+        $this->assertSame($second, \App\Services\TrustiiAccount::shared()->package);
+        Http::assertSentCount(3);
+        Http::assertNotSent(fn ($request) => $request->method() !== 'GET' || !$request->hasHeader('Authorization', 'Bearer test-secret'));
+    }
+
+    public function test_failed_discovery_and_removed_packages_do_not_replace_the_saved_account(): void
+    {
+        $this->useWorkspace();
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        $id = (string) \Illuminate\Support\Str::uuid();
+        $replacement = (string) \Illuminate\Support\Str::uuid();
+        Http::preventStrayRequests();
+        Http::fake(['https://example.test/hr/packages' => Http::sequence()
+            ->push([['id' => $id, 'name' => 'Original']])
+            ->push([], 401)->push([])->push([['id' => $id], ['id' => 'invalid']])
+            ->push([['id' => $replacement, 'name' => 'Changed']])
+            ->push([['id' => $id, 'name' => 'Original']])]);
+        $controller = new \App\Http\Controllers\Saas\PlatformController();
+        $submit = fn ($data) => $controller->saveTrustii(\Illuminate\Http\Request::create('/settings/trustii', 'POST', $data));
+        $submit(['trustii_token' => 'test-original']);
+        foreach (['unauthorized', 'empty', 'malformed'] as $token) {
+            try {
+                $submit(['trustii_token' => $token]);
+                $this->fail('Invalid response accepted');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertSame($id, \App\Services\TrustiiAccount::shared()->package);
+            }
+        }
+        $submit(['trustii_token' => 'changed']);
+        $this->assertSame([$replacement => 'Changed'], session('trustii_pending.packages'));
+        try {
+            $submit(['trustii_choice' => $replacement]);
+            $this->fail('Stale choice accepted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertSame($id, \App\Services\TrustiiAccount::shared()->package);
+            $this->assertSame(1, \App\Saas\AuditLog::count());
         }
     }
 

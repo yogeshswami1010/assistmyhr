@@ -13,11 +13,13 @@ final class TrustiiAccount
 {
     public const KEY = 'trustii.shared';
     public const LANGUAGE = 'EN';
+    private const DEMO_URL = 'https://api.trustii.co/demo/hr/v1';
 
     private function __construct(
         public readonly string $url,
         private readonly string $token,
         public readonly string $package,
+        public readonly ?string $name = null,
     ) {}
 
     public static function shared(): ?self
@@ -28,7 +30,7 @@ final class TrustiiAccount
         }
 
         $data = json_decode(Crypt::decryptString($value), true, 512, JSON_THROW_ON_ERROR);
-        return new self($data['url'], $data['token'], $data['package']);
+        return new self($data['url'], $data['token'], $data['package'], $data['name'] ?? null);
     }
 
     // Existing single-workspace deployments stay restricted until an admin saves a shared account.
@@ -45,11 +47,17 @@ final class TrustiiAccount
 
     public function client(): PendingRequest
     {
-        return Http::baseUrl($this->url)->acceptJson()->withToken($this->token)
+        return self::request($this->url, $this->token);
+    }
+
+    private static function request(string $url, string $token): PendingRequest
+    {
+        return Http::baseUrl($url)->acceptJson()->withToken($token)
             ->withoutRedirecting()->connectTimeout(5)->timeout(15);
     }
 
-    public static function verify(array $input): self
+    /** @return self|array<string, string> Verified account, or packages requiring a choice. */
+    public static function verify(array $input): self|array
     {
         try {
             $saved = self::shared();
@@ -57,35 +65,63 @@ final class TrustiiAccount
             $saved = null;
         }
 
-        // Keep the existing connection pinned to its verified endpoint.
-        $url = $saved?->url ?? rtrim(trim((string) config('trustii.url')), '/');
+        $token = trim($input['trustii_token'] ?? '') ?: $saved?->token;
+        if (!$token || str_contains($token, '*')) {
+            throw ValidationException::withMessages(['trustii_token' => 'Enter the full Trustii API token, without the Bearer prefix or masking characters.']);
+        }
+
+        // A demo key must never go to the live API. Keep existing connections pinned.
+        $demo = str_starts_with($token, 'verif_demo_');
+        $url = $saved?->url ?? ($demo ? self::DEMO_URL : rtrim(trim((string) config('trustii.url')), '/'));
+        if ($demo && $url !== self::DEMO_URL) {
+            throw ValidationException::withMessages(['trustii_token' => 'This connection uses a different Trustii environment. Use a token for the connected account.']);
+        }
         if (!filter_var($url, FILTER_VALIDATE_URL) || !str_starts_with($url, 'https://')
             || strpbrk($url, '?#@\\') !== false) {
             throw ValidationException::withMessages(['trustii' => 'Trustii is not configured on the server. Ask your server administrator to set TRUSTII_HR_BASE_URL.']);
         }
 
-        $token = trim($input['trustii_token'] ?? '') ?: $saved?->token;
-        if (!$token) {
-            throw ValidationException::withMessages(['trustii_token' => 'Enter the Trustii API token.']);
-        }
-
-        $account = new self($url, $token, strtolower($input['trustii_package']));
         try {
-            $response = $account->client()->get('packages');
+            $response = self::request($url, $token)->get('packages');
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             throw ValidationException::withMessages(['trustii' => 'Could not reach Trustii. Try again later or contact your server administrator.']);
         }
 
-        if (!$response->ok() || !is_array($response->json())) {
+        $rows = $response->json();
+        if (!$response->ok() || !is_array($rows) || !array_is_list($rows)) {
             throw ValidationException::withMessages(['trustii_token' => 'Could not list Trustii packages. Check the API token and package access.']);
         }
-
-        foreach ($response->json() as $package) {
-            if (is_string($package['id'] ?? null) && strtolower($package['id']) === $account->package) {
-                return $account;
-            }
+        if (!$rows) {
+            throw ValidationException::withMessages(['trustii' => 'No screening packages are available. Create a package in Trustii or ask Trustii to grant access, then try again.']);
         }
-        throw ValidationException::withMessages(['trustii_package' => 'This package ID is unavailable for the supplied Trustii account.']);
+
+        $packages = [];
+        foreach ($rows as $row) {
+            if (!Str::isUuid($row['id'] ?? null)) {
+                throw ValidationException::withMessages(['trustii' => 'Trustii returned an incomplete package list. Try again later.']);
+            }
+            $id = strtolower($row['id']);
+            $name = is_string($row['name'] ?? null) ? trim($row['name']) : '';
+            $packages[$id] = $name;
+        }
+
+        $choice = $input['trustii_choice'] ?? null;
+        if ($choice !== null && !isset($packages[$choice])) {
+            throw ValidationException::withMessages(['trustii' => 'This package is no longer available. Verify the token again.']);
+        }
+        $id = $choice ?? $saved?->package;
+        if (!$id && count($packages) === 1) {
+            $id = array_key_first($packages);
+        }
+        if (!isset($packages[$id])) {
+            // Never silently replace a saved package or guess between different checks.
+            if (in_array('', $packages, true) || count(array_unique($packages)) !== count($packages)) {
+                throw ValidationException::withMessages(['trustii' => 'Give each screening package a unique name in Trustii, then verify again.']);
+            }
+            return $packages;
+        }
+
+        return new self($url, $token, $id, $packages[$id]);
     }
 
     public static function metadata(): ?array
@@ -96,14 +132,14 @@ final class TrustiiAccount
             return null;
         }
 
-        return $saved ? ['package' => $saved->package] : null;
+        return $saved ? ['package' => $saved->package, 'name' => $saved->name] : null;
     }
 
     public function save(): void
     {
         $encrypted = Crypt::encryptString(json_encode([
             'url' => $this->url, 'token' => $this->token,
-            'package' => $this->package, 'language' => self::LANGUAGE,
+            'package' => $this->package, 'name' => $this->name, 'language' => self::LANGUAGE,
         ], JSON_THROW_ON_ERROR));
         PlatformSetting::updateOrCreate(['key' => self::KEY], ['value' => $encrypted]);
     }
