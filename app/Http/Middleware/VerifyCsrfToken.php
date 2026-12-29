@@ -16,6 +16,7 @@ class VerifyCsrfToken extends Middleware
         '/telnyx-webhook',
         '/candidate-email-webhook',
         '/zoho-sign-webhook',
+        '/trustii-webhook',
         '/webhooks/billing',
     ];
 }

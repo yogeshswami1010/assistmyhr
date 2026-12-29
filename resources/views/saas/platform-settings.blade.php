@@ -56,6 +56,9 @@
         </div>
         <form class="directory-form" method="post" action="{{ route('superadmin.trustii.save') }}">
             @csrf
+            <label for="trustii-webhook">Webhook URL</label>
+            <input id="trustii-webhook" readonly value="{{ route('trustii.webhook') }}" aria-describedby="trustii-webhook-help">
+            <p class="directory-help" id="trustii-webhook-help">In Trustii, open Developers &rarr; Webhooks. Add this URL and select InquirySubjectStatusChanged for automatic status updates.</p>
             @if($pending = session('trustii_pending'))
                 <label for="trustii-choice">Screening package</label>
                 <select id="trustii-choice" name="trustii_choice" required>

@@ -76,6 +76,9 @@ Route::post('/telnyx-webhook', TelnyxWebhookController::class)
 Route::post('/zoho-sign-webhook', \App\Http\Controllers\ZohoSignWebhookController::class)
     ->name('zoho-sign.webhook');
 
+Route::post('/trustii-webhook', \App\Http\Controllers\TrustiiWebhookController::class)
+    ->middleware('throttle:120,1,trustii')->name('trustii.webhook');
+
 // ── Front public job board ─────────────────────────────────────────────────
 require __DIR__.'/website.php';
 

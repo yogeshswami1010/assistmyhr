@@ -34,7 +34,7 @@ class AdminTrustiiController extends AdminBaseController
         $application = JobApplication::findOrFail($id);
         $key = ['tenant_id' => $trustii->tenantId(), 'application_id' => $id];
         $checks = DB::table('trustii_checks')->where($key);
-        $check = $checks->first();
+        $check = (clone $checks)->first();
 
         if ($request->input('action') === 'refresh') {
             abort_unless($check?->inquiry_id, 409);
@@ -43,7 +43,11 @@ class AdminTrustiiController extends AdminBaseController
             } catch (\Exception $e) {
                 return response()->json(['message' => 'Could not refresh Trustii. Try again later.'], 502);
             }
-            $checks->update(['status' => $status, 'updated_at' => now()]);
+            $trustii->trackInquiry($check->inquiry_id);
+            if (!(clone $checks)->where('status', $check->status)
+                ->update(['status' => $status, 'updated_at' => now()])) {
+                $status = $checks->value('status');
+            }
             return response()->json(['status' => $status]);
         }
 
@@ -70,6 +74,7 @@ class AdminTrustiiController extends AdminBaseController
         }
 
         $checks->update(['inquiry_id' => $inquiry, 'status' => 'Pending', 'updated_at' => now()]);
+        $trustii->trackInquiry($inquiry);
         return response()->json(['status' => 'Pending']);
     }
 }

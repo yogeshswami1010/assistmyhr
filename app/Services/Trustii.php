@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Saas\TenantContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -77,18 +79,24 @@ class Trustii
             throw new RuntimeException('Unconfirmed invitation');
         }
 
-        return $response->json('id');
+        return strtolower($response->json('id'));
     }
 
     public function status(string $id): string
     {
-        $response = $this->account->client()->get('inquiries/'.$id);
-        $status = $response->json('status');
-        if (!$response->ok() || $response->json('id') !== $id
-            || !is_string($status) || !preg_match('/^[A-Za-z]{1,40}$/D', $status)) {
-            throw new RuntimeException('Invalid inquiry response');
-        }
+        return $this->account->status($id);
+    }
 
-        return $status;
+    /** Index only confirmed local checks. Never reassign an ID to another workspace. */
+    public function trackInquiry(string $id): void
+    {
+        try {
+            DB::connection('saas_landlord')->table('saas_trustii_inquiries')->insertOrIgnore([
+                'inquiry_id' => strtolower($id), 'tenant_id' => $this->tenantId(),
+            ]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // The invitation was already sent. Keep manual refresh working during deployment.
+            Log::warning('Trustii webhook routing unavailable. Check the central migration and refresh the check manually.');
+        }
     }
 }

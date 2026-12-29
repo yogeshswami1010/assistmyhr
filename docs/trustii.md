@@ -11,6 +11,16 @@ All enabled clients use the same provider account, package and billing. All new 
 
 Users with view and edit job application permissions can send invitations and refresh statuses. View-only users see setup guidance without screening records. Check history is scoped to the active workspace. Previously configured TRUSTII_USER_IDS restrictions remain limited to the original TRUSTII_TENANT_ID. Until an administrator saves shared settings, existing single-workspace installations use their original environment settings.
 
+## Status webhook
+
+1. Run the central migration `2026_12_30_000001_create_saas_trustii_inquiries` on the landlord database and refresh route and view caches. No new tenant columns are required.
+2. In the same Trustii environment as the shared account, open Developers > Webhooks and add the HTTPS URL shown in Super Admin > Settings > Trustii Background Checks. Select `InquirySubjectStatusChanged` and optionally `InquirySubjectUpdated`. No API token belongs in the callback URL.
+3. New confirmed invitations register their inquiry ID and workspace automatically. For an earlier check, use Refresh Trustii once to register it. Use a controlled sandbox candidate to confirm the saved status changes after a notification. Reopen the profile to see the latest saved status.
+
+The public POST endpoint treats every delivery as untrusted. The published callback schema names a Trustii-Signature header but does not specify a verification algorithm. The ATS does not authenticate the sender or apply payload statuses. It uses a throttled lookup of a previously recorded inquiry, checks the workspace subscription and feature, and reads the status from Trustii with the server-side API token. An unknown inquiry or unrelated event is acknowledged without changing records. An API failure leaves the check unchanged and returns HTTP 503. Manual refresh remains available. Cancellation and creation events are not used to infer a status.
+
+The webhook does not create screening packages or invite candidates. Configure package access separately before testing new invitations.
+
 ## Verification
 
 Test with a sandbox account and controlled address. In Recruitment > Trustii Background Checks, open job applications and select a candidate. Confirm authorization before sending an invitation. Reopen the profile to refresh the status. Completed means the report is available for review in Trustii.

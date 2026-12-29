@@ -124,6 +124,20 @@ final class TrustiiAccount
         return new self($url, $token, $id, $packages[$id]);
     }
 
+    /** Only Trustii's authenticated inquiry response can supply a status. */
+    public function status(string $id): string
+    {
+        $response = $this->client()->get('inquiries/'.$id);
+        $status = $response->json('status');
+        if (!$response->ok() || !Str::isUuid($response->json('id'))
+            || strcasecmp($response->json('id'), $id) !== 0
+            || !in_array($status, ['Pending', 'InProgress', 'Suspended', 'Submitted', 'Completed', 'Cancelled'], true)) {
+            throw new \RuntimeException('Invalid Trustii inquiry response');
+        }
+
+        return $status;
+    }
+
     public static function metadata(): ?array
     {
         try {
